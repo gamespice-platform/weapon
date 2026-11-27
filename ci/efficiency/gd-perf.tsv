@@ -30,7 +30,7 @@ addons/gs_weapon/behaviour/gs_weapon_hitscan_native_shot.gd::aim::dynamic_call	3
 addons/gs_weapon/behaviour/gs_weapon_projectile.gd::_use::alloc	1
 addons/gs_weapon/behaviour/gs_weapon_thrown.gd::_use::alloc	2
 addons/gs_weapon/bridge/gs_weapon_bullet_bridge.gd::<members>::untyped_array	4
-addons/gs_weapon/bridge/gs_weapon_bullet_bridge.gd::_cast::alloc	4
+addons/gs_weapon/bridge/gs_weapon_bullet_bridge.gd::_cast::alloc	1
 addons/gs_weapon/bridge/gs_weapon_bullet_bridge.gd::_cast::untyped_array	1
 addons/gs_weapon/bridge/gs_weapon_bullet_bridge.gd::_flown::alloc	2
 addons/gs_weapon/bridge/gs_weapon_bullet_bridge.gd::_on_hit::untyped_array	1
@@ -132,7 +132,7 @@ addons/gs_weapon/drops/gs_weapon_drops_bodies.gd::_bounds::dynamic_call	1
 addons/gs_weapon/drops/gs_weapon_drops_bodies.gd::_build::untyped_array	1
 addons/gs_weapon/drops/gs_weapon_drops_bodies.gd::_fit_of::alloc	1
 addons/gs_weapon/drops/gs_weapon_drops_bodies.gd::_fit_of::untyped_array	2
-addons/gs_weapon/drops/gs_weapon_drops_bodies.gd::_floor_hit::alloc	5
+addons/gs_weapon/drops/gs_weapon_drops_bodies.gd::_floor_hit::alloc	1
 addons/gs_weapon/drops/gs_weapon_drops_bodies.gd::_floor_hit::singleton_lookup	1
 addons/gs_weapon/drops/gs_weapon_drops_bodies.gd::_floor_hit::untyped_array	1
 addons/gs_weapon/drops/gs_weapon_drops_bodies.gd::_laid_flat::untyped_array	1
