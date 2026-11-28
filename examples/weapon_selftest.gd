@@ -2,7 +2,7 @@ extends "selftest/sections_anim.gd"
 
 ## GameSpice Weapon's self-test. Headless, no network, no scene but this one.
 
-const CHECKS := 956
+const CHECKS := 962
 
 
 func _ready() -> void:
@@ -55,6 +55,7 @@ func _run_sections() -> void:
 	_test_regive()
 	_test_reloading()
 	_test_charge_and_bow()
+	_test_charge_dry_reload()
 	_test_melee()
 	_test_beam()
 	_test_thrown()
@@ -785,6 +786,106 @@ func _test_charge_and_bow() -> void:
 	_done()
 
 
+## A charge weapon with a magazine, emptied by draws: the dry press reloads as a dry trigger does, and
+## a predicting client fed the server's ammunition each tick fires exactly the shots the server fires.
+func _test_charge_dry_reload() -> void:
+	_section("an empty charge weapon reloads on the press, the same on both sides")
+
+	var cat := _catalogue()
+	var cell := cat.get_def(&"rifle")
+	cell.fire_mode = GSWeaponDef.Fire.CHARGE
+	cell.magazine = 2
+	cell.reserve = 4
+	cell.charge_ticks = 10
+	cell.charge_requires_min = true
+	cell.min_charge = 0.34
+	cell.reload_ticks = 20
+	cell.use_interval_ticks = 6
+
+	var server := _arsenal(cat)
+	var client := _arsenal(cat)
+	client.authority = false
+	for a: GSWeaponArsenal in [server, client]:
+		a.give(&"rifle")
+		a.select(1, 0)
+		_drive(a, 0, 1, false)
+
+	var dry := [0]
+	server.dry_used.connect(func(_s: int) -> void: dry[0] += 1)
+	var reloads := [0]
+	server.reload_started.connect(func(_s: int) -> void: reloads[0] += 1)
+
+	# Hold 12 ticks (a full draw), release for 8; the snapshot corrects the client's ammunition
+	# every tick, as a game does for the owner.
+	var wire := _ChargeWire.new()
+	var previous := _cmd(false)
+	var fired := 0
+	var refused_dry := 0
+	var disagreements: Array[String] = []
+	for t in range(1, 241):
+		var cmd := _cmd((t - 1) % 20 < 12)
+		var on_server := server.simulate_tick(cmd, _ctx(t), previous)
+		var on_client := client.simulate_tick(cmd, _ctx(t), previous)
+		previous = cmd
+		if on_server.used:
+			fired += 1
+		if on_server.refusal == "Nothing to spend.":
+			refused_dry += 1
+		var row_s := [on_server.used, server.current().magazine,
+			server.ammo().count(&"rifle_rounds"), server.is_reloading()]
+		var row_c := [on_client.used, client.current().magazine,
+			client.ammo().count(&"rifle_rounds"), client.is_reloading()]
+		if row_s != row_c and disagreements.size() < 3:
+			disagreements.append("tick %d server %s client %s" % [t, row_s, row_c])
+		GSWeaponNetSync.pull(server, wire)
+		GSWeaponNetSync.correct_ammo(wire, client)
+
+	_check(
+		fired == 6,
+		"draws after a dry press fire the whole reserve: the press reloaded, the weapon never stayed dry",
+		"%d fired" % fired
+	)
+	_check(reloads[0] == 2, "each dry press with reserve left starts a reload", str(reloads[0]))
+	_check(
+		refused_dry == dry[0] and dry[0] >= 3,
+		"a dry press is refused up front and announced as dry",
+		"%d refused, %d dry" % [refused_dry, dry[0]]
+	)
+	_check(
+		disagreements.is_empty(),
+		"a predicting client agrees with the server every tick: no shot it draws is one the server refuses",
+		"; ".join(disagreements)
+	)
+
+	# Without auto_reload the dry press switches off the empty weapon, as a dry trigger does.
+	var manual := _catalogue()
+	var bare := manual.get_def(&"rifle")
+	bare.fire_mode = GSWeaponDef.Fire.CHARGE
+	bare.magazine = 1
+	bare.charge_ticks = 10
+	bare.auto_reload = false
+	var m := _arsenal(manual)
+	m.give(&"rifle")
+	m.give(&"pistol")
+	m.select(1, 0)
+	_drive(m, 0, 1, false)
+	_drive(m, 1, 12, true)
+	var spent := m.simulate_tick(_cmd(false), _ctx(13), _cmd(true))
+	var pressed := m.simulate_tick(_cmd(true), _ctx(30), _cmd(false))
+	_check(spent.used and not pressed.used, "a charge weapon without auto_reload refuses its dry press")
+	_check(
+		not m.is_reloading() and (m.current_slot() == 2 or m.is_switching()),
+		"and switches off the empty weapon instead of reloading",
+		"slot %d reloading %s" % [m.current_slot(), m.is_reloading()]
+	)
+
+	wire.free()
+	_drop(server)
+	_drop(client)
+	_drop(m)
+	_done()
+
+
 ## The scope view's zoom levels: degrees to multipliers, the cycle and the lookup.
 func _test_scope_zoom_levels() -> void:
 	_section("scope zoom levels")
@@ -796,3 +897,9 @@ func _test_scope_zoom_levels() -> void:
 	_check(V.scale_at(awp, 9, 0.7) == awp[1] and V.scale_at(PackedFloat32Array(), 1, 0.7) == 0.7, "a level clamps into the list, an empty list gives the fallback")
 	_check(is_equal_approx(V.level_scales([40.0], 120.0)[0], 40.0 / 120.0), "a wider hip field of view gives a stronger zoom")
 	_done()
+
+
+class _ChargeWire extends Object:
+	var net_slot: int = 0
+	var net_magazine: int = 0
+	var net_reserve: int = 0

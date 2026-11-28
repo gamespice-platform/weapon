@@ -114,5 +114,6 @@ extends RefCounted
 ## 60: [method GSWeaponArsenal.next_use_tick]: the tick the weapon in hand may next be used on, read-only (a server's refusal log names it). Additive. OLDEST stays 1.
 ## 61: [method GSWeaponArsenal.settle_in_hand]: the slot in hand and usable now, ending any pending switch (a server settling the hand a client fired with), and [method GSWeaponArsenal.in_hand_by]. Additive. OLDEST stays 1.
 ## 62: [method GSWeaponArsenal.rebase_next_use]: moves the cadence deadline, for a server firing a command late; [method GSWeaponArsenal.rollback_state] / [method GSWeaponArsenal.restore_rollback]: the cadence, use count and in-hand bloom a client's replay starts from. Additive. OLDEST stays 1.
-const LEVEL := 62
+## 63: a charge weapon's dry press reloads (`auto_reload`) or switches off the empty weapon (`auto_switch_on_empty`) exactly as a dry trigger does; before, it only emitted [signal GSWeaponArsenal.dry_used] and an empty charge weapon never refilled. Behaviour change, no new API. OLDEST stays 1.
+const LEVEL := 63
 const OLDEST := 1

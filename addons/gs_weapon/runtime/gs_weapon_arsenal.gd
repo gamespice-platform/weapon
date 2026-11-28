@@ -605,9 +605,10 @@ func _advance_charge(
 
 	if down and not was_down:
 		# Refused up front, not at release: a draw that then does nothing reads as a broken bow.
+		# The dry press reloads (or switches) exactly as a dry trigger does: a charge weapon that only
+		# refused stayed empty for good on the server while a client fed snapshots kept drawing hits.
 		if not _can_pay(slot):
-			dry_used.emit(_current)
-			return GSWeaponOutcome.nothing("Nothing to spend.")
+			return _refuse_dry(slot, ctx)
 		_charge_started = ctx.tick
 		_charge_announced = false
 		return _idle_nothing()
@@ -678,13 +679,7 @@ func _try_use(slot: GSWeaponSlot, ctx: GSWeaponContext) -> GSWeaponOutcome:
 		return _idle_nothing()
 
 	if not _can_pay(slot):
-		dry_used.emit(_current)
-		if def.auto_reload and def.uses_magazine():
-			if not (ctx.sprinting and ctx.sprint_blocks_aim):
-				begin_reload(ctx.tick)
-		elif auto_switch_on_empty:
-			_switch_off_empty(ctx.tick)
-		return GSWeaponOutcome.nothing("Nothing to spend.")
+		return _refuse_dry(slot, ctx)
 
 	# Whether the weapon can pay is asked BEFORE the reload is cancelled: the other way round,
 	# a held trigger on an empty weapon cancels its own reload every cadence and it never refills.
@@ -729,6 +724,18 @@ func _spend(slot: GSWeaponSlot, out: GSWeaponOutcome) -> void:
 	elif not def.infinite_reserve:
 		_ammo.take(def.ammo_type, cost)
 		ammo_changed.emit(def.ammo_type, _ammo.count(def.ammo_type))
+
+
+## A use the weapon cannot pay for: tell the view, then reload as the definition asks or switch off
+## the empty weapon. Every fire mode's dry refusal comes through here, so none of them differs.
+func _refuse_dry(slot: GSWeaponSlot, ctx: GSWeaponContext) -> GSWeaponOutcome:
+	dry_used.emit(_current)
+	if slot.def.auto_reload and slot.def.uses_magazine():
+		if not (ctx.sprinting and ctx.sprint_blocks_aim):
+			begin_reload(ctx.tick)
+	elif auto_switch_on_empty:
+		_switch_off_empty(ctx.tick)
+	return GSWeaponOutcome.nothing("Nothing to spend.")
 
 
 func _switch_off_empty(tick: int) -> void:

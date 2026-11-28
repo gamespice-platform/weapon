@@ -53,6 +53,8 @@ Decisions, each with the alternative that was wrong:
 
 **Ask whether the weapon can pay BEFORE cancelling a reload.** Using a weapon cancels a reload, which is what every shooter does; but in the other order a held trigger on an empty weapon cancels the reload it started on the previous cadence tick, every time the cadence comes round, so the reload restarts for ever and the magazine never refills. The story is in [history](history.md#the-reload-that-restarted-for-ever).
 
+**Every dry refusal goes through `_refuse_dry`.** A charge weapon is refused on the press, not in `_try_use`, so it once announced the dry press and did nothing else: no `auto_reload`, no `auto_switch_on_empty`. On a server it stayed empty for good while a client fed snapshot ammunition kept drawing shots the server refused (Fatal Contact's charge rifle, API 63). A new fire mode that refuses early calls `_refuse_dry` too; the suite's `_test_charge_dry_reload` holds a predicting client to the server tick by tick.
+
 ## `select()` refuses the slot a switch is already heading to
 
 `GSWeaponCommand.slot` says "zero means no change", and a networked game naturally carries the slot it wants on every tick anyway, because that is what survives a lost packet. During a switch the old slot is still current, so a `select()` that only refused the current slot restarted the holster on every repeat and the switch never finished. See [history](history.md#a-slot-asked-for-every-tick-never-arrived).
