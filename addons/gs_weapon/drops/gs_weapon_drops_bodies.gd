@@ -36,6 +36,10 @@ var _overlap_r: PhysicsTestMotionResult3D = null
 var _rids_gen: int = 0
 var _sweep_gen: int = -1
 var _overlap_gen: int = -1
+## Bumped on every change a reader of [method GSWeaponDrops.snapshot] could see (see [method GSWeaponDrops.revision]).
+var _revision: int = 0
+## The physics frame [method GSWeaponDrops.revision] last counted moving drops in.
+var _revision_frame: int = -1
 
 
 ## The first floor (an upward face of a static body) the ray [param from]->[param to] passes down through, as [code]{position,

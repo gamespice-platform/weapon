@@ -2,7 +2,7 @@ extends "res://examples/drop_selftest_physics.gd"
 
 ## Dropped weapons: rules, throw, empty-slot pickup, expiry, cap. Headless.
 
-const CHECKS := 208
+const CHECKS := 218
 
 
 func _ready() -> void:
@@ -32,6 +32,7 @@ func _run() -> void:
 	await _test_lies_flat()
 	await _test_seeded_rng()
 	_test_body_reuse()
+	_test_revision()
 	await _test_bench()
 	print("")
 	print("%d sections entered, %d finished, %d passed, %d failed" % [_sections_entered, _sections_finished, _passed, _failed])
@@ -628,6 +629,45 @@ func _test_body_reuse() -> void:
 	_check(drops.get_child(0) == first, "the next drop of that weapon reuses the same body")
 	_check(not (first as RigidBody3D).freeze and (first as RigidBody3D).linear_velocity == Vector3.ZERO, "reused body is live and still")
 	_check(b != a, "with a new id")
+	_drop(drops)
+	_done()
+
+
+## [method GSWeaponDrops.revision]: a reader (a bot's drop table) rebuilds only when it changes, so every change a
+## snapshot shows must bump it and a still world must not. Synchronous: no physics frame passes in between.
+func _test_revision() -> void:
+	_section("revision bumps on every visible change")
+	var drops := _drops()
+	var r0 := drops.revision()
+	_check(drops.revision() == r0, "two reads with nothing changed agree")
+	var at := Vector3(0, 1, 0)
+	var d := drops.spawn({"id": &"rifle", "magazine": 20, "reserve": 40}, at, Vector3.ZERO, 1)
+	var r1 := drops.revision()
+	_check(r1 > r0, "a new drop bumps it")
+	drops.tick(1.0)
+	var r2 := drops.revision()
+	_check(r2 > r1, "a tick with a drop still moving bumps it")
+	drops.mirror_settled(d, Transform3D(Basis(), at))
+	var r3 := drops.revision()
+	_check(r3 > r2 and drops.active_count() == 0, "coming to rest bumps it")
+	drops.tick(0.01)
+	_check(drops.revision() == r3, "a tick with every drop at rest leaves it")
+	var a := _arsenal()
+	var _g := a.give(&"rifle")
+	var pool: StringName = a.catalogue.get_def(&"rifle").ammo_type
+	a.ammo().set_cap(pool, 100)
+	a.ammo().set_count(pool, 70)
+	_check(drops.use(a, at, Vector3.FORWARD, 2) == d and drops.has_drop(d), "a tap takes part of the ammunition")
+	var r4 := drops.revision()
+	_check(r4 > r3, "taking ammunition bumps it")
+	drops.mirror_ammo(d, {"id": &"rifle", "magazine": 1, "reserve": 0})
+	var r5 := drops.revision()
+	_check(r5 > r4, "a mirrored ammunition change bumps it")
+	var _h := drops.hit(d, at, Vector3.RIGHT, 1.0)
+	var r6 := drops.revision()
+	_check(r6 > r5 and drops.active_count() == 1, "a shot waking it bumps it")
+	drops.mirror_removed(d)
+	_check(drops.revision() > r6 and drops.count() == 0, "removing it bumps it")
 	_drop(drops)
 	_done()
 

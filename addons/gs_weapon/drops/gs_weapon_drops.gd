@@ -57,6 +57,19 @@ func has_drop(drop_id: int) -> bool:
 	return _entries.has(drop_id)
 
 
+## A number that only grows, and changes whenever a drop is added, removed, moved or has its ammunition
+## changed: two reads that return the same value saw the same [method snapshot] ids, poses, states, rest flags
+## and teams (the [code]life[/code] countdown aside). While any drop is moving it changes every physics frame
+## (and every [method tick]), so a reader can cache what it builds from the drops on it, as a bot's drop table does.
+func revision() -> int:
+	var frame := Engine.get_physics_frames()
+	if frame != _revision_frame:
+		_revision_frame = frame
+		if active_count() > 0:
+			_revision += 1
+	return _revision
+
+
 ## Drops the weapon [param arsenal] holds, thrown along [param aim] at the class's force, then lets
 ## the carrier take a weapon within reach into the slot just emptied. Returns the new drop id, or 0.
 ## [param source] is a player class def or null.
@@ -302,6 +315,7 @@ func _replace_same(arsenal: Object, best: int, def: Object, taker_id: int) -> in
 	else:
 		state.erase("fm")
 	_entries[best]["touched"] = _clock
+	_revision += 1
 	ammo_changed.emit(best, state)
 	return best
 
@@ -325,6 +339,7 @@ func _unload(arsenal: Object, best: int, def: Object, taker_id: int) -> int:
 	state["reserve"] = reserve - from_reserve
 	state["magazine"] = mag - (added - from_reserve)
 	_entries[best]["touched"] = _clock
+	_revision += 1
 	ammo_changed.emit(best, state)
 	return best
 
@@ -377,6 +392,9 @@ func tick(delta: float) -> void:
 			if int(e["ground_in"]) <= 0:
 				e.erase("ground_in")
 				_ground(id, e, body)
+	# A moving drop's pose changes in the physics step after this tick.
+	if active_count() > 0:
+		_revision += 1
 	if is_authority:
 		_support_left -= delta
 		if _support_left <= 0.0:
@@ -445,6 +463,7 @@ func _place(id: int, e: Dictionary, body: RigidBody3D, at: Transform3D) -> void:
 	body.global_transform = at
 	body.linear_velocity = Vector3.ZERO
 	body.angular_velocity = Vector3.ZERO
+	_revision += 1
 	e["last"] = at.origin
 	e["still"] = 0.0
 	e["moving"] = 0.0
@@ -523,6 +542,7 @@ func _ground(id: int, e: Dictionary, body: RigidBody3D) -> void:
 		return
 	down = landed.origin - at.origin
 	body.global_transform = landed
+	_revision += 1
 	GSLog.debug(CHANNEL, "drop rested in the air or in the floor; put on the surface", {"id": id, "fell": snappedf(down.length(), 0.01)})
 	settled.emit(id, body.global_transform)
 
@@ -561,6 +581,7 @@ func mirror_settled(drop_id: int, at: Transform3D) -> void:
 	body.freeze = true
 	body.global_transform = at
 	e["rest"] = true
+	_revision += 1
 
 
 ## Client side: the authority's drop [param drop_id] was pushed; wake it and simulate on from there.
@@ -576,6 +597,7 @@ func mirror_pushed(drop_id: int, at: Transform3D, velocity: Vector3, spin: Vecto
 	e["rest"] = false
 	e["origin"] = at.origin
 	e["last"] = at.origin
+	_revision += 1
 
 
 ## The state, pose and rest flag of a drop, for re-announcing it: {state, at, velocity, rest}, or empty.
@@ -591,6 +613,7 @@ func pose_of(drop_id: int) -> Dictionary:
 func mirror_ammo(drop_id: int, state: Dictionary) -> void:
 	if _entries.has(drop_id):
 		_entries[drop_id]["state"] = state
+		_revision += 1
 
 
 func mirror_removed(drop_id: int) -> void:
@@ -632,6 +655,7 @@ func _make(id: int, state: Dictionary, at: Transform3D, velocity: Vector3, owner
 	_entries[id] = {"body": body, "state": state, "age": 0.0, "life": life, "delay": delay,
 		"still": 0.0, "rest": false, "size": size, "owner": owner_id, "order": _order, "team": team, "touched": _clock,
 		"origin": at.origin, "last": at.origin}
+	_revision += 1
 	GSLog.debug(CHANNEL, "weapon dropped", {"id": id, "weapon": String(state.get("id", &""))})
 
 
@@ -693,6 +717,7 @@ func _remove(id: int, taker_id: int, tell: bool = true) -> void:
 		return
 	_entries.erase(id)
 	_rids_dirty = true
+	_revision += 1
 	var body: RigidBody3D = e["body"]
 	if is_instance_valid(body):
 		_park(body, body.get_meta(&"weapon", &""), e["size"])

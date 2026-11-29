@@ -123,6 +123,7 @@ func active_count() -> int:
 func _wake(id: int) -> void:
 	var e: Dictionary = _entries[id]
 	e["touched"] = _clock
+	_revision += 1
 	var body: RigidBody3D = e["body"]
 	if bool(e["rest"]):
 		e["rest"] = false
@@ -156,6 +157,7 @@ func _rest(id: int, e: Dictionary, body: RigidBody3D) -> void:
 	body.angular_velocity = Vector3.ZERO
 	e["rest"] = true
 	body.freeze = true
+	_revision += 1
 	settled.emit(id, body.global_transform)
 
 
