@@ -115,6 +115,8 @@ func _test_knife_charge() -> void:
 	layer.rules["charge"] = true
 	_check(p.arsenal.carries(&"knife"), "clear gives the knife back")
 	p.arsenal.bring_to_hand(4)
+	layer.input(1, p, _aim(false))
+	_check(layer.count() == 0 and layer.charge_of(1) == -1.0 and p.arsenal.carries(&"knife"), "an aim key up with no wind-up does nothing (the early return)")
 	var first := _aim(true)
 	layer.input(1, p, first)
 	_check(layer.count() == 0 and layer.charge_of(1) == 0.0 and not first.is_pressed(GSWeaponCommand.BUTTON_AIM), "with charge the press winds up, empty meter, aim key taken")

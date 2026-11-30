@@ -173,6 +173,10 @@ func input(id: int, player, fire: GSWeaponCommand) -> void:
 	var down := fire.is_pressed(GSWeaponCommand.BUTTON_AIM)
 	var was: bool = _aim_held.get(id, false)
 	_aim_held[id] = down
+	# Aim key up with no wind-up: every path below returns without acting (nothing to cancel, erase or throw), so the
+	# held weapon and the rules lookup are skipped. This ran for every player every tick (pp_knife, ~8 us a player).
+	if not down and not _charge.has(id):
+		return
 	var def: GSWeaponDef = player.arsenal.current_def()
 	var in_hand := def != null and def.id == weapon_id
 	if not bool(rules.get("enabled", true)):
