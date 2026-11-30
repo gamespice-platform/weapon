@@ -205,14 +205,16 @@ func _nearest(arsenal: Object, position: Vector3, direction: Vector3, radius: fl
 			continue
 		if rules.team_only and taker_team != 0 and int(e["team"]) != 0 and int(e["team"]) != taker_team:
 			continue
-		if arsenal != null:
-			var def: Object = arsenal.get(&"catalogue").call(&"get_def", StringName(e["state"]["id"]))
-			if def == null or (empty_only and arsenal.call(&"has_slot", def.get(&"slot"))):
-				continue
+		# The reach first: every test here only skips, so their order leaves the answer as it was, and a drop out of reach
+		# (most of them, for most players) no longer pays the catalogue and slot lookups (auto pickup asks per player a tick).
 		var offset := (e["body"] as Node3D).global_position - position
 		var d := offset.length()
 		if d > radius:
 			continue
+		if arsenal != null:
+			var def: Object = arsenal.get(&"catalogue").call(&"get_def", StringName(e["state"]["id"]))
+			if def == null or (empty_only and arsenal.call(&"has_slot", def.get(&"slot"))):
+				continue
 		var facing := offset.normalized().dot(direction.normalized()) if direction != Vector3.ZERO and d > 0.01 else 0.0
 		var score := d - facing * 0.5
 		if score < best_score:
