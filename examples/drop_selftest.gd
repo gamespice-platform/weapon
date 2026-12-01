@@ -2,7 +2,7 @@ extends "res://examples/drop_selftest_bench.gd"
 
 ## Dropped weapons: rules, throw, empty-slot pickup, expiry, cap. Headless.
 
-const CHECKS := 239
+const CHECKS := 240
 
 
 func _ready() -> void:
@@ -662,6 +662,10 @@ func _test_revision() -> void:
 	_check(where.size() == 1 and var_to_bytes(where[0]) == var_to_bytes(snap.origin) and drops.contents_revision() == c1,
 		"positions_of is the snapshot's origin to the bit, and a push leaves the contents revision")
 	_check(drops.positions_of(PackedInt64Array([d, d + 999])).is_empty(), "positions_of an id not lying is empty")
+	var worker := Thread.new()
+	var _started := worker.start(drops.positions_of.bind(ids))
+	var off_main: PackedVector3Array = worker.wait_to_finish()
+	_check(off_main == where, "positions_of reads the same off the main thread (a bot worker repacks the table)")
 	drops.mirror_settled(d, Transform3D(Basis(), at))
 	var r3 := drops.revision()
 	_check(r3 > r2 and drops.active_count() == 0 and drops.contents_revision() == c1, "coming to rest bumps it, not the contents")
