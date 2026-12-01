@@ -2,7 +2,7 @@ extends "res://examples/drop_selftest_physics.gd"
 
 ## Dropped weapons: rules, throw, empty-slot pickup, expiry, cap. Headless.
 
-const CHECKS := 218
+const CHECKS := 222
 
 
 func _ready() -> void:
@@ -32,6 +32,7 @@ func _run() -> void:
 	await _test_lies_flat()
 	await _test_seeded_rng()
 	_test_body_reuse()
+	_test_model_length()
 	_test_revision()
 	await _test_bench()
 	print("")
@@ -69,7 +70,7 @@ func _test_rules() -> void:
 	_check(r.set_cvar("sv_weapon_drop_scan", "0") and r.scan_interval == 0.0, "sv_weapon_drop_scan 0 scans every tick")
 	_check(not r.set_cvar("sv_weapon_drop_time", "soon"), "a non-number is refused")
 	_check(not r.set_cvar("sv_other", "1"), "another cvar is not ours")
-	_check(r.cvar_specs().size() == 32, "thirty-two cvars are described")
+	_check(r.cvar_specs().size() == 33, "thirty-three cvars are described")
 	_done()
 
 
@@ -708,4 +709,38 @@ func _test_bench() -> void:
 	var fast := drops.spawn(state, Vector3.ZERO, Vector3(0, 20, 0), 1)
 	_check((drops.get_child(0) as RigidBody3D).continuous_cd, "a fast throw keeps it")
 	drops.mirror_removed(fast)
+	_done()
+
+
+## A world model drawn oversized for a hand must not lie on the floor at that size: its longest side is held to
+## [member GSWeaponDropRules.model_length], model and box together; 0 leaves it alone.
+func _test_model_length() -> void:
+	_section("a dropped model is held to the length rule")
+	var long_look := func(_id: StringName) -> Node3D:
+		var root := Node3D.new()
+		var mesh := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(0.2, 0.3, 3.0)
+		mesh.mesh = box
+		root.add_child(mesh)
+		return root
+	var state := {"id": &"launcher", "magazine": 1, "reserve": 0}
+	var shrunk := _drops()
+	shrunk.draws = true
+	shrunk.look_of = long_look
+	shrunk.rules.model_length = 1.2
+	var _a := shrunk.spawn(state, Vector3(0, 2, 0), Vector3.ZERO, 1)
+	var body := shrunk.get_child(0) as RigidBody3D
+	var look := body.get_child(0) as Node3D
+	_check(absf(look.scale.z - 0.4) < 0.001, "a 3 m model is drawn at 0.4 of its size for a 1.2 m rule")
+	var shape := (body.get_child(1) as CollisionShape3D).shape as BoxShape3D
+	_check(absf(shape.size.z - 1.2) < 0.001, "and its box is 1.2 m long, so it rests where it is drawn")
+	var whole := _drops()
+	whole.draws = true
+	whole.look_of = long_look
+	whole.rules.model_length = 0.0
+	var _b := whole.spawn(state, Vector3(0, 2, 0), Vector3.ZERO, 1)
+	var plain := whole.get_child(0) as RigidBody3D
+	_check(absf((plain.get_child(0) as Node3D).scale.z - 1.0) < 0.001, "rule 0 leaves the model whole")
+	_check(whole.rules.set_cvar("sv_weapon_drop_length", "0.9") and absf(whole.rules.model_length - 0.9) < 0.001, "sv_weapon_drop_length sets the rule")
 	_done()

@@ -90,6 +90,9 @@ var mass: float = 4.0
 var friction: float = 0.8
 var bounce: float = 0.2
 
+## Longest side, in metres, a dropped weapon's model is drawn at; a longer one is scaled down to it. 0 never scales.
+var model_length: float = 1.2
+
 ## Players may take weapons off the floor at all (mp_allow_pickup).
 var allow_pickup: bool = true
 ## A weapon may only be taken by a player on the team of whoever dropped it (mp_pickup_team_only); free-for-all is never restricted.
@@ -127,6 +130,7 @@ const _SPECS := [
 	["sv_weapon_drop_mass", "mass", "float:0.1:100", "Mass of a dropped weapon, kilograms"],
 	["sv_weapon_drop_friction", "friction", "float:0:2", "Friction of a dropped weapon"],
 	["sv_weapon_drop_bounce", "bounce", "float:0:1", "Bounciness of a dropped weapon"],
+	["sv_weapon_drop_length", "model_length", "float:0:20", "Longest side in metres a dropped weapon is drawn and rests at; a longer model is scaled down to it; 0 never scales"],
 	["sv_weapon_drop_swap", "swap", "bool", "1 lets the drop key take the weapon underfoot after dropping"],
 ]
 

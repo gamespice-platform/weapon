@@ -239,9 +239,15 @@ func _build(weapon: StringName, at: Transform3D) -> Array:
 		var fit := _fit_of(weapon, look)
 		size = fit[0]
 		centre = fit[1]
+		var shrink := _fit_scale(size)
+		if draws and shrink != 1.0:
+			look.scale *= shrink
 		if not draws:
 			body.remove_child(look)
 			look.free()
+	var factor := _fit_scale(size)
+	size *= factor
+	centre *= factor
 	body.add_child(_shape(size, centre))
 	if draws and look == null:
 		var mesh := MeshInstance3D.new()
@@ -292,6 +298,15 @@ func _fit_of(weapon: StringName, look: Node3D) -> Array:
 	var fit: Array = [box.size.max(Vector3.ONE * 0.06), box.get_center()] if box.size.length() > 0.05 else [DEFAULT_SIZE, Vector3.ZERO]
 	_fits[weapon] = fit
 	return fit
+
+
+## What a model whose box is [param size] is scaled by so its longest side is [member GSWeaponDropRules.model_length]
+## (a world model is drawn oversized for a hand); 1 when it already fits or the rule is 0.
+func _fit_scale(size: Vector3) -> float:
+	var longest := maxf(size.x, maxf(size.y, size.z))
+	if rules.model_length <= 0.0 or longest <= rules.model_length:
+		return 1.0
+	return rules.model_length / longest
 
 
 func _shape(size: Vector3, centre: Vector3) -> CollisionShape3D:

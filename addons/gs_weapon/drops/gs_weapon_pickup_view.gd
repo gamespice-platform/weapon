@@ -30,6 +30,14 @@ var name_of: Callable = Callable()
 var key_text: String = "E"
 ## Metres above the weapon the panel floats.
 var lift: float = 0.45
+## Size of the panel text, as a multiple of the base size; 1 is the old small text.
+var text_scale: float = 1.6:
+	set(value):
+		text_scale = maxf(value, 0.1)
+		if _label != null:
+			_label.pixel_size = BASE_PIXEL_SIZE * text_scale
+
+const BASE_PIXEL_SIZE := 0.0011
 
 var _label: Label3D
 var _circle: MeshInstance3D
@@ -43,9 +51,12 @@ func _ready() -> void:
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.no_depth_test = true
 	_label.fixed_size = true
-	_label.pixel_size = 0.0011
-	_label.font_size = 36
-	_label.outline_size = 10
+	_label.pixel_size = BASE_PIXEL_SIZE * text_scale
+	_label.font_size = 40
+	# Opaque white on a thick black edge: a faint panel was lost over the killfeed and the sky.
+	_label.modulate = Color.WHITE
+	_label.outline_modulate = Color(0.0, 0.0, 0.0, 1.0)
+	_label.outline_size = 18
 	_label.render_priority = 10
 	_label.outline_render_priority = 9
 	add_child(_label)
