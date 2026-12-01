@@ -2,7 +2,7 @@ extends "res://examples/drop_selftest_bench.gd"
 
 ## Dropped weapons: rules, throw, empty-slot pickup, expiry, cap. Headless.
 
-const CHECKS := 230
+const CHECKS := 235
 
 
 func _ready() -> void:
@@ -35,6 +35,7 @@ func _run() -> void:
 	_test_model_length()
 	_test_revision()
 	_test_reach()
+	_test_remove_pin()
 	await _test_bench()
 	print("")
 	print("%d sections entered, %d finished, %d passed, %d failed" % [_sections_entered, _sections_finished, _passed, _failed])
@@ -742,3 +743,27 @@ func _test_reach() -> void:
 	_drop(drops)
 	_done()
 
+
+
+func _test_remove_pin() -> void:
+	_section("remove(id) and pin(id)")
+	var drops := _drops()
+	var r := GSWeaponDropRules.new()
+	r.lifetime = 0.0
+	r.max_count = 2
+	r.evict = GSWeaponDropRules.EVICT_OLDEST
+	drops.rules = r
+	var st := {"id": &"rifle", "magazine": 1, "reserve": 0}
+	var told: Array[int] = []
+	drops.removed.connect(func(id: int, taker: int) -> void: told.append(id if taker == 0 else -id))
+	var map_gun := drops.spawn(st, Vector3(0, 5, 0), Vector3.ZERO, 0)
+	drops.pin(map_gun)
+	_check(drops.is_pinned(map_gun), "pin marks it")
+	var a := drops.spawn(st, Vector3(1, 5, 0), Vector3.ZERO, 1)
+	var b := drops.spawn(st, Vector3(2, 5, 0), Vector3.ZERO, 1)
+	_check(drops.has_drop(map_gun) and not drops.has_drop(a) and drops.has_drop(b), "the cap evicts past the pinned oldest")
+	_check(drops.remove(map_gun) and not drops.has_drop(map_gun) and told.has(map_gun), "remove takes it off and tells")
+	_check(not drops.remove(map_gun) and not drops.is_pinned(map_gun), "a second remove is false and the pin is gone")
+	drops.pin(9999)
+	_check(not drops.is_pinned(9999), "pinning an unknown id does nothing")
+	_done()
