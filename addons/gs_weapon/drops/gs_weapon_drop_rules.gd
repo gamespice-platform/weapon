@@ -97,6 +97,9 @@ var model_length: float = 1.2
 var allow_pickup: bool = true
 ## A weapon may only be taken by a player on the team of whoever dropped it (mp_pickup_team_only); free-for-all is never restricted.
 var team_only: bool = false
+## On (the default) and GameSpice Sim's [code]GSSimWeaponReach[/code] loaded: whether any drop lies in a player's reach is
+## asked natively before the full pickup scan; off, or without GameSpice Sim, a GDScript loop answers. Same answer either way (API 62).
+var native_reach: bool = true
 
 const _SPECS := [
 	["mp_allow_pickup", "allow_pickup", "bool", "1 lets players pick weapons up off the floor; 0 blocks every pickup"],
@@ -132,6 +135,7 @@ const _SPECS := [
 	["sv_weapon_drop_bounce", "bounce", "float:0:1", "Bounciness of a dropped weapon"],
 	["sv_weapon_drop_length", "model_length", "float:0:20", "Longest side in metres a dropped weapon is drawn and rests at; a longer model is scaled down to it; 0 never scales"],
 	["sv_weapon_drop_swap", "swap", "bool", "1 lets the drop key take the weapon underfoot after dropping"],
+	["sv_weapon_drop_native", "native_reach", "bool", "1 asks GameSpice Sim whether any dropped weapon is in a player's reach (0 asks GDScript; same answer)"],
 ]
 
 
@@ -157,6 +161,31 @@ func resolve(source: Object) -> GSWeaponDropRules:
 		else:
 			out.set(field, float(v))
 	return out
+
+
+## [member pickup_radius] as [method resolve] would give it for [param source], without building a copy (per player a tick).
+func pickup_radius_for(source: Object) -> float:
+	return _class_float(source, &"drop_pickup_radius", pickup_radius)
+
+
+## [member use_radius] as [method resolve] would give it for [param source], without building a copy.
+func use_radius_for(source: Object) -> float:
+	return _class_float(source, &"drop_use_radius", use_radius)
+
+
+## [member key_hold] as [method resolve] would give it for [param source], without building a copy.
+func key_hold_for(source: Object) -> float:
+	return _class_float(source, &"drop_key_hold", key_hold)
+
+
+# One float field of [method resolve]: [param base] unless [param source] sets [param key] to a number of 0 or more.
+static func _class_float(source: Object, key: StringName, base: float) -> float:
+	if source == null:
+		return base
+	var v: Variant = source.get(key)
+	if v == null or (v is bool) or float(v) < 0.0:
+		return base
+	return float(v)
 
 
 ## What is wrong with the strict rules ([member settle_max_sec], [member refall_max]) as set directly, one line each; empty when

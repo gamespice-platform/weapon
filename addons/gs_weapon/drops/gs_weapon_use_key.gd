@@ -19,7 +19,7 @@ func step(drops: GSWeaponDrops, arsenal: Object, position: Vector3, direction: V
 	var edge := pressed and not _was_down
 	_was_down = pressed
 	var info := drops.prompt_for(arsenal, position, direction, source, taker_team) if drops.count() > 0 else {}
-	hold.hold_time = drops.rules.resolve(source).hold_time
+	hold.hold_time = drops.rules.hold_time   # not a class key: what resolve would give
 	if info.is_empty() or not bool(info.get("can_take", true)):
 		hold.cancel()
 		return false

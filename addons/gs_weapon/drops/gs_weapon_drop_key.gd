@@ -24,7 +24,7 @@ func step(drops: GSWeaponDrops, arsenal: Object, origin: Vector3, aim: Vector3, 
 		pressed: bool, delta: float, source: Object = null, inherit: Vector3 = Vector3.ZERO) -> int:
 	var edge := pressed and not _was_down
 	_was_down = pressed
-	var wait := drops.rules.resolve(source).key_hold
+	var wait := drops.rules.key_hold_for(source)
 	if wait <= 0.0:
 		hold.cancel()
 		return drops.throw(arsenal, origin, aim, owner_id, source, inherit) if edge else 0
@@ -56,7 +56,7 @@ func client_progress(pressed: bool, delta: float, hold_time: float, active: bool
 
 ## The hold the server uses for [param source] (a class def or null), so the ring matches per-class overrides.
 static func hold_time_for(rules: GSWeaponDropRules, source: Object = null) -> float:
-	return rules.resolve(source).key_hold
+	return rules.key_hold_for(source)
 
 
 static func _current_id(arsenal: Object) -> StringName:
