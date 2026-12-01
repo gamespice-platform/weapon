@@ -113,5 +113,6 @@ extends RefCounted
 ## 59: [method GSWeaponArsenal.cooling_row_for], [method GSWeaponArsenal.cooling_tick_row], [method GSWeaponArsenal.cooling_batch_add] and [method GSWeaponArsenal.cooling_batch_declined]: a trigger held inside its cadence (no other arsenal button, no switch, charge or burst, a behaviour that reads only the posture) ticks with the [member GSWeaponArsenal.idle_posture] row like an idle weapon, alone or joined to the idle batch, instead of a full context tick. Same bits (proven in `_check_native_cooling_streams`). Additive. OLDEST stays 1.
 ## 60: [method GSWeaponDrops.revision]: a counter that grows on every drop added, removed, moved (each tick and physics frame while any drop moves) or with its ammunition changed, so a reader such as gs-bot's drop table rebuilds only when it changes. Additive. OLDEST stays 1.
 ## 61: [member GSWeaponDropRules.model_length] (`sv_weapon_drop_length`, default 1.2 m, 0 never scales) holds a dropped model and its box to that longest side, and [member GSWeaponPickupView.text_scale] sizes the pickup panel's text. Additive. OLDEST stays 1.
-const LEVEL := 61
+## 62: `IronSight.measure_job(weapon, space, forward)` returns a sight line job (view/gs_weapon_sight_line_job.gd) whose `step(budget_usec)` measures the line a slice at a time, the same answer as `measure`; `IronSight.faces_of` reads each surface in one transform plus [method SurfaceTool.deindex] (same floats, same order, fewer calls). Additive. OLDEST stays 1.
+const LEVEL := 62
 const OLDEST := 1
