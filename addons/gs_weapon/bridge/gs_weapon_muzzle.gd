@@ -93,7 +93,7 @@ static func attach(
 	return flash
 
 
-## Sets [param flash] (from [method attach]) to its aimed-down-sights or hip form: call it before each [code]fire()[/code] with whether the view is aimed. The flash keeps its place when [param aimed] is false.
+## Sets [param flash] (from [method attach]) to its aimed-down-sights or hip form: call it before each [code]fire()[/code] with whether the view is aimed. With gs-fx API 18 an aimed flash also draws at its config's [code]aimed_opacity[/code]. The flash keeps its place when [param aimed] is false.
 static func set_aimed(flash: Node3D, aimed: bool) -> void:
 	if flash == null:
 		return
@@ -102,6 +102,9 @@ static func set_aimed(flash: Node3D, aimed: bool) -> void:
 	var home: Vector3 = flash.get_meta(HOME_META)
 	flash.scale = Vector3.ONE * (aim_scale if aimed else 1.0)
 	flash.position = home + (Vector3(0.0, aim_lift, 0.0) if aimed else Vector3.ZERO)
+	# gs-fx API 18 dims an aimed first-person flash (its config's aimed_opacity), so the larger flash never floods the optic's lens.
+	if flash.has_method(&"set_aimed"):  # perf-lint: allow dynamic_call once per shot; gs-fx is optional, so its class is not named
+		flash.call(&"set_aimed", aimed)  # perf-lint: allow dynamic_call once per shot
 
 
 ## Starts building a flash for [param category] under [param host] (put the node [method attach] will get as its parent, in the tree, under the loading cover; a flash warmed elsewhere is moved, which re-enters it): its pool fills one instance a frame, and the next [method attach] for the same size and view takes it, so the first shot builds nothing. False with no GameSpice FX, no display or a size of none.
