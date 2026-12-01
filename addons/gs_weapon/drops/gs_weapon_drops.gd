@@ -44,7 +44,6 @@ var keep_slots: Array[int] = []
 var team_of: Callable = Callable()
 
 var _next_id: int = 1
-var _pinned: Dictionary = {}   ## drop id -> true, see [method pin]
 var _order: int = 0
 var _scan_left: float = 0.0
 var _support_left: float = 0.0
@@ -70,25 +69,56 @@ func has_drop(drop_id: int) -> bool:
 	return _entries.has(drop_id)
 
 
+## Client side: the authority's drop [param drop_id] came to rest at [param at].
+func mirror_settled(drop_id: int, at: Transform3D) -> void:
+	if not _entries.has(drop_id):
+		return
+	var e: Dictionary = _entries[drop_id]
+	var body: RigidBody3D = e["body"]
+	body.freeze = true
+	body.global_transform = at
+	e["rest"] = true
+	_revision += 1
+
+
+## Client side: the authority's drop [param drop_id] was pushed; wake it and simulate on from there.
+func mirror_pushed(drop_id: int, at: Transform3D, velocity: Vector3, spin: Vector3) -> void:
+	if not _entries.has(drop_id):
+		return
+	var e: Dictionary = _entries[drop_id]
+	var body: RigidBody3D = e["body"]
+	body.freeze = false
+	body.global_transform = at
+	body.linear_velocity = velocity
+	body.angular_velocity = spin
+	e["rest"] = false
+	e["origin"] = at.origin
+	e["last"] = at.origin
+	_revision += 1
+
+
+## The state, pose and rest flag of a drop, for re-announcing it: {state, at, velocity, rest}, or empty.
+func pose_of(drop_id: int) -> Dictionary:
+	if not _entries.has(drop_id):
+		return {}
+	var e: Dictionary = _entries[drop_id]
+	var body: RigidBody3D = e["body"]
+	return {"state": e["state"], "at": body.global_transform, "velocity": body.linear_velocity, "rest": bool(e.get("rest", false))}
+
+
+## Client side: ammunition left on a dropped weapon changed.
+func mirror_ammo(drop_id: int, state: Dictionary) -> void:
+	if _entries.has(drop_id):
+		_entries[drop_id]["state"] = state
+		_revision += 1
+
+
 ## Takes [param drop_id] off the map and tells everyone ([signal removed] with taker 0). False when it is not there.
 func remove(drop_id: int) -> bool:
 	if not _entries.has(drop_id):
 		return false
 	_remove(drop_id, 0)
 	return true
-
-
-## A pinned drop is never the cap's eviction pick (a map's authored weapon must outlive a pile of dead players' guns).
-## It still expires by lifetime, is taken and is cleared like any other. The pin goes when the drop does.
-func pin(drop_id: int, on: bool = true) -> void:
-	if on and _entries.has(drop_id):
-		_pinned[drop_id] = true
-	else:
-		_pinned.erase(drop_id)
-
-
-func is_pinned(drop_id: int) -> bool:
-	return _pinned.has(drop_id)
 
 
 ## A number that only grows, and changes whenever a drop is added, removed, moved or has its ammunition
