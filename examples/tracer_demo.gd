@@ -15,6 +15,7 @@ func _ready() -> void:
 	bullets.rules = rules
 	add_child(bullets)
 	var tracers := GSWeaponTracers.new()
+	tracers.speed = 0.0
 	tracers.life = 5.0
 	tracers.width = 0.12
 	add_child(tracers)

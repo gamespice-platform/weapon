@@ -139,6 +139,37 @@ func _test_bullets() -> void:
 	_done()
 
 
+func _test_tracer_streak() -> void:
+	_section("tracers fly as a streak")
+	var tr := GSWeaponTracers.new()
+	add_child(tr)
+	tr.speed = 400.0
+	tr.streak_length = 1.5
+	tr.min_seconds = 0.03
+	_check(is_equal_approx(tr.lifetime(100.0), 0.25), "a 100 m tracer flies for 0.25 s at 400 m/s", str(tr.lifetime(100.0)))
+	_check(is_equal_approx(tr.lifetime(2.0), 0.03), "a close hit still shows min_seconds")
+	var start := tr.span_at(100.0, 0.0)
+	_check(is_equal_approx(start.x, 0.0) and is_equal_approx(start.y, 0.015), "it starts at the muzzle, streak_length long", str(start))
+	var mid := tr.span_at(100.0, 0.1)
+	_check(is_equal_approx(mid.y - mid.x, 0.015) and mid.x > 0.3 and mid.x < 0.5, "mid-flight it is a short streak, not the whole line", str(mid))
+	_check(is_equal_approx(tr.span_at(100.0, 1.0).y, 1.0), "the head stops at the target")
+	_check(tr.span_at(1.0, 0.0) == Vector2(0.0, 1.0), "a segment shorter than the streak shows whole")
+	tr.add(1, Vector3.ZERO, Vector3(0, 0, -100.0))
+	tr._process(0.1)
+	_check(tr.count() == 1, "still flying at 0.1 s")
+	tr._process(0.2)
+	_check(tr.count() == 0, "gone on arrival")
+	tr.speed = 0.0
+	tr.life = 0.12
+	_check(tr.span_at(100.0, 0.05) == Vector2(0.0, 1.0) and is_equal_approx(tr.lifetime(100.0), 0.12), "speed 0 keeps the whole line for life")
+	tr.max_segments = 0
+	for i in 300:
+		tr.add(i, Vector3.ZERO, Vector3(0, 0, -10.0))
+	_check(tr.count() == 300, "max_segments 0 keeps every segment")
+	tr.queue_free()
+	_done()
+
+
 ## The shot an arsenal makes, as text, with the given ballistics rules and muzzle velocity.
 func _shot_text(rules: GSWeaponBallisticsRules, velocity: float) -> Array:
 	var a := _arsenal()

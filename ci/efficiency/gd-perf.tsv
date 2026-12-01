@@ -228,8 +228,6 @@ addons/gs_weapon/runtime/gs_weapon_bullets.gd::_fly_tick::dynamic_call	3
 addons/gs_weapon/runtime/gs_weapon_bullets.gd::_fly_tick::emit_in_loop	2
 addons/gs_weapon/runtime/gs_weapon_bullets.gd::_fly_tick::untyped_array	1
 addons/gs_weapon/runtime/gs_weapon_bullets.gd::describe::untyped_array	1
-addons/gs_weapon/runtime/gs_weapon_tracers.gd::<members>::untyped_array	1
-addons/gs_weapon/runtime/gs_weapon_tracers.gd::add::alloc	1
 addons/gs_weapon/spawner/gs_weapon_spawn_point.gd::collect::alloc	1
 addons/gs_weapon/spawner/gs_weapon_spawn_point.gd::collect::node_lookup	1
 addons/gs_weapon/spawner/gs_weapon_spawn_point.gd::to_site::alloc	2

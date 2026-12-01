@@ -2,7 +2,7 @@ extends "selftest/sections_sight.gd"
 
 ## GameSpice Weapon's self-test. Headless, no network, no scene but this one.
 
-const CHECKS := 990
+const CHECKS := 1000
 
 
 func _ready() -> void:
@@ -92,6 +92,7 @@ func _run_sections() -> void:
 	_test_muzzle()
 	_test_ballistics()
 	_test_bullets()
+	_test_tracer_streak()
 	_test_hitscan_unchanged()
 	_test_bullet_bridge()
 	_test_ammo_hitzones()
