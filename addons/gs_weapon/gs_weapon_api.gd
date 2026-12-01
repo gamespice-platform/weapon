@@ -115,5 +115,6 @@ extends RefCounted
 ## 61: [member GSWeaponDropRules.model_length] (`sv_weapon_drop_length`, default 1.2 m, 0 never scales) holds a dropped model and its box to that longest side, and [member GSWeaponPickupView.text_scale] sizes the pickup panel's text. Additive. OLDEST stays 1.
 ## 62: `IronSight.measure_job(weapon, space, forward)` returns a sight line job (view/gs_weapon_sight_line_job.gd) whose `step(budget_usec)` measures the line a slice at a time, the same answer as `measure`; `IronSight.faces_of` reads each surface in one transform plus [method SurfaceTool.deindex] (same floats, same order, fewer calls). Additive. OLDEST stays 1.
 ## 63: [method GSWeaponDrops.any_in_reach] (a reach prefilter, answered by GameSpice Sim's [code]GSSimWeaponReach[/code] when loaded), [member GSWeaponDropRules.native_reach] (cvar [code]sv_weapon_drop_native[/code], default 1) and [method GSWeaponDropRules.pickup_radius_for], [method GSWeaponDropRules.use_radius_for] and [method GSWeaponDropRules.key_hold_for]; [method GSWeaponDrops.take_for] and [method GSWeaponDrops.prompt_for] stop before the full scan when nothing is in reach. Same answers. Additive. OLDEST stays 1.
-const LEVEL := 63
+## 64: [method GSWeaponDropRules.model_length_m]; [member GSWeaponDropRules.model_length] now defaults to -1, the pickup radius (1.4 m), instead of a guessed 1.2 m, and the cvar takes -1. Additive. OLDEST stays 1.
+const LEVEL := 64
 const OLDEST := 1

@@ -90,8 +90,10 @@ var mass: float = 4.0
 var friction: float = 0.8
 var bounce: float = 0.2
 
-## Longest side, in metres, a dropped weapon's model is drawn at; a longer one is scaled down to it. 0 never scales.
-var model_length: float = 1.2
+## Longest side, in metres, a dropped weapon's model is drawn at; a longer one is scaled down to it. 0 never scales;
+## below 0 (the default, -1) it is [member pickup_radius]: a gun is taken by standing within that radius of it, so a
+## drop is never drawn longer than the distance that reaches it (see [method model_length_m]).
+var model_length: float = -1.0
 
 ## Players may take weapons off the floor at all (mp_allow_pickup).
 var allow_pickup: bool = true
@@ -133,7 +135,7 @@ const _SPECS := [
 	["sv_weapon_drop_mass", "mass", "float:0.1:100", "Mass of a dropped weapon, kilograms"],
 	["sv_weapon_drop_friction", "friction", "float:0:2", "Friction of a dropped weapon"],
 	["sv_weapon_drop_bounce", "bounce", "float:0:1", "Bounciness of a dropped weapon"],
-	["sv_weapon_drop_length", "model_length", "float:0:20", "Longest side in metres a dropped weapon is drawn and rests at; a longer model is scaled down to it; 0 never scales"],
+	["sv_weapon_drop_length", "model_length", "float:-1:20", "Longest side in metres a dropped weapon is drawn and rests at; a longer model is scaled down to it; 0 never scales, -1 uses sv_weapon_drop_radius"],
 	["sv_weapon_drop_swap", "swap", "bool", "1 lets the drop key take the weapon underfoot after dropping"],
 	["sv_weapon_drop_native", "native_reach", "bool", "1 asks GameSpice Sim whether any dropped weapon is in a player's reach (0 asks GDScript; same answer)"],
 ]
@@ -161,6 +163,12 @@ func resolve(source: Object) -> GSWeaponDropRules:
 		else:
 			out.set(field, float(v))
 	return out
+
+
+## The longest side a dropped model is held to, metres: [member model_length], or [member pickup_radius] while that is
+## below 0; 0 is no limit.
+func model_length_m() -> float:
+	return pickup_radius if model_length < 0.0 else model_length
 
 
 ## [member pickup_radius] as [method resolve] would give it for [param source], without building a copy (per player a tick).

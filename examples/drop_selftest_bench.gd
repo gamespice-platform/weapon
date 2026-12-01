@@ -72,4 +72,8 @@ func _test_model_length() -> void:
 	var plain := whole.get_child(0) as RigidBody3D
 	_check(absf((plain.get_child(0) as Node3D).scale.z - 1.0) < 0.001, "rule 0 leaves the model whole")
 	_check(whole.rules.set_cvar("sv_weapon_drop_length", "0.9") and absf(whole.rules.model_length - 0.9) < 0.001, "sv_weapon_drop_length sets the rule")
+	var dflt := _drops()
+	_check(dflt.rules.model_length < 0.0 and absf(dflt.rules.model_length_m() - dflt.rules.pickup_radius) < 0.001, "the default length rule is the pickup radius")
+	_check(dflt.rules.set_cvar("sv_weapon_drop_radius", "2.0") and absf(dflt.rules.model_length_m() - 2.0) < 0.001, "and follows sv_weapon_drop_radius")
+	_check(dflt.rules.set_cvar("sv_weapon_drop_length", "0") and dflt.rules.model_length_m() == 0.0, "0 stays unlimited")
 	_done()

@@ -304,9 +304,10 @@ func _fit_of(weapon: StringName, look: Node3D) -> Array:
 ## (a world model is drawn oversized for a hand); 1 when it already fits or the rule is 0.
 func _fit_scale(size: Vector3) -> float:
 	var longest := maxf(size.x, maxf(size.y, size.z))
-	if rules.model_length <= 0.0 or longest <= rules.model_length:
+	var cap := rules.model_length_m()
+	if cap <= 0.0 or longest <= cap:
 		return 1.0
-	return rules.model_length / longest
+	return cap / longest
 
 
 func _shape(size: Vector3, centre: Vector3) -> CollisionShape3D:
