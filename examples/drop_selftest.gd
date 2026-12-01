@@ -2,7 +2,7 @@ extends "res://examples/drop_selftest_bench.gd"
 
 ## Dropped weapons: rules, throw, empty-slot pickup, expiry, cap. Headless.
 
-const CHECKS := 240
+const CHECKS := 242
 
 
 func _ready() -> void:
@@ -26,6 +26,7 @@ func _run() -> void:
 	await _test_physics()
 	await _test_rescue()
 	await _test_capped_in_air()
+	await _test_capped_in_air_stress()
 	await _test_support_gone()
 	await _test_settle_rules()
 	await _test_blast()

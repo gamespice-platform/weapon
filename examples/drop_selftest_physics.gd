@@ -84,6 +84,45 @@ func _test_capped_in_air() -> void:
 	_done()
 
 
+const STRESS_RUNS := 30
+
+
+## The forced-rest scenario above, repeated at shifted spots and tilts: a rare physics ordering that
+## leaves a grounded drop unsupported shows up here as a count, not as a one-in-many suite flake.
+func _test_capped_in_air_stress() -> void:
+	_section("forced rest then grounded keeps its support, %d repeats" % STRESS_RUNS)
+	var floor_body := _static_box(Vector3(60, 1, 60), Vector3(300, -0.5, 0))
+	var unsupported := 0
+	var not_rested := 0
+	var worst := ""
+	for run in STRESS_RUNS:
+		var drops := _drops()
+		drops.collision_mask = 1
+		drops.rules.lifetime = 0.0
+		drops.rules.max_active = 1
+		var settled: Dictionary = {}
+		drops.settled.connect(func(id: int, at: Transform3D) -> void: settled[id] = at)
+		var x := 300.0 + float(run % 5) * 3.0 - 6.0
+		var a := drops.spawn({"id": &"rifle", "magazine": 1, "reserve": 0}, Vector3(x, 4.0 + float(run % 4), 0), Vector3.ZERO, 1)
+		await get_tree().physics_frame
+		var body: RigidBody3D = drops._entries[a]["body"]
+		body.global_basis = Basis(Vector3.RIGHT, PI * 0.5 * float(1 + run % 3)).rotated(Vector3.UP, float(run) * 0.37)
+		var _b := drops.spawn({"id": &"rifle", "magazine": 1, "reserve": 0}, Vector3(x + 20.0, 6, 0), Vector3.ZERO, 1)
+		if not (bool(drops._entries[a]["rest"]) and settled.has(a)):
+			not_rested += 1
+		for _i in GSWeaponDrops.GROUND_TICKS + 1:
+			await get_tree().physics_frame
+		var lost := drops.check_support()
+		if lost != 0:
+			unsupported += 1
+			worst = "run %d lost %d" % [run, lost]
+		drops.queue_free()
+	_check(not_rested == 0, "the cap rests the oldest drop every time", "%d of %d" % [not_rested, STRESS_RUNS])
+	_check(unsupported == 0, "no repeat leaves a grounded drop without support", "%d of %d, %s" % [unsupported, STRESS_RUNS, worst])
+	floor_body.queue_free()
+	_done()
+
+
 func _static_box(size: Vector3, at: Vector3) -> StaticBody3D:
 	var b := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
