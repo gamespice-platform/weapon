@@ -4,18 +4,21 @@ extends RefCounted
 ## Aiming is the eye on a line through a rear and a front point on top of the gun, measured per model by casting rays down onto the mesh, not from its bounds.
 ## The sight is built, not found: the kit's guns have no readable sight, so a ring round a post and a notch rise from the gun's top to the line.
 
+## The measure itself, as a job that can be stepped (see [method measure_job]); it holds the numbers below.
+const SightLineJob := preload("gs_weapon_sight_line_job.gd")
+
 ## How far back along the gun the rear sight stands, from its back end. Behind the grip
 ## (0.30), where a rear sight is: further back, it was so close to the eye that the notch
 ## filled the middle of the screen.
-const REAR_STATION := 0.35
+const REAR_STATION := SightLineJob.REAR_STATION
 
 ## How far along the front sight stands: just short of the muzzle, clear of a brake or a tip.
-const FRONT_STATION := 0.88
+const FRONT_STATION := SightLineJob.FRONT_STATION
 
 ## The ring's radius as a fraction of the gun's width, clamped (model metres).
-const RING_OF_WIDTH := 0.40
-const RING_MIN := 0.03
-const RING_MAX := 0.07
+const RING_OF_WIDTH := SightLineJob.RING_OF_WIDTH
+const RING_MIN := SightLineJob.RING_MIN
+const RING_MAX := SightLineJob.RING_MAX
 
 ## The ring's angular radius at full aim, which the view model sizes it to: what read right for the rifle's ring at 0.4
 ## of its width (the second pack's slimmer, real-sized guns drew one a third the size at that fraction).
@@ -34,62 +37,15 @@ const MARK_FRONT := "sight_front"
 ## `{}` when there is nothing to measure, else `rear`/`front` (the sight points), `ring`, `top`, `rear_top`/`front_top`, `width`,
 ## `back` (the gun's back end along the line, to keep the stock off the near plane) and `rear_paint`/`front_paint` (`{material, uv}`).
 static func measure(weapon: Node, space: Node3D, forward: Vector3) -> Dictionary:
-	var f := forward.normalized()
-	if f == Vector3.ZERO or absf(f.dot(Vector3.UP)) > 0.5:
-		return {}
-	var up := Vector3.UP
-	var side := up.cross(f).normalized()
+	var job := SightLineJob.new(weapon, space, forward)
+	job.run()
+	return job.result
 
-	var triangles := _triangles(weapon, space)
-	if triangles.is_empty():
-		return {}
 
-	var t_min := INF
-	var t_max := -INF
-	var s_min := INF
-	var s_max := -INF
-	var y_max := -INF
-	for tri: Dictionary in triangles:
-		for p: Vector3 in [tri.a, tri.b, tri.c]:
-			t_min = minf(t_min, p.dot(f))
-			t_max = maxf(t_max, p.dot(f))
-			s_min = minf(s_min, p.dot(side))
-			s_max = maxf(s_max, p.dot(side))
-			y_max = maxf(y_max, p.y)
-	var length := t_max - t_min
-	var width := s_max - s_min
-	if length <= 0.0 or width <= 0.0:
-		return {}
-	var centre := (s_min + s_max) * 0.5
-
-	var index := _footprints(triangles)
-	var rear := _top_near(index, f, side, centre, lerpf(t_min, t_max, REAR_STATION), length, y_max, width)
-	var front := _top_near(index, f, side, centre, lerpf(t_min, t_max, FRONT_STATION), length, y_max, width)
-	if rear.is_empty() or front.is_empty():
-		return {}
-
-	# The line clears everything between the two sights: the eye looks along it, and a fin
-	# or a drum above it would stand in front of the front sight.
-	var top := maxf(rear.y, front.y)
-	for i in range(25):
-		var t := lerpf(rear.t, front.t, i / 24.0)
-		for off: float in [-0.2, 0.0, 0.2]:
-			var hit := _top_at(index, f, side, centre + off * width, t, y_max)
-			if not hit.is_empty():
-				top = maxf(top, hit.y)
-
-	var ring := clampf(width * RING_OF_WIDTH, RING_MIN, RING_MAX)
-	return with_ring({
-		"rear": f * rear.t + side * centre,
-		"front": f * front.t + side * centre,
-		"back": f * t_min + side * centre,
-		"top": top,
-		"rear_top": rear.y,
-		"front_top": front.y,
-		"width": width,
-		"rear_paint": {"material": rear.material, "uv": rear.uv},
-		"front_paint": {"material": front.material, "uv": front.uv},
-	}, ring)
+## [method measure] as a job a prewarm can work a few milliseconds a frame (`job.step(usec)`, true when done, then `job.result`,
+## the same Dictionary [method measure] returns). The mesh is read on the first step: keep it unchanged until the job is done.
+static func measure_job(weapon: Node, space: Node3D, forward: Vector3) -> RefCounted:
+	return SightLineJob.new(weapon, space, forward)
 
 
 ## The gun's vertical extent at [param fraction] of its length (0 stock, 1 muzzle), by rays down and up near the centre line:
@@ -163,13 +119,7 @@ static func from_marks(weapon: Node, space: Node3D, forward: Vector3) -> Diction
 ## line, standing on the highest top between the sights, so the line's height follows it.
 ## The view model sizes the ring by how far from the eye it ends up (see [constant RING_DEGREES]).
 static func with_ring(line: Dictionary, ring: float) -> Dictionary:
-	var out := line.duplicate()
-	var height: float = float(line.top) + ring * 0.9
-	for key: String in ["rear", "front", "back"]:
-		var p: Vector3 = line[key]
-		out[key] = Vector3(p.x, height, p.z)
-	out["ring"] = ring
-	return out
+	return SightLineJob.ring_line(line, ring)
 
 
 ## The sight itself: a node of meshes in the same space the line was measured in.
@@ -225,39 +175,11 @@ static func build(line: Dictionary, forward: Vector3) -> Node3D:
 
 
 ## Every triangle of every mesh under [param node], in [param space]'s coordinates, as bare corners (three to a triangle)
-## with no per-triangle Dictionary: what [method spans] reads. Same walk and skips as [method triangles_of].
+## with no per-triangle Dictionary: what [method spans] reads. Same walk and skips as [method triangles_of]. Each surface's corners are
+## moved in one transform and expanded through its index natively (SurfaceTool.deindex), the same floats in the same order as the
+## script walk that appended one index at a time. Not [method Mesh.get_faces], which snaps corners to 0.1 mm.
 static func faces_of(node: Node, space: Node3D) -> PackedVector3Array:
-	var out := PackedVector3Array()
-	var stack: Array[Node] = [node]
-	while not stack.is_empty():
-		var n: Node = stack.pop_back()
-		stack.append_array(n.get_children())
-		var mi := n as MeshInstance3D
-		if mi == null or mi.mesh == null:
-			continue
-		var to_space := Transform3D.IDENTITY
-		var walk: Node = mi
-		while walk != null and walk != space:
-			if walk is Node3D:
-				to_space = (walk as Node3D).transform * to_space
-			walk = walk.get_parent()
-		for s in mi.mesh.get_surface_count():
-			if not _is_triangles(mi.mesh, s):
-				continue
-			var arrays := mi.mesh.surface_get_arrays(s)
-			if arrays.size() <= Mesh.ARRAY_INDEX:
-				continue
-			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
-			var moved := to_space * verts
-			if index.is_empty():
-				var whole := verts.size() / 3 * 3
-				out.append_array(moved.slice(0, whole))
-			else:
-				var whole := index.size() / 3 * 3
-				for i in range(0, whole):
-					out.append(moved[index[i]])
-	return out
+	return SightLineJob.gather(node, space)
 
 
 ## How much wider than a triangle's own footprint a ray's x and z may sit and still be tried.
@@ -284,9 +206,7 @@ static func spans_job(faces: PackedVector3Array, forward: Vector3, fractions: Ar
 ## attachment's [BoxMesh] has no [code]surface_get_primitive_type[/code]: calling it was a script error per fitting);
 ## every built-in primitive is triangles except [PointMesh].
 static func _is_triangles(mesh: Mesh, s: int) -> bool:
-	if mesh is ArrayMesh:
-		return (mesh as ArrayMesh).surface_get_primitive_type(s) == Mesh.PRIMITIVE_TRIANGLES
-	return not mesh is PointMesh
+	return SightLineJob.is_triangles(mesh, s)
 
 
 ## Every triangle under [param node], in [param space], with its surface's material and the mean of its corners' UVs
@@ -333,82 +253,6 @@ static func _triangles(node: Node, space: Node3D) -> Array[Dictionary]:
 					"material": material, "uv": uv,
 				})
 	return out
-
-
-## Grid cells along the longer side of the footprint in [method _footprints].
-const GRID_CELLS := 24
-
-
-## [param triangles] binned, in order, by the cells of an x-z grid their footprints ([constant FOOTPRINT_SLACK] wider) touch:
-## a vertical ray tries only its own cell's triangles, the same test on all that can hold it, so the answer is the same.
-## `{triangles, cells, x0, z0, size, nx, nz}`.
-static func _footprints(triangles: Array[Dictionary]) -> Dictionary:
-	var lo_x := INF
-	var hi_x := -INF
-	var lo_z := INF
-	var hi_z := -INF
-	for tri: Dictionary in triangles:
-		for p: Vector3 in [tri.a, tri.b, tri.c]:
-			lo_x = minf(lo_x, p.x)
-			hi_x = maxf(hi_x, p.x)
-			lo_z = minf(lo_z, p.z)
-			hi_z = maxf(hi_z, p.z)
-	var size := maxf(maxf(hi_x - lo_x, hi_z - lo_z) / GRID_CELLS, 0.000001)
-	var nx := int((hi_x - lo_x) / size) + 1
-	var nz := int((hi_z - lo_z) / size) + 1
-	var cells := {}
-	for i in triangles.size():
-		var tri: Dictionary = triangles[i]
-		var a: Vector3 = tri.a
-		var b: Vector3 = tri.b
-		var c: Vector3 = tri.c
-		var x0 := clampi(floori((minf(a.x, minf(b.x, c.x)) - FOOTPRINT_SLACK - lo_x) / size), 0, nx - 1)
-		var x1 := clampi(floori((maxf(a.x, maxf(b.x, c.x)) + FOOTPRINT_SLACK - lo_x) / size), 0, nx - 1)
-		var z0 := clampi(floori((minf(a.z, minf(b.z, c.z)) - FOOTPRINT_SLACK - lo_z) / size), 0, nz - 1)
-		var z1 := clampi(floori((maxf(a.z, maxf(b.z, c.z)) + FOOTPRINT_SLACK - lo_z) / size), 0, nz - 1)
-		for cz in range(z0, z1 + 1):
-			for cx in range(x0, x1 + 1):
-				var key := cz * nx + cx
-				var members: PackedInt32Array = cells.get(key, PackedInt32Array())
-				members.append(i)
-				cells[key] = members
-	return {"triangles": triangles, "cells": cells, "x0": lo_x, "z0": lo_z, "size": size, "nx": nx, "nz": nz}
-
-
-## The highest face straight down at (lateral [param s], along [param t]), or `{}`. [param index] is [method _footprints].
-static func _top_at(index: Dictionary, f: Vector3, side: Vector3, s: float, t: float, y_max: float) -> Dictionary:
-	var at := f * t + side * s
-	var nx: int = index.nx
-	var cx := clampi(floori((at.x - float(index.x0)) / float(index.size)), 0, nx - 1)
-	var cz := clampi(floori((at.z - float(index.z0)) / float(index.size)), 0, int(index.nz) - 1)
-	var cells: Dictionary = index.cells
-	var best := {}
-	if not cells.has(cz * nx + cx):
-		return best
-	var from := at + Vector3.UP * (y_max + 1.0)
-	var triangles: Array[Dictionary] = index.triangles
-	for i: int in cells[cz * nx + cx]:
-		var tri: Dictionary = triangles[i]
-		var hit: Variant = Geometry3D.ray_intersects_triangle(from, Vector3.DOWN, tri.a, tri.b, tri.c)
-		if hit == null:
-			continue
-		var y: float = (hit as Vector3).y
-		if best.is_empty() or y > best.y:
-			best = {"y": y, "t": t, "material": tri.material, "uv": tri.uv}
-	return best
-
-
-## [method _top_at] at the station, or the nearest station a few centimetres either side with a face under it (a gap
-## between parts), failing that the same a little either side of the centre line (a middle gap, like a tank beside a
-## barrel). The hit's lateral place is returned as `s`.
-static func _top_near(index: Dictionary, f: Vector3, side: Vector3, s: float, t: float, length: float, y_max: float, width: float) -> Dictionary:
-	for lateral: float in [0.0, -0.12, 0.12, -0.25, 0.25]:
-		for k in range(9):
-			var shift := length * 0.015 * ceilf(k / 2.0) * (1.0 if k % 2 == 1 else -1.0)
-			var hit := _top_at(index, f, side, s + lateral * width, t + shift, y_max)
-			if not hit.is_empty():
-				return hit
-	return {}
 
 
 ## The corners' UVs spread round the swatch's point: one shared UV has zero derivatives, and the view material's

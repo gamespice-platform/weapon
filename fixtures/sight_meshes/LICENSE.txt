@@ -1,0 +1,6 @@
+Real weapon meshes for the iron sight self-test (examples/selftest/sections_sight.gd), read at run time with GLTFDocument
+(.gdignore: never imported). Textures and images stripped; geometry, UVs and materials as shipped.
+
+Source: zee-gs-weapons assets/low-poly-guns (frag, sticky, pistol, rifle), CC0 1.0
+(https://creativecommons.org/publicdomain/zero/1.0/). The pistol and rifle are kitbashed from Quaternius,
+"Ultimate Low Poly Guns Pack" (CC0, https://quaternius.com); frag and sticky are modelled from primitives.
