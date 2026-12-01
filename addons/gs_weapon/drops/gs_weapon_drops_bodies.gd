@@ -40,6 +40,9 @@ var _overlap_gen: int = -1
 var _revision: int = 0
 ## The physics frame [method GSWeaponDrops.revision] last counted moving drops in.
 var _revision_frame: int = -1
+## Bumped only when a drop is added or removed or its state (weapon, ammunition) changes, never on a move (see
+## [method GSWeaponDrops.contents_revision]).
+var _contents_revision: int = 0
 ## The floor ray, reused (a moving drop asks every tick); its exclusion list is emptied per ask.
 var _floor_q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
 var _floor_skip: Array[RID] = []

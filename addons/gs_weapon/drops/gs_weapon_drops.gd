@@ -111,6 +111,7 @@ func mirror_ammo(drop_id: int, state: Dictionary) -> void:
 	if _entries.has(drop_id):
 		_entries[drop_id]["state"] = state
 		_revision += 1
+		_contents_revision += 1
 
 
 ## Takes [param drop_id] off the map and tells everyone ([signal removed] with taker 0). False when it is not there.
@@ -132,6 +133,30 @@ func revision() -> int:
 		if active_count() > 0:
 			_revision += 1
 	return _revision
+
+
+## A number that only grows, and changes whenever a drop is added or removed or has its state (weapon, ammunition)
+## changed, but never when one only moves, rests or is woken: two reads that return the same value saw the same
+## [method snapshot] ids, states and teams, in the same order, with only the poses and rest flags free to differ.
+## A reader that packs what it builds from the drops keeps its rows on it and refreshes the positions alone through
+## [method positions_of] when only [method revision] moved, as a bot's drop table does (API 67).
+func contents_revision() -> int:
+	return _contents_revision
+
+
+## Where each drop in [param ids] lies now ([code]global_position[/code], the origin of [method snapshot]'s
+## [code]at[/code] to the bit), in the order given: one packed array, no dictionary per drop. Empty when any id is not
+## lying (the contents changed; repack from [method snapshot]).
+func positions_of(ids: PackedInt64Array) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var n := ids.size()
+	out.resize(n)
+	for i in n:
+		var e: Variant = _entries.get(ids[i])
+		if e == null:
+			return PackedVector3Array()
+		out[i] = ((e as Dictionary)["body"] as Node3D).global_position
+	return out
 
 
 ## Whether any drop lies within [param radius] of [param position], ignoring the pickup delay, teams and slots: false
@@ -425,6 +450,7 @@ func _replace_same(arsenal: Object, best: int, def: Object, taker_id: int) -> in
 		state.erase("fm")
 	_entries[best]["touched"] = _clock
 	_revision += 1
+	_contents_revision += 1
 	ammo_changed.emit(best, state)
 	return best
 
@@ -449,6 +475,7 @@ func _unload(arsenal: Object, best: int, def: Object, taker_id: int) -> int:
 	state["magazine"] = mag - (added - from_reserve)
 	_entries[best]["touched"] = _clock
 	_revision += 1
+	_contents_revision += 1
 	ammo_changed.emit(best, state)
 	return best
 
@@ -722,6 +749,7 @@ func _make(id: int, state: Dictionary, at: Transform3D, velocity: Vector3, owner
 		"still": 0.0, "rest": false, "size": size, "owner": owner_id, "order": _order, "team": team, "touched": _clock,
 		"origin": at.origin, "last": at.origin}
 	_revision += 1
+	_contents_revision += 1
 	GSLog.debug(CHANNEL, "weapon dropped", {"id": id, "weapon": String(state.get("id", &""))})
 
 
@@ -787,6 +815,7 @@ func _remove(id: int, taker_id: int, tell: bool = true) -> void:
 	_pinned.erase(id)
 	_rids_dirty = true
 	_revision += 1
+	_contents_revision += 1
 	var body: RigidBody3D = e["body"]
 	if is_instance_valid(body):
 		_park(body, body.get_meta(&"weapon", &""), e["size"])

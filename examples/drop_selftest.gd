@@ -2,7 +2,7 @@ extends "res://examples/drop_selftest_bench.gd"
 
 ## Dropped weapons: rules, throw, empty-slot pickup, expiry, cap. Headless.
 
-const CHECKS := 235
+const CHECKS := 239
 
 
 func _ready() -> void:
@@ -644,15 +644,27 @@ func _test_revision() -> void:
 	var r0 := drops.revision()
 	_check(drops.revision() == r0, "two reads with nothing changed agree")
 	var at := Vector3(0, 1, 0)
+	var c0 := drops.contents_revision()
 	var d := drops.spawn({"id": &"rifle", "magazine": 20, "reserve": 40}, at, Vector3.ZERO, 1)
 	var r1 := drops.revision()
 	_check(r1 > r0, "a new drop bumps it")
+	var c1 := drops.contents_revision()
+	_check(c1 > c0, "a new drop bumps the contents revision")
 	drops.tick(1.0)
 	var r2 := drops.revision()
 	_check(r2 > r1, "a tick with a drop still moving bumps it")
+	_check(drops.contents_revision() == c1, "a moving drop leaves the contents revision")
+	var ids := PackedInt64Array([d])
+	var moved := Transform3D(Basis(), at + Vector3(0.25, 0.5, -1.0))
+	drops.mirror_pushed(d, moved, Vector3.ZERO, Vector3.ZERO)
+	var where := drops.positions_of(ids)
+	var snap: Transform3D = drops.snapshot()[0]["at"]
+	_check(where.size() == 1 and var_to_bytes(where[0]) == var_to_bytes(snap.origin) and drops.contents_revision() == c1,
+		"positions_of is the snapshot's origin to the bit, and a push leaves the contents revision")
+	_check(drops.positions_of(PackedInt64Array([d, d + 999])).is_empty(), "positions_of an id not lying is empty")
 	drops.mirror_settled(d, Transform3D(Basis(), at))
 	var r3 := drops.revision()
-	_check(r3 > r2 and drops.active_count() == 0, "coming to rest bumps it")
+	_check(r3 > r2 and drops.active_count() == 0 and drops.contents_revision() == c1, "coming to rest bumps it, not the contents")
 	drops.tick(0.01)
 	_check(drops.revision() == r3, "a tick with every drop at rest leaves it")
 	var a := _arsenal()
@@ -662,15 +674,17 @@ func _test_revision() -> void:
 	a.ammo().set_count(pool, 70)
 	_check(drops.use(a, at, Vector3.FORWARD, 2) == d and drops.has_drop(d), "a tap takes part of the ammunition")
 	var r4 := drops.revision()
-	_check(r4 > r3, "taking ammunition bumps it")
+	var c4 := drops.contents_revision()
+	_check(r4 > r3 and c4 > c1, "taking ammunition bumps it and the contents revision")
 	drops.mirror_ammo(d, {"id": &"rifle", "magazine": 1, "reserve": 0})
 	var r5 := drops.revision()
-	_check(r5 > r4, "a mirrored ammunition change bumps it")
+	var c5 := drops.contents_revision()
+	_check(r5 > r4 and c5 > c4, "a mirrored ammunition change bumps both")
 	var _h := drops.hit(d, at, Vector3.RIGHT, 1.0)
 	var r6 := drops.revision()
-	_check(r6 > r5 and drops.active_count() == 1, "a shot waking it bumps it")
+	_check(r6 > r5 and drops.active_count() == 1 and drops.contents_revision() == c5, "a shot waking it bumps it, not the contents")
 	drops.mirror_removed(d)
-	_check(drops.revision() > r6 and drops.count() == 0, "removing it bumps it")
+	_check(drops.revision() > r6 and drops.count() == 0 and drops.contents_revision() > c5, "removing it bumps both")
 	_drop(drops)
 	_done()
 
