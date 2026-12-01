@@ -118,5 +118,6 @@ extends RefCounted
 ## 64: [method GSWeaponDropRules.model_length_m]; [member GSWeaponDropRules.model_length] now defaults to -1, the pickup radius (1.4 m), instead of a guessed 1.2 m, and the cvar takes -1. Additive. OLDEST stays 1.
 ## 65: [method GSWeaponDrops.remove] (a public, told removal by id) and [method GSWeaponDrops.pin] / [method GSWeaponDrops.is_pinned]: a pinned drop (a map's authored weapon) is never the cap's eviction pick. Additive. OLDEST stays 1.
 ## 66: [member GSWeaponMuzzle.light_color] and [member GSWeaponMuzzle.light_range]: the flash light's colour and reach, passed to gs-fx's flash config. Additive. OLDEST stays 1.
-const LEVEL := 66
+## 67: [member GSWeaponMuzzle.flash_color], [member GSWeaponMuzzle.flash_edge_color], [member GSWeaponMuzzle.emission_scale], [member GSWeaponMuzzle.world_scale] and [member GSWeaponMuzzle.first_person_scale]: a weapon flash's colours, glow and size, passed to gs-fx's flash config (API 17; an older gs-fx ignores them). Defaults are a smaller, orange flash. Additive. OLDEST stays 1.
+const LEVEL := 67
 const OLDEST := 1

@@ -21,6 +21,17 @@ static var light_scale := 0.3
 static var light_color := Color(1.0, 0.72, 0.38)
 static var light_range := 2.5
 
+## The flash's core and edge colours, written onto its materials (needs gs-fx API 17; alpha 0 keeps the art's own). The art's
+## variant 1 drew its shared materials' pink and teal (zz_m4 judge: a pink star); these keep every flash a gunpowder orange.
+static var flash_color := Color(1.0, 0.78, 0.42)
+static var flash_edge_color := Color(1.0, 0.45, 0.12)
+## The art's emission against its own: at full strength a first-person flash blooms into a white cloud (zz_m4 judge).
+static var emission_scale := 0.55
+## The flash's size against the art's own (about 1.5 m long, made for a lone effect): on someone else's gun and on the
+## first-person gun. 1.0 keeps the art's size.
+static var world_scale := 0.35
+static var first_person_scale := 0.45
+
 ## How long [method warm_done] waits for a flash pool before giving up, so a loading gate held on it always opens.
 static var warm_timeout_msec := 4000
 
@@ -130,24 +141,45 @@ static func spare_count() -> int:
 	return _spares.size()
 
 
-## The flash config every weapon flash shares: the art's defaults with the light turned down to [member light_scale].
-const _LIGHT_KEY: StringName = &"light_scale"
-const _LIGHT_PROPS: Array[StringName] = [&"light_scale", &"light_color", &"light_range"]
+## The flash config every weapon flash shares: the art's defaults with the light turned down to [member light_scale], and the
+## colours, emission and sizes above. Rebuilt only when one of them changed.
+const _LIGHT_PROPS: Array[StringName] = [
+	&"light_scale", &"light_color", &"light_range", &"flash_color", &"flash_edge_color",
+	&"emission_scale", &"world_scale", &"first_person_scale",
+]
 static var _applied_scale := -1.0
 static var _applied_color := Color()
 static var _applied_range := -1.0
+static var _applied_core := Color()
+static var _applied_edge := Color()
+static var _applied_emission := -1.0
+static var _applied_world := -1.0
+static var _applied_fp := -1.0
 
 
 static func _tuned() -> Resource:
-	if _config == null or _applied_scale != light_scale or _applied_color != light_color or _applied_range != light_range:
+	if _config == null or _stale():
 		var cfg: Resource = (load(CONFIG_PATH) as GDScript).new()
 		for prop: StringName in _LIGHT_PROPS:
-			cfg.set(prop, _light_value(prop))
+			# An older gs-fx lacks the colour and size fields: set only what its config has.
+			if prop in cfg:
+				cfg.set(prop, _light_value(prop))
 		_config = cfg
 		_applied_scale = light_scale
 		_applied_color = light_color
 		_applied_range = light_range
+		_applied_core = flash_color
+		_applied_edge = flash_edge_color
+		_applied_emission = emission_scale
+		_applied_world = world_scale
+		_applied_fp = first_person_scale
 	return _config
+
+
+static func _stale() -> bool:
+	return (_applied_scale != light_scale or _applied_color != light_color or _applied_range != light_range
+		or _applied_core != flash_color or _applied_edge != flash_edge_color or _applied_emission != emission_scale
+		or _applied_world != world_scale or _applied_fp != first_person_scale)
 
 
 static func _light_value(prop: StringName) -> Variant:
@@ -156,6 +188,16 @@ static func _light_value(prop: StringName) -> Variant:
 			return light_color
 		&"light_range":
 			return light_range
+		&"flash_color":
+			return flash_color
+		&"flash_edge_color":
+			return flash_edge_color
+		&"emission_scale":
+			return emission_scale
+		&"world_scale":
+			return world_scale
+		&"first_person_scale":
+			return first_person_scale
 	return light_scale
 
 
