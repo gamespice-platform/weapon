@@ -2,7 +2,7 @@ extends "selftest/sections_sight.gd"
 
 ## GameSpice Weapon's self-test. Headless, no network, no scene but this one.
 
-const CHECKS := 987
+const CHECKS := 988
 
 
 func _ready() -> void:

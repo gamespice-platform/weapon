@@ -238,11 +238,11 @@ func _bin(box_lo: Vector3, box_hi: Vector3) -> void:
 		var z1 := clampi(floori((maxf(a.z, maxf(b.z, c.z)) + FOOTPRINT_SLACK - _z0) / _size), 0, _nz - 1)
 		for cz in range(z0, z1 + 1):
 			for cx in range(x0, x1 + 1):
+				# A PackedInt32Array read from a Dictionary is a copy: append to it, then store it back.
 				var key := cz * _nx + cx
-				if _cells.has(key):
-					(_cells[key] as PackedInt32Array).append(i)
-				else:
-					_cells[key] = PackedInt32Array([i])
+				var members: PackedInt32Array = _cells.get(key, PackedInt32Array())
+				members.append(i)
+				_cells[key] = members
 		if i % CHECK_EVERY == CHECK_EVERY - 1:
 			await _yield_if_spent()
 

@@ -45,9 +45,9 @@ func _test_sight_faces() -> void:
 			if not one.is_empty():
 				answered += 1
 		_check(agree, "%s in its own space: the stepped job answers the one-call measure along every axis" % name)
-		# The rifle fixture's top gives no sight line at all, so only the pistol proves a real line was compared.
-		if name == "pistol":
-			_check(answered > 0, "the pistol finds a sight line along some axis of its own")
+		# Every cell must hold all its triangles: a cell that kept only its first one lost the rifle's line altogether.
+		if name == "pistol" or name == "rifle":
+			_check(answered > 0, "the %s finds a sight line along some axis of its own" % name)
 		mount.remove_child(gun)
 		gun.free()
 	_sight_edge_cases(sight, space, mount)
