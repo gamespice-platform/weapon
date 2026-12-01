@@ -48,6 +48,18 @@ var _order: int = 0
 var _scan_left: float = 0.0
 var _support_left: float = 0.0
 
+# The reach prefilter ([method any_in_reach]): every drop's position, rebuilt when [method revision] moves, and the
+# GameSpice Sim twin that answers from the same column ([member GSWeaponDropRules.native_reach]).
+const _REACH_CLASS := &"GSSimWeaponReach"
+## Added to the radius the prefilter asks, so float rounding can only let a far drop through to the exact scan, never stop a near one.
+const REACH_PAD := 0.001
+# -1 unknown, 0 absent, 1 present: whether GameSpice Sim registered the class, asked once a process.
+static var _reach_present: int = -1
+var _reach_native: Object = null
+var _reach_points: PackedVector3Array = PackedVector3Array()
+var _reach_rev: int = -1
+var _reach_sent: int = -1
+
 
 func count() -> int:
 	return _entries.size()
@@ -68,6 +80,45 @@ func revision() -> int:
 		if active_count() > 0:
 			_revision += 1
 	return _revision
+
+
+## Whether any drop lies within [param radius] of [param position], ignoring the pickup delay, teams and slots: false
+## means [method take_for] and [method prompt_for] would find nothing there, so they stop before the full scan (most
+## players, most ticks). Asks GameSpice Sim when [member GSWeaponDropRules.native_reach] is on and it is loaded (API 63).
+func any_in_reach(position: Vector3, radius: float) -> bool:
+	var n := _entries.size()
+	if n == 0:
+		return false
+	var rev := revision()
+	if rev != _reach_rev or _reach_points.size() != n:
+		_reach_rev = rev
+		_reach_sent = -1
+		_reach_points.resize(n)
+		var i := 0
+		for id: int in _entries:
+			_reach_points[i] = (_entries[id]["body"] as Node3D).global_position
+			i += 1
+	var reach := radius + REACH_PAD
+	if rules.native_reach and _reach_twin() != null:
+		if _reach_sent != _reach_rev:
+			_reach_sent = _reach_rev
+			_reach_native.call(&"set_points", _reach_points)  # perf-lint: allow dynamic_call optional gs-sim class, no static type without the library
+		return bool(_reach_native.call(&"any_within", position, reach))  # perf-lint: allow dynamic_call optional gs-sim class, no static type without the library
+	var reach2 := reach * reach
+	for p: Vector3 in _reach_points:
+		if p.distance_squared_to(position) <= reach2:
+			return true
+	return false
+
+
+func _reach_twin() -> Object:
+	if _reach_native != null:
+		return _reach_native
+	if _reach_present < 0:
+		_reach_present = 1 if ClassDB.class_exists(_REACH_CLASS) else 0
+	if _reach_present == 1:
+		_reach_native = ClassDB.instantiate(_REACH_CLASS)
+	return _reach_native
 
 
 ## Drops the weapon [param arsenal] holds, thrown along [param aim] at the class's force, then lets
@@ -129,10 +180,11 @@ func spawn(state: Dictionary, origin: Vector3, velocity: Vector3, owner_id: int,
 func take_for(arsenal: Object, position: Vector3, taker_id: int, source: Object = null) -> int:
 	if not is_authority or arsenal == null:
 		return 0
-	var r := rules.resolve(source)
-	if not r.auto_pickup:
+	# auto_pickup and allow_pickup are not class keys, so the rules hold what resolve would give; the reach test answers
+	# for the class's radius without building the copy, which only a player with a drop in reach now pays for.
+	if not rules.auto_pickup or not rules.allow_pickup or not any_in_reach(position, rules.pickup_radius_for(source)):
 		return 0
-	return _take_near(arsenal, position, taker_id, r)
+	return _take_near(arsenal, position, taker_id, rules.resolve(source))
 
 
 func _take_near(arsenal: Object, position: Vector3, taker_id: int, r: GSWeaponDropRules) -> int:
@@ -154,7 +206,10 @@ func use(arsenal: Object, position: Vector3, direction: Vector3, taker_id: int, 
 ## What a "press use" prompt shows for the drop [param position] looks at: {id, weapon, magazine,
 ## reserve, can_take}, or empty when none is in reach. Works on a client, from what it was told.
 func prompt_for(arsenal: Object, position: Vector3, direction: Vector3, source: Object = null, taker_team: int = 0) -> Dictionary:
-	var id := _nearest(null, position, direction, rules.resolve(source).use_radius, taker_team)
+	var radius := rules.use_radius_for(source)
+	if not rules.allow_pickup or not any_in_reach(position, radius):
+		return {}
+	var id := _nearest(null, position, direction, radius, taker_team)
 	if id == 0:
 		return {}
 	var state: Dictionary = _entries[id]["state"]

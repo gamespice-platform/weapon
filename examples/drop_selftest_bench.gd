@@ -1,0 +1,75 @@
+extends "res://examples/drop_selftest_physics.gd"
+
+## The bench and model-length sections of drop_selftest. Extended by drop_selftest.gd.
+
+
+func _test_bench() -> void:
+	_section("bench: 32 drops at once, 100 drop cycles")
+	var drops := _drops()
+	drops.rules.max_count = 0
+	var state := {"id": &"rifle", "magazine": 5, "reserve": 0}
+	var n0 := Performance.get_monitor(Performance.OBJECT_NODE_COUNT)
+	var t0 := Time.get_ticks_usec()
+	for i in 32:
+		drops.spawn(state, Vector3(i, 2, 0), Vector3(0, 1, 0), 1)
+	var burst_ms := (Time.get_ticks_usec() - t0) / 1000.0
+	var awake := drops.active_count()
+	await get_tree().physics_frame
+	drops.clear()
+	await get_tree().process_frame
+	var nodes_before := Performance.get_monitor(Performance.OBJECT_NODE_COUNT)
+	var t1 := Time.get_ticks_usec()
+	for i in 100:
+		var id := drops.spawn(state, Vector3(i % 10, 2, 0), Vector3.ZERO, 1)
+		drops.mirror_removed(id)
+	var us := Time.get_ticks_usec() - t1
+	var churn := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT) - nodes_before)
+	print("[bench] 32-drop burst: %.2f ms, %d awake, %d nodes parked or live; 100 cycles: %d net nodes, %.3f ms per drop" % [burst_ms, awake, int(nodes_before - n0), churn, us / 1000.0 / 100.0])
+	_check(awake <= drops.rules.max_active, "a burst of 32 leaves at most max_active awake (%d)" % awake)
+	_check(drops.count() == 0, "cycles leave no drop behind")
+	var slow := drops.spawn(state, Vector3.ZERO, Vector3(0, 3, 0), 1)
+	_check(not (drops.get_child(0) as RigidBody3D).continuous_cd, "a slow drop skips continuous collision detection")
+	# a slow launch that gathers speed falling switches it on once a tick's travel passes half the thinnest side
+	var body := drops.get_child(0) as RigidBody3D
+	body.linear_velocity = Vector3(0, -6, 0)
+	drops.tick(1.0 / 64.0)
+	_check(body.continuous_cd, "a drop falling faster than its thin side per tick gets continuous collision detection")
+	drops.mirror_removed(slow)
+	var fast := drops.spawn(state, Vector3.ZERO, Vector3(0, 20, 0), 1)
+	_check((drops.get_child(0) as RigidBody3D).continuous_cd, "a fast throw keeps it")
+	drops.mirror_removed(fast)
+	_done()
+
+
+## A world model drawn oversized for a hand must not lie on the floor at that size: its longest side is held to
+## [member GSWeaponDropRules.model_length], model and box together; 0 leaves it alone.
+func _test_model_length() -> void:
+	_section("a dropped model is held to the length rule")
+	var long_look := func(_id: StringName) -> Node3D:
+		var root := Node3D.new()
+		var mesh := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(0.2, 0.3, 3.0)
+		mesh.mesh = box
+		root.add_child(mesh)
+		return root
+	var state := {"id": &"launcher", "magazine": 1, "reserve": 0}
+	var shrunk := _drops()
+	shrunk.draws = true
+	shrunk.look_of = long_look
+	shrunk.rules.model_length = 1.2
+	var _a := shrunk.spawn(state, Vector3(0, 2, 0), Vector3.ZERO, 1)
+	var body := shrunk.get_child(0) as RigidBody3D
+	var look := body.get_child(0) as Node3D
+	_check(absf(look.scale.z - 0.4) < 0.001, "a 3 m model is drawn at 0.4 of its size for a 1.2 m rule")
+	var shape := (body.get_child(1) as CollisionShape3D).shape as BoxShape3D
+	_check(absf(shape.size.z - 1.2) < 0.001, "and its box is 1.2 m long, so it rests where it is drawn")
+	var whole := _drops()
+	whole.draws = true
+	whole.look_of = long_look
+	whole.rules.model_length = 0.0
+	var _b := whole.spawn(state, Vector3(0, 2, 0), Vector3.ZERO, 1)
+	var plain := whole.get_child(0) as RigidBody3D
+	_check(absf((plain.get_child(0) as Node3D).scale.z - 1.0) < 0.001, "rule 0 leaves the model whole")
+	_check(whole.rules.set_cvar("sv_weapon_drop_length", "0.9") and absf(whole.rules.model_length - 0.9) < 0.001, "sv_weapon_drop_length sets the rule")
+	_done()

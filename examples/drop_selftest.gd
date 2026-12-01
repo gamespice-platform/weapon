@@ -1,8 +1,8 @@
-extends "res://examples/drop_selftest_physics.gd"
+extends "res://examples/drop_selftest_bench.gd"
 
 ## Dropped weapons: rules, throw, empty-slot pickup, expiry, cap. Headless.
 
-const CHECKS := 222
+const CHECKS := 227
 
 
 func _ready() -> void:
@@ -34,6 +34,7 @@ func _run() -> void:
 	_test_body_reuse()
 	_test_model_length()
 	_test_revision()
+	_test_reach()
 	await _test_bench()
 	print("")
 	print("%d sections entered, %d finished, %d passed, %d failed" % [_sections_entered, _sections_finished, _passed, _failed])
@@ -70,7 +71,7 @@ func _test_rules() -> void:
 	_check(r.set_cvar("sv_weapon_drop_scan", "0") and r.scan_interval == 0.0, "sv_weapon_drop_scan 0 scans every tick")
 	_check(not r.set_cvar("sv_weapon_drop_time", "soon"), "a non-number is refused")
 	_check(not r.set_cvar("sv_other", "1"), "another cvar is not ours")
-	_check(r.cvar_specs().size() == 33, "thirty-three cvars are described")
+	_check(r.cvar_specs().size() == 34, "thirty-four cvars are described")
 	_done()
 
 
@@ -673,74 +674,71 @@ func _test_revision() -> void:
 	_done()
 
 
-## A 16v16 wipe: 32 weapons dropped in one tick, then 100 drop/expire cycles. Prints nodes built, bodies awake and ms per drop.
-func _test_bench() -> void:
-	_section("bench: 32 drops at once, 100 drop cycles")
+## The reach prefilter (API 63): never says "nothing" where a drop is in reach, native and script agree, the full
+## answers of prompt_for and take_for are what the scan alone gives, and the per-field readers match resolve.
+func _test_reach() -> void:
+	_section("reach prefilter: same answers, native or script")
 	var drops := _drops()
-	drops.rules.max_count = 0
-	var state := {"id": &"rifle", "magazine": 5, "reserve": 0}
-	var n0 := Performance.get_monitor(Performance.OBJECT_NODE_COUNT)
-	var t0 := Time.get_ticks_usec()
-	for i in 32:
-		drops.spawn(state, Vector3(i, 2, 0), Vector3(0, 1, 0), 1)
-	var burst_ms := (Time.get_ticks_usec() - t0) / 1000.0
-	var awake := drops.active_count()
-	await get_tree().physics_frame
-	drops.clear()
-	await get_tree().process_frame
-	var nodes_before := Performance.get_monitor(Performance.OBJECT_NODE_COUNT)
-	var t1 := Time.get_ticks_usec()
-	for i in 100:
-		var id := drops.spawn(state, Vector3(i % 10, 2, 0), Vector3.ZERO, 1)
-		drops.mirror_removed(id)
-	var us := Time.get_ticks_usec() - t1
-	var churn := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT) - nodes_before)
-	print("[bench] 32-drop burst: %.2f ms, %d awake, %d nodes parked or live; 100 cycles: %d net nodes, %.3f ms per drop" % [burst_ms, awake, int(nodes_before - n0), churn, us / 1000.0 / 100.0])
-	_check(awake <= drops.rules.max_active, "a burst of 32 leaves at most max_active awake (%d)" % awake)
-	_check(drops.count() == 0, "cycles leave no drop behind")
-	var slow := drops.spawn(state, Vector3.ZERO, Vector3(0, 3, 0), 1)
-	_check(not (drops.get_child(0) as RigidBody3D).continuous_cd, "a slow drop skips continuous collision detection")
-	# a slow launch that gathers speed falling switches it on once a tick's travel passes half the thinnest side
-	var body := drops.get_child(0) as RigidBody3D
-	body.linear_velocity = Vector3(0, -6, 0)
-	drops.tick(1.0 / 64.0)
-	_check(body.continuous_cd, "a drop falling faster than its thin side per tick gets continuous collision detection")
-	drops.mirror_removed(slow)
-	var fast := drops.spawn(state, Vector3.ZERO, Vector3(0, 20, 0), 1)
-	_check((drops.get_child(0) as RigidBody3D).continuous_cd, "a fast throw keeps it")
-	drops.mirror_removed(fast)
+	drops.rules.pickup_delay = 0.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 61
+	var points: Array[Vector3] = []
+	var ids: Array[int] = []
+	for i in 12:
+		var p := Vector3(rng.randf_range(-6.0, 6.0), rng.randf_range(0.0, 2.0), rng.randf_range(-6.0, 6.0))
+		var d := drops.spawn({"id": &"rifle", "magazine": 5, "reserve": 0}, p, Vector3.ZERO, 1)
+		drops.mirror_settled(d, Transform3D(Basis(), p))
+		points.append(p)
+		ids.append(d)
+	var native := ClassDB.class_exists(&"GSSimWeaponReach")
+	var miss := 0
+	var split := 0
+	var near := 0
+	var prompt_off := 0
+	for _k in 400:
+		var at := Vector3(rng.randf_range(-8.0, 8.0), rng.randf_range(0.0, 2.0), rng.randf_range(-8.0, 8.0))
+		var radius := rng.randf_range(0.2, 3.0)
+		var brute := false
+		for p: Vector3 in points:
+			if p.distance_to(at) <= radius:
+				brute = true
+		drops.rules.native_reach = false
+		var script := drops.any_in_reach(at, radius)
+		drops.rules.native_reach = true
+		var nat := drops.any_in_reach(at, radius)
+		miss += 1 if brute and not script else 0
+		split += 1 if script != nat else 0
+		near += 1 if brute else 0
+		var dir := Vector3(rng.randf_range(-1.0, 1.0), 0.0, rng.randf_range(-1.0, 1.0))
+		var want := drops._nearest(null, at, dir, drops.rules.use_radius)
+		prompt_off += 0 if int(drops.prompt_for(null, at, dir).get("id", 0)) == want else 1
+	_check(miss == 0 and near > 20 and near < 380, "the script prefilter finds every drop in reach (%d of 400 near, %d missed)" % [near, miss])
+	_check(split == 0, "native (%s) and script agree on all 400 (%d differ)" % ["loaded" if native else "absent, script twice", split])
+	_check(prompt_off == 0, "prompt_for gives what the scan alone gives (%d differ)" % prompt_off)
+	var far := points[0] + Vector3(0.0, 0.0, 50.0)
+	drops.mirror_settled(ids[0], Transform3D(Basis(), far))
+	_check(drops.any_in_reach(far, 0.5) and not drops.any_in_reach(points[0], 0.01), "a moved drop is found where it went, not where it was")
+	var r := GSWeaponDropRules.new()
+	var bad := 0
+	for v: float in [-1.0, 0.0, 0.3, 2.5]:
+		var stub := _ClassStub.new()
+		stub.drop_pickup_radius = v
+		stub.drop_key_hold = v
+		for src: Object in [null, stub]:
+			var full := r.resolve(src)
+			bad += 0 if r.pickup_radius_for(src) == full.pickup_radius else 1
+			bad += 0 if r.use_radius_for(src) == full.use_radius else 1
+			bad += 0 if r.key_hold_for(src) == full.key_hold else 1
+	_check(bad == 0, "pickup_radius_for, use_radius_for and key_hold_for equal resolve's fields (%d differ)" % bad)
+	# Nothing in reach (the usual case), per call: native and script, printed for the record.
+	var a := _arsenal()
+	drops.rules.auto_pickup = true
+	for on: bool in [false, true]:
+		drops.rules.native_reach = on
+		var t0 := Time.get_ticks_usec()
+		for _k in 4000:
+			var _t := drops.take_for(a, Vector3(30.0, 0.0, -30.0), 2)
+		print("    take_for, nothing in reach, %s: %.3f us a call" % ["native" if on and native else "script", float(Time.get_ticks_usec() - t0) / 4000.0])
+	_drop(drops)
 	_done()
 
-
-## A world model drawn oversized for a hand must not lie on the floor at that size: its longest side is held to
-## [member GSWeaponDropRules.model_length], model and box together; 0 leaves it alone.
-func _test_model_length() -> void:
-	_section("a dropped model is held to the length rule")
-	var long_look := func(_id: StringName) -> Node3D:
-		var root := Node3D.new()
-		var mesh := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(0.2, 0.3, 3.0)
-		mesh.mesh = box
-		root.add_child(mesh)
-		return root
-	var state := {"id": &"launcher", "magazine": 1, "reserve": 0}
-	var shrunk := _drops()
-	shrunk.draws = true
-	shrunk.look_of = long_look
-	shrunk.rules.model_length = 1.2
-	var _a := shrunk.spawn(state, Vector3(0, 2, 0), Vector3.ZERO, 1)
-	var body := shrunk.get_child(0) as RigidBody3D
-	var look := body.get_child(0) as Node3D
-	_check(absf(look.scale.z - 0.4) < 0.001, "a 3 m model is drawn at 0.4 of its size for a 1.2 m rule")
-	var shape := (body.get_child(1) as CollisionShape3D).shape as BoxShape3D
-	_check(absf(shape.size.z - 1.2) < 0.001, "and its box is 1.2 m long, so it rests where it is drawn")
-	var whole := _drops()
-	whole.draws = true
-	whole.look_of = long_look
-	whole.rules.model_length = 0.0
-	var _b := whole.spawn(state, Vector3(0, 2, 0), Vector3.ZERO, 1)
-	var plain := whole.get_child(0) as RigidBody3D
-	_check(absf((plain.get_child(0) as Node3D).scale.z - 1.0) < 0.001, "rule 0 leaves the model whole")
-	_check(whole.rules.set_cvar("sv_weapon_drop_length", "0.9") and absf(whole.rules.model_length - 0.9) < 0.001, "sv_weapon_drop_length sets the rule")
-	_done()
