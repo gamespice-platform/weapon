@@ -10,6 +10,12 @@ const KEY := "muzzle_flash"
 ## The warm Binbun flash variants; 2 and 3 are pink-white.
 const WARM_VARIANTS: Array[int] = [1, 4, 5, 6]
 const CHANNEL := "weapon.muzzle"
+const CONFIG_PATH := "res://addons/gs_fx/core/gs_muzzle_flash_config.gd"
+
+## How much of the flash art's own light a weapon's flash keeps. The art's lights are tuned for a lone effect: at full strength a
+## shot throws a white pool on the floor and streaks the receiver in front of the camera (judged, zz_m4). A game that wants the
+## art's full light sets 1.0 before it builds a flash.
+static var light_scale := 0.3
 
 ## How long [method warm_done] waits for a flash pool before giving up, so a loading gate held on it always opens.
 static var warm_timeout_msec := 4000
@@ -17,6 +23,7 @@ static var warm_timeout_msec := 4000
 ## Flashes built ahead by [method warm], keyed by size and view, waiting for [method attach].
 static var _spares := {}
 static var _warm_msec := 0
+static var _config: Resource = null
 
 
 ## The profile's size name ("big", "none"...), or "" when the weapon does not say.
@@ -61,6 +68,7 @@ static func attach(
 		flash.set("size", size)
 		flash.set("first_person", first_person)
 		flash.set("variant", WARM_VARIANTS[hash(key) % WARM_VARIANTS.size()])
+		flash.set("config", _tuned())
 	parent.add_child(flash)
 	return flash
 
@@ -88,6 +96,7 @@ static func warm(
 	flash.set("first_person", first_person)
 	# Variants 2 and 3 of the Binbun flashes are pink-white and read as a pink star on a gun; pick among the warm ones.
 	flash.set("variant", WARM_VARIANTS[hash(key) % WARM_VARIANTS.size()])
+	flash.set("config", _tuned())
 	# The host may be a node a load gate froze (disabled): an inheriting flash would never build its pool.
 	flash.process_mode = Node.PROCESS_MODE_ALWAYS
 	host.add_child(flash)
@@ -115,6 +124,15 @@ static func warm_done() -> bool:
 ## How many warmed flashes wait for an [method attach].
 static func spare_count() -> int:
 	return _spares.size()
+
+
+## The flash config every weapon flash shares: the art's defaults with the light turned down to [member light_scale].
+static func _tuned() -> Resource:
+	if _config == null or float(_config.get("light_scale")) != light_scale:
+		var cfg: Resource = (load(CONFIG_PATH) as GDScript).new()
+		cfg.set("light_scale", light_scale)
+		_config = cfg
+	return _config
 
 
 static func _key(size: int, first_person: bool) -> String:
