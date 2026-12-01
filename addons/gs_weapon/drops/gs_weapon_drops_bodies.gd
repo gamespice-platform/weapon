@@ -336,3 +336,28 @@ func _bounds(root: Node3D) -> AABB:
 			first = false
 		stack.append_array(n.get_children())
 	return out
+
+
+## A number that only grows, and changes whenever a drop is added or removed or has its state (weapon, ammunition)
+## changed, but never when one only moves, rests or is woken: two reads that return the same value saw the same
+## [method snapshot] ids, states and teams, in the same order, with only the poses and rest flags free to differ.
+## A reader that packs what it builds from the drops keeps its rows on it and refreshes the positions alone through
+## [method positions_of] when only [method revision] moved, as a bot's drop table does (API 68).
+func contents_revision() -> int:
+	return _contents_revision
+
+
+## Where each drop in [param ids] lies now (the origin of [method snapshot]'s [code]at[/code] to the bit), in the
+## order given: one packed array, no dictionary per drop. Empty when any id is not lying (the contents changed; repack
+## from [method snapshot]). Safe from a worker thread, as [method snapshot] is: it reads [code]global_transform[/code],
+## which Node3D refreshes under a lock, never [code]global_position[/code], which only the main thread may read.
+func positions_of(ids: PackedInt64Array) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var n := ids.size()
+	out.resize(n)
+	for i in n:
+		var e: Variant = _entries.get(ids[i])
+		if e == null:
+			return PackedVector3Array()
+		out[i] = ((e as Dictionary)["body"] as Node3D).global_transform.origin
+	return out
