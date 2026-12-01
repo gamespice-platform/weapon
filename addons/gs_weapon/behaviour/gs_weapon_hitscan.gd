@@ -496,10 +496,10 @@ func _native_idle_call(row: PackedFloat64Array, rest: bool, cone: bool) -> int:
 ## The twin [method idle_row_framed] would call straight away (gate 1 holding, no steady crosshair cone), else null.
 ## A subclass may override the tick, so only the stock hitscan joins a batch.
 func idle_native(rules: GSWeaponSpreadRules, crosshair: bool, rate: int) -> Object:
-	if idle_gate != 1 or not _plain_hitscan():
+	if idle_gate != 1 or _native_idle != 1 or not (_plain == 1 if _plain >= 0 else _plain_hitscan()):
 		return null
 	var cone := crosshair and rules != null
-	if (cone and _steady) or not _idle_gate_holds(rules, cone, rate):
+	if (cone and _steady) or not _tick_gate_holds(rules, cone, rate):
 		return null
 	return _native
 

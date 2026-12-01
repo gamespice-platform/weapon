@@ -369,15 +369,21 @@ func idle_tick_row(row: PackedFloat64Array, still: bool) -> GSWeaponOutcome:
 func idle_batch_add(entries: Array, k: int) -> GSWeaponOutcome:
 	if phase_timers or not idle_posture.is_valid():
 		return null
-	var slot := current()
+	var slot: GSWeaponSlot = _slots.get(_current, null)
 	if slot == null:
 		return null
 	var behaviour := slot.behaviour
 	var twin := behaviour.idle_native(spread_rules, crosshair_cone, tick_rate)
 	if twin == null:
 		return null
-	var cone := crosshair_cone and spread_rules != null
-	entries.append_array([twin, behaviour.state, behaviour, k, idle_rest_skip and idle_still.is_valid() and not cone])
+	# Five stores into the grown array, not a five-element literal handed to append_array (an Array built per join).
+	var n := entries.size()
+	entries.resize(n + 5)
+	entries[n] = twin
+	entries[n + 1] = behaviour.state
+	entries[n + 2] = behaviour
+	entries[n + 3] = k
+	entries[n + 4] = idle_rest_skip and idle_still.is_valid() and not (crosshair_cone and spread_rules != null)
 	_held_ticks = 0
 	return _idle_nothing()
 
@@ -439,11 +445,17 @@ func cooling_tick_row(tick: int, row: PackedFloat64Array) -> GSWeaponOutcome:
 func cooling_batch_add(entries: Array, k: int, tick: int) -> GSWeaponOutcome:
 	if phase_timers or (_reloading and _reload_done_tick >= 0 and tick >= _reload_done_tick):
 		return null
-	var behaviour := current().behaviour
+	var behaviour := (_slots.get(_current, null) as GSWeaponSlot).behaviour
 	var twin := behaviour.idle_native(spread_rules, crosshair_cone, tick_rate)
 	if twin == null:
 		return null
-	entries.append_array([twin, behaviour.state, behaviour, k, false])
+	var n := entries.size()
+	entries.resize(n + 5)
+	entries[n] = twin
+	entries[n + 1] = behaviour.state
+	entries[n + 2] = behaviour
+	entries[n + 3] = k
+	entries[n + 4] = false
 	_cooling_tick = tick
 	_cooled(tick)
 	return _idle_nothing()

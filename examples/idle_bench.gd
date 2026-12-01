@@ -108,6 +108,15 @@ func _run() -> void:
 		_time("  _settle_ticks_of", rounds, func() -> void: beh._settle_ticks_of(b))
 		_time("  tick_needs_context", rounds, func() -> void: beh.tick_needs_context())
 		player.ctrl.velocity = Vector3.ZERO
+		# The server's batch join (idle_batch_add): needs the native twin, so one native idle row first.
+		var c0: GSWeaponContext = a.idle_posture.call()
+		beh.idle_row_framed(PackedFloat64Array([c0.speed, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, c0.tick, c0.hurt_tick]), false,
+				a.spread_rules, a.crosshair_cone, a.tick_rate)
+		var joined: Array = []
+		if a.idle_batch_add(joined, 0) != null:
+			_time("idle_batch_add (batch join)", rounds, func() -> void:
+				joined.clear()
+				a.idle_batch_add(joined, 0))
 		_time("(empty callable call)", rounds, func() -> void: pass)
 
 	get_tree().quit(0)
