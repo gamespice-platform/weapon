@@ -1,8 +1,8 @@
-extends "selftest/sections_sight.gd"
+extends "selftest/sections_grenade.gd"
 
 ## GameSpice Weapon's self-test. Headless, no network, no scene but this one.
 
-const CHECKS := 1000
+const CHECKS := 1010
 
 
 func _ready() -> void:
@@ -43,6 +43,7 @@ func _run_sections() -> void:
 	_test_scope_zoom_levels()
 	_test_anim_sidecar()
 	_test_sight_faces()
+	_test_grenades()
 	_test_definition()
 	_test_catalogue()
 	_test_id_order()

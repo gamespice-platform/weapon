@@ -122,5 +122,6 @@ extends RefCounted
 ## 68: [method GSWeaponDrops.contents_revision] (grows only when a drop comes, goes or has its state changed, never on a move) and [method GSWeaponDrops.positions_of] (the drops' positions as one packed array, in a given id order), so a reader keeps its packed rows while only positions move (gs-bot's drop table). Additive. OLDEST stays 1.
 ## 69: [method GSWeaponMuzzle.set_aimed] with [member GSWeaponMuzzle.aim_scale] and [member GSWeaponMuzzle.aim_lift]: a first-person flash drawn larger and lifted above the optic's body while aiming down sights, so it still reads. Additive. OLDEST stays 1.
 ## 70: [GSWeaponTracers] draws a travelling streak: [member GSWeaponTracers.speed] (m/s, default 400; 0 keeps the old whole line for [member GSWeaponTracers.life]), [member GSWeaponTracers.streak_length], [member GSWeaponTracers.min_seconds], [method GSWeaponTracers.lifetime] and [method GSWeaponTracers.span_at]; [member GSWeaponTracers.max_segments] 0 keeps every segment. A tracer no longer hangs muzzle-to-target for its life. OLDEST stays 1.
-const LEVEL := 70
+## 71: `grenade/` (`GSGrenade` flight, `GSGrenadeRules` (`sv_grenade_*`), `GSGrenadeBlast` events, `GSBlindLedger`, `GSUtilityZones` flash/smoke/fire glue): the thrown utility grenades a game flies in its own world through callables; Zombie Zone and fc-weapons had one copy each. Additive. OLDEST stays 1.
+const LEVEL := 71
 const OLDEST := 1
