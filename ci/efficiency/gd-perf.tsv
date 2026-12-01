@@ -189,11 +189,9 @@ addons/gs_weapon/net/gs_weapon_net_sync.gd::fitting_specs::alloc	2
 addons/gs_weapon/net/gs_weapon_net_sync.gd::pull::dynamic_call	5
 addons/gs_weapon/net/gs_weapon_net_sync.gd::push::dynamic_call	3
 addons/gs_weapon/runtime/gs_weapon_arsenal.gd::_cooling_posed_tick::dynamic_call	1
-addons/gs_weapon/runtime/gs_weapon_arsenal.gd::cooling_batch_add::alloc	1
 addons/gs_weapon/runtime/gs_weapon_arsenal.gd::cooling_batch_add::untyped_array	1
 addons/gs_weapon/runtime/gs_weapon_arsenal.gd::describe::untyped_array	1
 addons/gs_weapon/runtime/gs_weapon_arsenal.gd::give::string_build	2
-addons/gs_weapon/runtime/gs_weapon_arsenal.gd::idle_batch_add::alloc	1
 addons/gs_weapon/runtime/gs_weapon_arsenal.gd::idle_batch_add::untyped_array	1
 addons/gs_weapon/runtime/gs_weapon_arsenal.gd::idle_tick::dynamic_call	1
 addons/gs_weapon/runtime/gs_weapon_arsenal.gd::is_idle_for::string_build	1
