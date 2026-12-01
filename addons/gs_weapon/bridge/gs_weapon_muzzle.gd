@@ -5,6 +5,7 @@ extends RefCounted
 ##
 ## A weapon's profile picks the size with `extra: {muzzle_flash: big|medium|small|very_small|none}`, which lands in [member GSWeaponDef.params]; absent, the category decides. A headless server builds nothing.
 
+const HOME_META := &"gs_weapon_flash_home"
 const SCRIPT_PATH := "res://addons/gs_fx/runtime/gs_muzzle_flash.gd"
 const KEY := "muzzle_flash"
 ## The warm Binbun flash variants; 2 and 3 are pink-white.
@@ -31,6 +32,10 @@ static var emission_scale := 0.55
 ## first-person gun. 1.0 keeps the art's size.
 static var world_scale := 0.35
 static var first_person_scale := 0.45
+## A first-person flash while aiming down sights, against its hip size: the optic's body sits between the eye and the
+## muzzle and hid the flash (zz_m4 judge round 11), so it is larger and lifted [member aim_lift] metres above the barrel's line.
+static var aim_scale := 1.9
+static var aim_lift := 0.035
 
 ## How long [method warm_done] waits for a flash pool before giving up, so a loading gate held on it always opens.
 static var warm_timeout_msec := 4000
@@ -86,6 +91,17 @@ static func attach(
 		flash.set("config", _tuned())
 	parent.add_child(flash)
 	return flash
+
+
+## Sets [param flash] (from [method attach]) to its aimed-down-sights or hip form: call it before each [code]fire()[/code] with whether the view is aimed. The flash keeps its place when [param aimed] is false.
+static func set_aimed(flash: Node3D, aimed: bool) -> void:
+	if flash == null:
+		return
+	if not flash.has_meta(HOME_META):
+		flash.set_meta(HOME_META, flash.position)
+	var home: Vector3 = flash.get_meta(HOME_META)
+	flash.scale = Vector3.ONE * (aim_scale if aimed else 1.0)
+	flash.position = home + (Vector3(0.0, aim_lift, 0.0) if aimed else Vector3.ZERO)
 
 
 ## Starts building a flash for [param category] under [param host] (put the node [method attach] will get as its parent, in the tree, under the loading cover; a flash warmed elsewhere is moved, which re-enters it): its pool fills one instance a frame, and the next [method attach] for the same size and view takes it, so the first shot builds nothing. False with no GameSpice FX, no display or a size of none.

@@ -120,5 +120,6 @@ extends RefCounted
 ## 66: [member GSWeaponMuzzle.light_color] and [member GSWeaponMuzzle.light_range]: the flash light's colour and reach, passed to gs-fx's flash config. Additive. OLDEST stays 1.
 ## 67: [member GSWeaponMuzzle.flash_color], [member GSWeaponMuzzle.flash_edge_color], [member GSWeaponMuzzle.emission_scale], [member GSWeaponMuzzle.world_scale] and [member GSWeaponMuzzle.first_person_scale]: a weapon flash's colours, glow and size, passed to gs-fx's flash config (API 17; an older gs-fx ignores them). Defaults are a smaller, orange flash. Additive. OLDEST stays 1.
 ## 68: [method GSWeaponDrops.contents_revision] (grows only when a drop comes, goes or has its state changed, never on a move) and [method GSWeaponDrops.positions_of] (the drops' positions as one packed array, in a given id order), so a reader keeps its packed rows while only positions move (gs-bot's drop table). Additive. OLDEST stays 1.
-const LEVEL := 68
+## 69: [method GSWeaponMuzzle.set_aimed] with [member GSWeaponMuzzle.aim_scale] and [member GSWeaponMuzzle.aim_lift]: a first-person flash drawn larger and lifted above the optic's body while aiming down sights, so it still reads. Additive. OLDEST stays 1.
+const LEVEL := 69
 const OLDEST := 1

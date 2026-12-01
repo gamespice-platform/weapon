@@ -592,6 +592,14 @@ func _test_muzzle() -> void:
 	_check(not GSWeaponMuzzle.warm_done(), "a pool still building is waited for")
 	GSWeaponMuzzle._warm_msec = Time.get_ticks_msec() - GSWeaponMuzzle.warm_timeout_msec - 1
 	_check(GSWeaponMuzzle.warm_done() and GSWeaponMuzzle.spare_count() == 0, "a pool that never finishes is given up on after the timeout")
+	var lit := Node3D.new()
+	lit.position = Vector3(0.0, 0.0, -0.4)
+	host.add_child(lit)
+	GSWeaponMuzzle.set_aimed(lit, true)
+	_check(is_equal_approx(lit.scale.x, GSWeaponMuzzle.aim_scale) and is_equal_approx(lit.position.y, GSWeaponMuzzle.aim_lift), "an aimed flash is larger and lifted")
+	GSWeaponMuzzle.set_aimed(lit, false)
+	_check(lit.scale == Vector3.ONE and lit.position == Vector3(0.0, 0.0, -0.4), "a hip flash returns to its place")
+	GSWeaponMuzzle.set_aimed(null, true)
 	host.queue_free()
 	_done()
 
