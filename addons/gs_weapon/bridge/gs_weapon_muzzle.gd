@@ -127,10 +127,13 @@ static func spare_count() -> int:
 
 
 ## The flash config every weapon flash shares: the art's defaults with the light turned down to [member light_scale].
+const _LIGHT_KEY: StringName = &"light_scale"
+
+
 static func _tuned() -> Resource:
-	if _config == null or float(_config.get("light_scale")) != light_scale:
+	if _config == null or float(_config.get(_LIGHT_KEY)) != light_scale:
 		var cfg: Resource = (load(CONFIG_PATH) as GDScript).new()
-		cfg.set("light_scale", light_scale)
+		cfg.set(_LIGHT_KEY, light_scale)
 		_config = cfg
 	return _config
 
