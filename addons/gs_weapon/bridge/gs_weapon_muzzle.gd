@@ -17,6 +17,10 @@ const CONFIG_PATH := "res://addons/gs_fx/core/gs_muzzle_flash_config.gd"
 ## art's full light sets 1.0 before it builds a flash.
 static var light_scale := 0.3
 
+## The flash light's colour and reach in metres, set on every flash built after (needs gs-fx with the light_color/light_range config). A warm orange keeps a flash from throwing a pink pool; alpha 0 or range 0 keep the art's own.
+static var light_color := Color(1.0, 0.72, 0.38)
+static var light_range := 2.5
+
 ## How long [method warm_done] waits for a flash pool before giving up, so a loading gate held on it always opens.
 static var warm_timeout_msec := 4000
 
@@ -131,9 +135,11 @@ const _LIGHT_KEY: StringName = &"light_scale"
 
 
 static func _tuned() -> Resource:
-	if _config == null or float(_config.get(_LIGHT_KEY)) != light_scale:
+	if _config == null or float(_config.get(_LIGHT_KEY)) != light_scale or _config.get(&"light_color") != light_color or float(_config.get(&"light_range")) != light_range:
 		var cfg: Resource = (load(CONFIG_PATH) as GDScript).new()
 		cfg.set(_LIGHT_KEY, light_scale)
+		cfg.set(&"light_color", light_color)
+		cfg.set(&"light_range", light_range)
 		_config = cfg
 	return _config
 

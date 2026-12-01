@@ -117,5 +117,6 @@ extends RefCounted
 ## 63: [method GSWeaponDrops.any_in_reach] (a reach prefilter, answered by GameSpice Sim's [code]GSSimWeaponReach[/code] when loaded), [member GSWeaponDropRules.native_reach] (cvar [code]sv_weapon_drop_native[/code], default 1) and [method GSWeaponDropRules.pickup_radius_for], [method GSWeaponDropRules.use_radius_for] and [method GSWeaponDropRules.key_hold_for]; [method GSWeaponDrops.take_for] and [method GSWeaponDrops.prompt_for] stop before the full scan when nothing is in reach. Same answers. Additive. OLDEST stays 1.
 ## 64: [method GSWeaponDropRules.model_length_m]; [member GSWeaponDropRules.model_length] now defaults to -1, the pickup radius (1.4 m), instead of a guessed 1.2 m, and the cvar takes -1. Additive. OLDEST stays 1.
 ## 65: [method GSWeaponDrops.remove] (a public, told removal by id) and [method GSWeaponDrops.pin] / [method GSWeaponDrops.is_pinned]: a pinned drop (a map's authored weapon) is never the cap's eviction pick. Additive. OLDEST stays 1.
-const LEVEL := 65
+## 66: [member GSWeaponMuzzle.light_color] and [member GSWeaponMuzzle.light_range]: the flash light's colour and reach, passed to gs-fx's flash config. Additive. OLDEST stays 1.
+const LEVEL := 66
 const OLDEST := 1
