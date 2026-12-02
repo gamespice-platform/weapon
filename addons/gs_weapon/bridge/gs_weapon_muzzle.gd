@@ -12,6 +12,8 @@ const KEY := "muzzle_flash"
 const WARM_VARIANTS: Array[int] = [1, 4, 5, 6]
 const CHANNEL := "weapon.muzzle"
 const CONFIG_PATH := "res://addons/gs_fx/core/gs_muzzle_flash_config.gd"
+## The gs-fx API level with `GSMuzzleFlash.warm_items`.
+const GS_FX_WARM_LEVEL := 20
 
 ## How much of the flash art's own light a weapon's flash keeps. The art's lights are tuned for a lone effect: at full strength a
 ## shot throws a white pool on the floor and streaks the receiver in front of the camera (judged, zz_m4). A game that wants the
@@ -137,6 +139,23 @@ static func warm(
 	_spares[key] = flash
 	_warm_msec = Time.get_ticks_msec()
 	return true
+
+
+## The meshes and materials every weapon flash draws (the warm variants, every size), for the loading cover's
+## [method GSLoadGate.warm_up], so the first shot compiles no flash shader (489 ms on staging02 in Zombie Zone). Empty with no
+## GameSpice FX, no display, or a gs-fx older than API 20.
+static func warm_items() -> Array[Resource]:
+	var out: Array[Resource] = []  # perf-lint: allow alloc once, under the loading cover
+	if not ResourceLoader.exists(SCRIPT_PATH):
+		return out
+	var script: GDScript = load(SCRIPT_PATH)
+	if not script.call("available") or GSAddonApi.build_level("gs_fx") < GS_FX_WARM_LEVEL:  # perf-lint: allow dynamic_call once at load
+		return out
+	var items: Array = script.call("warm_items", WARM_VARIANTS)  # perf-lint: allow all once at load (by name: gs-fx may be absent)
+	for item: Variant in items:
+		if item is Resource:
+			out.append(item as Resource)
+	return out
 
 
 ## True once every flash [method warm] started has its pool built. A flash outside the tree never builds one (its host was freed or never entered), and a pool still unbuilt after [member warm_timeout_msec] is given up on, so a gate held on this opens.
