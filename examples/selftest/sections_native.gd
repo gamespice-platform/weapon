@@ -616,7 +616,7 @@ func _native_edit(rng: RandomNumberGenerator, w: Array) -> int:
 	var b: GSWeaponBallistics = w[2]
 	var def: GSWeaponDef = w[3]
 	var arsenal: NativeArsenal = w[4]
-	match rng.randi_range(0, 11):
+	match rng.randi_range(0, 13):
 		0: b.spread = rng.randf_range(0.0, 3.0)
 		1: b.spread_moving = rng.randf_range(0.0, 8.0)
 		2: b.bloom_recovery = rng.randf_range(0.01, 0.5)
@@ -636,6 +636,9 @@ func _native_edit(rng: RandomNumberGenerator, w: Array) -> int:
 					3: r.enabled = not r.enabled
 		10: arsenal.spread_rules = null if rng.randf() < 0.3 else _native_rules_roll(rng, rng.randf() < 0.7)
 		11: b.bloom_delay_ticks = -1 if rng.randf() < 0.5 else rng.randi_range(0, 20)
+		# API 72: the definition's own tick fields and id move its gate_revision (the id feeds the accuracy class).
+		12: def.authored_tick_rate = [0, 0, 32, 64, 128][rng.randi_range(0, 4)]
+		13: def.id = [&"native_a", &"native_b", &"sniper_rifle", &"smg"][rng.randi_range(0, 3)]
 	return 1
 
 

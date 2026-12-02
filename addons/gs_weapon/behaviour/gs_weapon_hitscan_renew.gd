@@ -52,6 +52,10 @@ static func reset(h: GSWeaponHitscan) -> void:
 	h._native_rules_rev = -1
 	h._native_cone = false
 	h._native_frame_rate = 0
+	h._gate_ok = false
+	h._gate_def_rev = -1
+	h._gate_class_gen = -1
+	h._class_gen = 0
 	h._native_row = PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 	h._native_sent = _Rows.tuning_row()
 	h._native_check = _Rows.tuning_row()

@@ -92,6 +92,16 @@ func _test_idle_rest_skip() -> void:
 	walker.idle_tick()
 	walker.idle_tick()
 	_check(asked[0] == 3, "the carrier is asked about only while the weapon is at rest, and a no is a normal tick", str(asked[0]))
+	# The shared empty outcome (API 72: one written flag): handed out again until a caller writes to it, then replaced.
+	var o1 := walker.idle_tick()
+	var shared := walker.idle_tick() == o1 and not o1.written
+	o1.recoil.x = 0.0
+	var o2 := walker.idle_tick()
+	o2.events.append({})
+	var o3 := walker.idle_tick()
+	_check(shared and o2 != o1 and o3 != o2 and o3.events.is_empty() and not o3.written and o3.recoil == Vector2.ZERO,
+		"the idle outcome is reused until written to (a field, even with an equal value, or an array), then a fresh one",
+		"shared %s o2 new %s o3 new %s" % [shared, o2 != o1, o3 != o2])
 	_drop(walker)
 
 	_done()

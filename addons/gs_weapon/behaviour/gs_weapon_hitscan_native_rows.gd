@@ -87,6 +87,20 @@ static func verify_gate(h: GSWeaponHitscan, held: bool, rules: GSWeaponSpreadRul
 		push_error("gs-weapon idle gate (%s): %s" % [h.def.id if h.def != null else &"", miss])
 
 
+## The field agreements [method GSWeaponHitscan._tick_gate_holds] relies on, decided once at the end of a successful
+## [method GSWeaponHitscan._native_ready]. They hold until the definition's _gate_revision, the hitscan's class
+## recompute count or the ballistics' accuracy_revision moves, and a write to any of those fields moves one of them.
+static func seal_gate(h: GSWeaponHitscan, b: GSWeaponBallistics) -> void:
+	var d := h.def
+	h._gate_ok = (
+		d.tuning == b and h._native_rate == h._native_frame_rate and h._class_key_set and b.accuracy_class == h._class_key
+		and d.id == h._class_id and h._class == h._native_class and d.use_interval_ticks == h._native_interval
+		and d.authored_tick_rate == h._native_authored
+	)
+	h._gate_def_rev = d._gate_revision
+	h._gate_class_gen = h._class_gen
+
+
 static func _cache(h: GSWeaponHitscan) -> Array:
 	return [
 		h._native_b, h._native_b_rev, h._native_def, h._native_rate, h._native_interval, h._native_authored,

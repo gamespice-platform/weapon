@@ -385,7 +385,11 @@ func idle_batch_add(entries: Array, k: int) -> GSWeaponOutcome:
 	entries[n + 3] = k
 	entries[n + 4] = idle_rest_skip and idle_still.is_valid() and not (crosshair_cone and spread_rules != null)
 	_held_ticks = 0
-	return _idle_nothing()
+	# _idle_nothing inlined for its common case (one call less per join).
+	var o := _idle_out
+	if o == null or o.written or not o.shots.is_empty() or not o.spawns.is_empty() or not o.events.is_empty():
+		return _idle_nothing()
+	return o
 
 
 ## The buttons a cooling tick ([method cooling_row_for]) must not hold: each one would make [method simulate_tick] do
@@ -493,10 +497,9 @@ func _cooled(tick: int) -> void:
 ## was an object and three typed arrays; one a caller wrote to is replaced, never handed out again.
 func _idle_nothing() -> GSWeaponOutcome:
 	var o := _idle_out
-	if o == null or o.used or o.kind != GSWeaponOutcome.KIND_NONE or not o.refusal.is_empty() or not o.shots.is_empty() \
-			or not o.spawns.is_empty() or not o.events.is_empty() or o.ammo_used != -1 or o.cooldown_ticks != -1 \
-			or o.recoil != Vector2.ZERO or o.recoil_recovery != -1.0 or o.recoil_signed:
+	if o == null or o.written or not o.shots.is_empty() or not o.spawns.is_empty() or not o.events.is_empty():
 		o = GSWeaponOutcome.nothing("")
+		o.written = false
 		_idle_out = o
 	return o
 

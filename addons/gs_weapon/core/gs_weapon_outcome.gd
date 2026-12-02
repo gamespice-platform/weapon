@@ -23,36 +23,57 @@ const KIND_SWING := &"swing"        ## A short traced arc. Melee.
 const KIND_BEAM := &"beam"          ## Continuous while held.
 const KIND_THROW := &"throw"        ## Released something that was being held.
 
-var kind: StringName = KIND_NONE
+var kind: StringName = KIND_NONE:
+	set(value):
+		kind = value
+		written = true
 
 ## Whether the use happened at all.
 ##
 ## False is not an error: a melee swing that reached nothing, a repair tool aimed at
 ## full health and a bow released below its minimum draw are all ordinary refusals. The
 ## arsenal charges no ammunition and starts no cooldown for one.
-var used: bool = false
+var used: bool = false:
+	set(value):
+		used = value
+		written = true
 
 ## Why it did not happen, for a console and a bug report. Never shown to a player raw.
-var refusal: String = ""
+var refusal: String = "":
+	set(value):
+		refusal = value
+		written = true
 
 ## Things for GameSpice Combat to resolve now, against a world rewound to this tick.
-var shots: Array[GSShot] = []
+var shots: Array[GSShot] = []:
+	set(value):
+		shots = value
+		written = true
 
 ## Things for the game to put into the world, which will hit something later.
-var spawns: Array[GSWeaponSpawn] = []
+var spawns: Array[GSWeaponSpawn] = []:
+	set(value):
+		spawns = value
+		written = true
 
 ## Anything else the use produced, for a game's own behaviours.
 ##
 ## A physics gun's grab, a repair tool's heal, a deployable being placed. Deliberately
 ## untyped and deliberately not interpreted here, because the alternative is this addon
 ## growing a field for every game that adopts it.
-var events: Array[Dictionary] = []
+var events: Array[Dictionary] = []:
+	set(value):
+		events = value
+		written = true
 
 ## Ammunition actually consumed. Negative means "whatever the definition says".
 ##
 ## A behaviour overrides it where a use costs a variable amount: a charged shot that
 ## spends its whole magazine, a burst that fired only two of three before running dry.
-var ammo_used: int = -1
+var ammo_used: int = -1:
+	set(value):
+		ammo_used = value
+		written = true
 
 ## Ticks before the next use. Negative means "whatever the definition says".
 ##
@@ -62,7 +83,10 @@ var ammo_used: int = -1
 ## [b]Counted in the definition's ticks[/b] ([member GSWeaponDef.authored_tick_rate]),
 ## like the [member GSWeaponDef.use_interval_ticks] it stands in for: the arsenal scales
 ## it to the running rate, so a behaviour sets it from its own tuning and never converts.
-var cooldown_ticks: int = -1
+var cooldown_ticks: int = -1:
+	set(value):
+		cooldown_ticks = value
+		written = true
 
 ## Pitch and yaw kick in degrees, for the game to apply to its own camera.
 ##
@@ -70,13 +94,28 @@ var cooldown_ticks: int = -1
 ## camera, which is what lets one behaviour serve a first-person rig, a third-person
 ## one, a bot with no camera at all and a headless suite. GameSpice FX's camera shake is the
 ## same shape for the same reason.
-var recoil: Vector2 = Vector2.ZERO
+var recoil: Vector2 = Vector2.ZERO:
+	set(value):
+		recoil = value
+		written = true
 
 ## Fraction of the kick shed per second, or -1 for the view's own default.
-var recoil_recovery: float = -1.0
+var recoil_recovery: float = -1.0:
+	set(value):
+		recoil_recovery = value
+		written = true
 
 ## Whether [member recoil]'s yaw already carries its sign (a recoil pattern), so the view must not alternate it.
-var recoil_signed: bool = false
+var recoil_signed: bool = false:
+	set(value):
+		recoil_signed = value
+		written = true
+
+
+## Set by every assignment to a field above (an equal value too; an append to [member shots], [member spawns] or
+## [member events] is not one), so a holder that cleared it can tell a reused outcome was written to with one read
+## (API 72). [method GSWeaponArsenal.idle_tick]'s shared empty outcome is checked this way.
+var written: bool = false
 
 
 static func nothing(reason: String = "") -> GSWeaponOutcome:

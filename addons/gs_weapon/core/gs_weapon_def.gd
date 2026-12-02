@@ -54,7 +54,10 @@ enum Fire {
 @export_group("Identity")
 
 ## Stable id. What a loadout names, what a console command types, what a HUD draws.
-@export var id: StringName = &""
+@export var id: StringName = &"":
+	set(value):
+		id = value
+		_gate_revision += 1
 
 @export var display_name: String = ""
 
@@ -93,7 +96,10 @@ enum Fire {
 ## Optional and untouched by this addon beyond being handed to the behaviour. A game
 ## subclasses [GSWeaponTuning] and gets range hints, groups and documentation on its
 ## own fields; [member params] stays available for a pack that cannot register a class.
-@export var tuning: GSWeaponTuning = null
+@export var tuning: GSWeaponTuning = null:
+	set(value):
+		tuning = value
+		_gate_revision += 1
 
 ## Multiplies the crosshair's gap. 0 falls back to `extra: tuning: crosshair_scale`, then the class default.
 @export_range(0.0, 4.0, 0.01) var crosshair_scale: float = 0.0
@@ -133,7 +139,10 @@ enum Fire {
 ## [b]Rescaling a count of ticks rounds.[/b] 4 ticks at 64 Hz is 7.5 at 120 Hz and becomes
 ## 8; a count above zero never rounds down to zero, because zero means "every tick" on
 ## [member use_interval_ticks] and "instantly" elsewhere, and neither is what was written.
-@export_range(0, 1000, 1) var authored_tick_rate: int = 0
+@export_range(0, 1000, 1) var authored_tick_rate: int = 0:
+	set(value):
+		authored_tick_rate = value
+		_gate_revision += 1
 
 @export_group("Handling")
 
@@ -155,7 +164,10 @@ enum Fire {
 @export var fire_mode: Fire = Fire.SEMI
 
 ## Ticks between uses. Zero means once per tick.
-@export_range(0, 100000, 1) var use_interval_ticks: int = 7
+@export_range(0, 100000, 1) var use_interval_ticks: int = 7:
+	set(value):
+		use_interval_ticks = value
+		_gate_revision += 1
 
 ## Seconds a press during the cooldown stays queued (semi-auto). 0: dropped; negative: until the cooldown ends;
 ## -2: use the arsenal's [member GSWeaponArsenal.fire_buffer_seconds].
@@ -298,6 +310,12 @@ var revision: int = 0
 ## Marks the definition edited in place, so fitted copies made from it are rebuilt.
 func touch() -> void:
 	revision += 1
+
+
+## Moves on every write to [member id], [member tuning], [member use_interval_ticks] or [member authored_tick_rate]
+## (a same-value write too), so a behaviour caches what it built from them per (definition, _gate_revision) instead
+## of comparing each field on every idle tick (API 72). Not saved, not copied; a copy counts its own writes.
+var _gate_revision: int = 0
 
 
 static func fire_mode_named(n: String) -> int:

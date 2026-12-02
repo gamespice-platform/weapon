@@ -74,6 +74,11 @@ var _native_rules: GSWeaponSpreadRules = null
 var _native_rules_rev: int = -1
 var _native_cone: bool = false
 var _native_frame_rate: int = 0
+# The field agreements _tick_gate_holds relies on, decided when _native_ready last succeeded (_Rows.seal_gate, API 72).
+var _gate_ok: bool = false
+var _gate_def_rev: int = -1
+var _gate_class_gen: int = -1
+var _class_gen: int = 0
 var _native_row := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 # The tuning row last sent to the twin, and the one a field write is built into to be compared with it (both 16 long).
 var _native_sent := _Rows.tuning_row()
@@ -208,6 +213,7 @@ func _native_ready(b: GSWeaponBallistics, rules_object: GSWeaponSpreadRules, con
 		_native = ClassDB.instantiate(_NATIVE_CLASS)
 		if _native == null:
 			return false
+	_gate_ok = false
 	var rate := running_tick_rate()
 	var klass := _class_of(b)
 	var built := false
@@ -255,6 +261,7 @@ func _native_ready(b: GSWeaponBallistics, rules_object: GSWeaponSpreadRules, con
 		_native_rules_rev = rules_object.revision[0] if rules_object != null else -1
 		_native_cone = cone
 		_native_frame_rate = rate
+	_Rows.seal_gate(self, b)
 	return true
 
 
@@ -470,14 +477,11 @@ func _plain_hitscan() -> bool:
 ## idle check): same def, ballistics and revision, tick fields, class key, rules and revision, crosshair and rate, so
 ## [method _native_ready] would send nothing.
 func _tick_gate_holds(rules: GSWeaponSpreadRules, cone: bool, rate: int) -> bool:
-	var b := _native_b
-	if not native_tick or not _native_framed or b == null or def != _native_def:
+	# _gate_ok holds the per-field agreements from _native_ready; a write to any of those fields moves
+	# def._gate_revision, the ballistics' accuracy_revision or _class_gen, so these few compares say the same.
+	if not _gate_ok or not native_tick or def != _native_def or rate != _native_rate:
 		return false
-	if def.tuning != b or b.accuracy_revision[0] != _native_b_rev or rate != _native_rate or rate != _native_frame_rate:
-		return false
-	if def.use_interval_ticks != _native_interval or def.authored_tick_rate != _native_authored:
-		return false
-	if not _class_key_set or b.accuracy_class != _class_key or def.id != _class_id or _class != _native_class:
+	if def._gate_revision != _gate_def_rev or _native_b.accuracy_revision[0] != _native_b_rev or _class_gen != _gate_class_gen:
 		return false
 	if rules != _native_rules or cone != _native_cone:
 		return false
@@ -496,12 +500,15 @@ func _native_idle_call(row: PackedFloat64Array, rest: bool, cone: bool) -> int:
 ## The twin [method idle_row_framed] would call straight away (gate 1 holding, no steady crosshair cone), else null.
 ## A subclass may override the tick, so only the stock hitscan joins a batch.
 func idle_native(rules: GSWeaponSpreadRules, crosshair: bool, rate: int) -> Object:
-	if idle_gate != 1 or _native_idle != 1 or not (_plain == 1 if _plain >= 0 else _plain_hitscan()):
+	# _tick_gate_holds inlined (one call less): this runs once per idle player per tick.
+	if idle_gate != 1 or _native_idle != 1 or not _gate_ok or not native_tick or def != _native_def or rate != _native_rate:
+		return null
+	if def._gate_revision != _gate_def_rev or _native_b.accuracy_revision[0] != _native_b_rev or _class_gen != _gate_class_gen:
 		return null
 	var cone := crosshair and rules != null
-	if (cone and _steady) or not _tick_gate_holds(rules, cone, rate):
+	if (cone and _steady) or rules != _native_rules or cone != _native_cone or (rules != null and rules.revision[0] != _native_rules_rev):
 		return null
-	return _native
+	return _native if (_plain == 1 if _plain >= 0 else _plain_hitscan()) else null
 
 
 func idle_native_took(shown: float) -> void:
@@ -549,6 +556,7 @@ func _class_of(b: GSWeaponBallistics) -> String:
 	if _class_key_set and explicit == _class_key and id == _class_id:
 		return _class
 	_class_key_set = true
+	_class_gen += 1
 	_class_key = explicit
 	_class_id = id
 	_class = GSWeaponAccuracyClass.resolve(explicit, def.tags if def != null else [], id)
