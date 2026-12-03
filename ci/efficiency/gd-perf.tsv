@@ -17,7 +17,7 @@ addons/gs_weapon/behaviour/gs_weapon_hitscan.gd::_tick::dynamic_call	2
 addons/gs_weapon/behaviour/gs_weapon_hitscan.gd::_use::dynamic_call	7
 addons/gs_weapon/behaviour/gs_weapon_hitscan.gd::describe::untyped_array	1
 addons/gs_weapon/behaviour/gs_weapon_hitscan.gd::idle_row::dynamic_call	2
-addons/gs_weapon/behaviour/gs_weapon_hitscan.gd::rest_tick::dynamic_call	2
+addons/gs_weapon/behaviour/gs_weapon_hitscan.gd::rest_tick::dynamic_call	1
 addons/gs_weapon/behaviour/gs_weapon_hitscan.gd::tick_framed::dynamic_call	1
 addons/gs_weapon/behaviour/gs_weapon_hitscan.gd::tick_needs_context::dynamic_call	1
 addons/gs_weapon/behaviour/gs_weapon_hitscan_native_rows.gd::_cache::alloc	1
@@ -68,8 +68,6 @@ addons/gs_weapon/bridge/gs_weapon_player.gd::_motion_from::dynamic_call	2
 addons/gs_weapon/bridge/gs_weapon_player.gd::_motion_from::untyped_array	1
 addons/gs_weapon/bridge/gs_weapon_player.gd::_motion_of::untyped_array	1
 addons/gs_weapon/bridge/gs_weapon_player.gd::give_class_loadout::untyped_array	1
-addons/gs_weapon/bridge/gs_weapon_player.gd::posture_for::dynamic_call	6
-addons/gs_weapon/bridge/gs_weapon_player.gd::still_for::dynamic_call	3
 addons/gs_weapon/core/gs_weapon_command.gd::button_names::alloc	1
 addons/gs_weapon/core/gs_weapon_command.gd::button_names::string_build	1
 addons/gs_weapon/core/gs_weapon_command.gd::describe::untyped_array	1

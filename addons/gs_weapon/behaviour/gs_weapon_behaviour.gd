@@ -156,6 +156,31 @@ func rest_tick(_still: Callable) -> bool:
 	return false
 
 
+## What [method rest_ready] says (API 74). [constant REST_UNSPLIT]: the behaviour has only [method rest_tick], ask that.
+const REST_UNSPLIT := -1
+## Not at rest: tick with the posture.
+const REST_NO := 0
+## At rest: the tick is skipped ([method rest_take]) if the carrier is still, else it ticks with the posture.
+const REST_IF_STILL := 1
+## Skipped whatever the carrier does; nothing to take.
+const REST_FREE := 2
+## [constant REST_IF_STILL] with the crosshair cone kept, handed back to [method rest_take] so it need not ask again.
+const REST_IF_STILL_CONE := 3
+
+
+## [method rest_tick] split at its question to the carrier, so the arsenal can ask for the posture and the stillness
+## from one motion read ([method GSWeaponPlayerBridge.posture_unless_still]). A behaviour that overrides one of
+## [method rest_tick], [method rest_ready] and [method rest_take] overrides all three. The base is unsplit.
+func rest_ready() -> int:
+	return REST_UNSPLIT
+
+
+## The tick [method rest_ready] promised as [param ready] ([constant REST_IF_STILL] or [constant REST_IF_STILL_CONE]),
+## the carrier found still.
+func rest_take(_ready: int) -> void:
+	pass
+
+
 ## What [method idle_row] did: declined (nothing changed), ticked with the row's posture, or took the rest tick.
 const IDLE_ROW_DECLINED := 0
 const IDLE_ROW_TICKED := 1

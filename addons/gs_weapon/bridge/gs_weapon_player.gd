@@ -175,6 +175,32 @@ static func still_for(player: Node) -> bool:
 		and not bool(motion.get("wall_running", false)) and not bool(motion.get("sprinting", false))
 
 
+## [method posture_for] unless [method still_for] says true, then null: both answers from one motion read, with
+## nothing kept between calls (API 74). An arsenal whose [member GSWeaponArsenal.idle_posture] is [method posture_for]
+## bound to a player asks this on an idle tick at rest instead of the two calls.
+static func posture_unless_still(player: Node, tick: int = 0) -> GSWeaponContext:
+	if player == null:
+		return null
+	var motion: Dictionary = _motion_from(_controllers_of(player))  # perf-lint: allow untyped_array motion() hands back a plain Dictionary
+	var speed := float(motion.get("speed", 0.0))
+	var airborne := not bool(motion.get("on_floor", true))
+	var crouched := bool(motion.get("crouched", false))
+	var sliding := bool(motion.get("sliding", false))
+	var wall_running := bool(motion.get("wall_running", false))
+	var sprinting := bool(motion.get("sprinting", false))
+	if speed == 0.0 and not airborne and not crouched and not sliding and not wall_running and not sprinting:
+		return null
+	var ctx := GSWeaponContext.new()
+	ctx.tick = tick
+	ctx.speed = speed
+	ctx.airborne = airborne
+	ctx.crouched = crouched
+	ctx.sliding = sliding
+	ctx.wall_running = wall_running
+	ctx.sprinting = sprinting
+	return ctx
+
+
 ## Parents a view model to the player's weapon mount, if their character has one.
 ##
 ## Returns whether it found somewhere to hang it. False is not an error: a server has no

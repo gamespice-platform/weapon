@@ -104,7 +104,46 @@ func _test_idle_rest_skip() -> void:
 		"shared %s o2 new %s o3 new %s" % [shared, o2 != o1, o3 != o2])
 	_drop(walker)
 
+	_check_posture_unless_still(cat2)
+
 	_done()
+
+
+## API 74: the one-read [method GSWeaponPlayerBridge.posture_unless_still] answers what [method GSWeaponPlayerBridge.still_for]
+## and [method GSWeaponPlayerBridge.posture_for] answer together, for every posture; an arsenal derives it only from a bridge
+## [member GSWeaponArsenal.idle_posture] and drops it when the game sets its own [member GSWeaponArsenal.idle_still].
+func _check_posture_unless_still(cat: GSWeaponCatalogue) -> void:
+	var player := StubPlayer.new()
+	var controller := StubController.new()
+	player.stub_controller = controller
+	add_child(player)
+	add_child(controller)
+	var agree := GSWeaponPlayerBridge.posture_unless_still(null, 5) == null and GSWeaponPlayerBridge.still_for(null)
+	var bad := ""
+	for kind in 9:
+		controller.motion_data = _posture_data(kind)
+		var one := GSWeaponPlayerBridge.posture_unless_still(player, 40 + kind)
+		var full := GSWeaponPlayerBridge.posture_for(player, 40 + kind)
+		var same := (one == null) == GSWeaponPlayerBridge.still_for(player)
+		if same and one != null:
+			same = one.tick == full.tick and one.speed == full.speed and one.airborne == full.airborne \
+				and one.crouched == full.crouched and one.sliding == full.sliding \
+				and one.wall_running == full.wall_running and one.sprinting == full.sprinting
+		if not same:
+			agree = false
+			bad = "posture %d" % kind
+	_check(agree, "the one-read posture is null exactly when still, else posture_for's fields", bad)
+
+	var a := _arsenal(cat)
+	a.idle_posture = GSWeaponPlayerBridge.posture_for.bind(player)
+	var derived := a._posture_unless_still.is_valid() and a.idle_still.is_valid()
+	a.idle_still = func() -> bool: return GSWeaponPlayerBridge.still_for(player)
+	var dropped := not a._posture_unless_still.is_valid() and a.idle_still.is_valid()
+	_check(derived and dropped, "a bridge posture derives the one-read path and an idle_still set by hand drops it",
+		"derived %s dropped %s" % [derived, dropped])
+	_drop(a)
+	player.queue_free()
+	controller.queue_free()
 
 
 ## The two arsenals of one [param mode] (index 0 skips, index 1 does not), each with its carrier and spread rules.

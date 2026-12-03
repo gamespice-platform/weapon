@@ -368,37 +368,44 @@ func _settled_ctx() -> GSWeaponContext:
 ## tick would change only the ticks since the last use, which this counts, so the rest is skipped. A kept crosshair
 ## cone skips too while the steady skip holds its fixed point; see docs/native-tick.md#the-rest-tick.
 func rest_tick(still: Callable) -> bool:
+	var ready := rest_ready()
+	if ready == REST_FREE:
+		return true
+	if ready < REST_IF_STILL or not bool(still.call()):
+		return false
+	rest_take(ready)
+	return true
+
+
+## [method rest_tick] before it asks the carrier (changes nothing): [constant GSWeaponBehaviour.REST_FREE] with no
+## ballistics, [constant GSWeaponBehaviour.REST_NO] with something to recover, else REST_IF_STILL(_CONE).
+func rest_ready() -> int:
 	var b := _ballistics()
 	if b == null:
-		return true
-
-	if state.has(_MOTION):
-		return false
-
-	if b.bloom > 0.0 and float(state.get(_BLOOM, 0.0)) > 0.0:
-		return false
-
+		return REST_FREE
+	if state.has(_MOTION) or (b.bloom > 0.0 and float(state.get(_BLOOM, 0.0)) > 0.0):
+		return REST_NO
 	var rules_object := _rules_object()
-	var cone := rules_object != null and bool(arsenal.get(&"crosshair_cone"))
-	if cone:
+	if rules_object != null and bool(arsenal.get(&"crosshair_cone")):  # perf-lint: allow dynamic_call moved from rest_tick, once per rest tick
 		# _steady_holds checks the factor too. Asked before the carrier: a crouched or aiming fixed point fails it cheaply.
 		if not (steady_skip and _steady and _steady_holds(b, _settled_ctx(), rules_object, true)):
-			return false
-	elif rules_object != null and rules_object.enabled:
+			return REST_NO
+		return REST_IF_STILL_CONE
+	if rules_object != null and rules_object.enabled:
 		if not state.has(_FACTOR) or float(state[_FACTOR]) != rules_object.target_factor(_settled_ctx()):
-			return false
+			return REST_NO
+	return REST_IF_STILL
 
-	if not bool(still.call()):
-		return false
 
+## The rest tick [method rest_ready] allowed as [param ready], the carrier found still: counts it, keeps the shown cone.
+func rest_take(ready: int) -> void:
 	state[_SINCE] = mini(int(state.get(_SINCE, _NEVER)) + 1, _NEVER)
-	if cone:
+	if ready == REST_IF_STILL_CONE:
 		# What _tick's steady path does with the settled posture after counting the tick (no bloom to shed, checked above).
 		_shown_stale = false
 		_shown = _steady_shown
 	else:
 		_shown_stale = true
-	return true
 
 
 ## [method GSWeaponBehaviour.idle_row] on the native twin: [method rest_tick] and [method _tick] with the row's posture,

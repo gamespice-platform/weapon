@@ -125,5 +125,6 @@ extends RefCounted
 ## 71: `grenade/` (`GSGrenade` flight, `GSGrenadeRules` (`sv_grenade_*`), `GSGrenadeBlast` events, `GSBlindLedger`, `GSUtilityZones` flash/smoke/fire glue): the thrown utility grenades a game flies in its own world through callables; Zombie Zone and fc-weapons had one copy each. Additive. OLDEST stays 1.
 ## 72: GSWeaponDef's private `_gate_revision` (moves on every write to `id`, `tuning`, `use_interval_ticks`, `authored_tick_rate`, which now have setters) and [member GSWeaponOutcome.written] (set by every field assignment): the hitscan's idle gate is decided once per native row send instead of ~14 field compares per idle row, and [method GSWeaponArsenal.idle_batch_add]'s shared empty outcome is checked with one flag (idle_bench batch join 2.17 -> 1.41 us). Same numbers. Additive. OLDEST stays 1.
 ## 73: [method GSWeaponMuzzle.warm_items]: the weapon flashes' meshes and materials for a loading-cover warm-up (needs gs-fx API 20; empty before). Additive. OLDEST stays 1.
-const LEVEL := 73
+## 74: [method GSWeaponPlayerBridge.posture_unless_still] (posture or null when still, one motion read) and [method GSWeaponBehaviour.rest_ready]/[method GSWeaponBehaviour.rest_take] with REST_*: an arsenal with a bridge-bound idle_posture builds the carrier's motion once per idle tick at rest instead of twice. Same bits. Additive. OLDEST stays 1.
+const LEVEL := 74
 const OLDEST := 1

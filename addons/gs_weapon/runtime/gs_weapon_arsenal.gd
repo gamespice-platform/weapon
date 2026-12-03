@@ -325,15 +325,33 @@ func idle_tick() -> GSWeaponOutcome:
 		phase_calls[1] += 1
 
 	# A weapon with nothing to recover on a settled carrier changes nothing by ticking: skip the posture and the tick.
-	if idle_rest_skip and idle_still.is_valid() and behaviour.rest_tick(idle_still):
-		if lap != 0:
-			_lap(3, lap)
-			phase_calls[2] += 1
-		return _idle_nothing()
+	var ctx: GSWeaponContext = null
+	var posed := false
+	if idle_rest_skip and idle_still.is_valid():
+		var rest_kind := behaviour.rest_ready() if _posture_unless_still.is_valid() else GSWeaponBehaviour.REST_UNSPLIT
+		var rested := false
+		if rest_kind == GSWeaponBehaviour.REST_UNSPLIT:
+			rested = behaviour.rest_tick(idle_still)
+		elif rest_kind == GSWeaponBehaviour.REST_FREE:
+			rested = true
+		elif rest_kind == GSWeaponBehaviour.REST_IF_STILL or rest_kind == GSWeaponBehaviour.REST_IF_STILL_CONE:
+			# One motion read answers both the stillness and the posture (rest_tick then posture_for read it twice).
+			ctx = _posture_unless_still.call() as GSWeaponContext  # perf-lint: allow dynamic_call Callable.call, not a call by name; replaces idle_still's and idle_posture's on this path
+			posed = ctx != null
+			if not posed:
+				behaviour.rest_take(rest_kind)
+				rested = true
+		if rested:
+			if lap != 0:
+				_lap(3, lap)
+				phase_calls[2] += 1
+			return _idle_nothing()
 	if lap != 0:
 		lap = _lap(3, lap)
 
-	behaviour.tick(idle_posture.call() as GSWeaponContext if idle_posture.is_valid() else null)
+	if not posed and idle_posture.is_valid():
+		ctx = idle_posture.call() as GSWeaponContext
+	behaviour.tick(ctx)
 	if lap != 0:
 		_lap(4, lap)
 	return _idle_nothing()

@@ -71,18 +71,26 @@ var idle_posture: Callable = Callable():
 ## Whether the carrier's posture is the settled one (speed 0, grounded, not crouched, sliding, wall running, sprinting or
 ## hurt), asked of an idle weapon at rest so its tick is skipped without [member idle_posture]. Must agree with it.
 ## A [method GSWeaponPlayerBridge.posture_for] bound to a player in [member idle_posture] sets [method GSWeaponPlayerBridge.still_for].
-var idle_still: Callable = Callable()
+## Setting it yourself drops the derived one-read path ([method GSWeaponPlayerBridge.posture_unless_still]).
+var idle_still: Callable = Callable():
+	set(value):
+		idle_still = value
+		_still_derived = false
+		_posture_unless_still = Callable()
 
 ## False runs every idle tick through [member idle_posture] as before; the result is identical, it only costs more.
 var idle_rest_skip: bool = true
 
 var _still_derived: bool = false
 
+## Derived with [member idle_still] from a bridge [member idle_posture] (API 74): the posture, or null when the carrier is
+## still, from one motion read, so an idle tick at rest on a moving carrier does not build the motion twice.
+var _posture_unless_still: Callable = Callable()
+
 
 func _derive_idle_still() -> void:
 	if idle_still.is_valid() and not _still_derived:
 		return
-	_still_derived = false
 	idle_still = Callable()
 	if not idle_posture.is_valid() or idle_posture.get_method() != &"posture_for":
 		return
@@ -91,7 +99,9 @@ func _derive_idle_still() -> void:
 	if idle_posture.get_object() == bridge:
 		var bound := idle_posture.get_bound_arguments()
 		if bound.size() == 1 and bound[0] is Node:
+			# The setter clears both; set them after it.
 			idle_still = Callable(bridge, &"still_for").bind(bound[0])
+			_posture_unless_still = Callable(bridge, &"posture_unless_still").bind(bound[0])  # perf-lint: allow dynamic_call setter, once per idle_posture assignment
 			_still_derived = true
 
 ## Per-weapon recoil patterns (`sv_recoil_*`); null or disabled leaves every gun's flat kick.
