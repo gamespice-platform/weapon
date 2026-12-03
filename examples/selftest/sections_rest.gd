@@ -466,6 +466,33 @@ func _test_revision() -> void:
 	_done()
 
 
+## API 75: the base rig answers nothing until a pack fills it in, and copy_from copies a command in place.
+func _test_rig_face() -> void:
+	_section("rig face and command copy")
+	var rig := GSWeaponRig.new()
+	_check(not rig.is_ready() and rig.current_def() == null, "a bare rig is not ready and holds nothing")
+	var a := _arsenal()
+	a.give(&"rifle")
+	rig.arsenal = a
+	_check(rig.is_ready() and rig.current_def() == a.current_def(), "with an arsenal it reports the weapon in hand")
+	var cmd := GSWeaponCommand.new()
+	cmd.buttons = GSWeaponCommand.BUTTON_ATTACK
+	_check(not rig.would_idle(cmd) and not rig.simulate_tick(cmd, 1).used, "the base never idles and never uses")
+	rig.free()
+
+	var src := GSWeaponCommand.new()
+	src.slot = 3
+	src.buttons = GSWeaponCommand.BUTTON_ATTACK
+	src.yaw = 12.5
+	src.pitch = -4.0
+	var held := GSWeaponCommand.new()
+	held.copy_from(src)
+	_check(held.equals(src) and held != src, "copy_from copies every field into the held object")
+	src.buttons = 0
+	_check(held.buttons == GSWeaponCommand.BUTTON_ATTACK, "the copy does not follow the source")
+	_done()
+
+
 ## API 55: a re-give with [member GSWeaponArsenal.reuse_behaviours] on ends where the old path (every behaviour new) does,
 ## key for key, from random kits and dirty states (mid-reload, cooldown, another slot selected or switching, ammo spent);
 ## every behaviour member equals a new instance's, and the two play on identically.

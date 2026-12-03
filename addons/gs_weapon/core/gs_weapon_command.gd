@@ -108,6 +108,14 @@ func duplicate_command() -> GSWeaponCommand:
 	return copy
 
 
+## Makes this command a copy of [param other] in place, so a holder of "last tick's command" keeps one object.
+func copy_from(other: GSWeaponCommand) -> void:
+	slot = other.slot
+	buttons = other.buttons
+	yaw = other.yaw
+	pitch = other.pitch
+
+
 func equals(other: GSWeaponCommand) -> bool:
 	if other == null:
 		return false
