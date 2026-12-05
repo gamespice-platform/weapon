@@ -69,9 +69,8 @@ var idle_posture: Callable = Callable():
 		_derive_idle_still()
 
 ## Whether the carrier's posture is the settled one (speed 0, grounded, not crouched, sliding, wall running, sprinting or
-## hurt), asked of an idle weapon at rest so its tick is skipped without [member idle_posture]. Must agree with it.
-## A [method GSWeaponPlayerBridge.posture_for] bound to a player in [member idle_posture] sets [method GSWeaponPlayerBridge.still_for].
-## Setting it yourself drops the derived one-read path ([method GSWeaponPlayerBridge.posture_unless_still]).
+## hurt), asked of an idle weapon at rest so its tick is skipped without [member idle_posture]; must agree with it.
+## [method GSWeaponPlayerBridge.posture_for] bound in [member idle_posture] sets [method GSWeaponPlayerBridge.still_for].
 var idle_still: Callable = Callable():
 	set(value):
 		idle_still = value

@@ -174,10 +174,9 @@ static func build(line: Dictionary, forward: Vector3) -> Node3D:
 	return root
 
 
-## Every triangle of every mesh under [param node], in [param space]'s coordinates, as bare corners (three to a triangle)
-## with no per-triangle Dictionary: what [method spans] reads. Same walk and skips as [method triangles_of]. Each surface's corners are
-## moved in one transform and expanded through its index natively (SurfaceTool.deindex), the same floats in the same order as the
-## script walk that appended one index at a time. Not [method Mesh.get_faces], which snaps corners to 0.1 mm.
+## Every triangle of every mesh under [param node], in [param space]'s coordinates, as bare corners (three to a triangle),
+## no Dictionary per triangle: what [method spans] reads. Same walk and skips as [method triangles_of]; corners expanded
+## natively (SurfaceTool.deindex), not [method Mesh.get_faces], which snaps them to 0.1 mm.
 static func faces_of(node: Node, space: Node3D) -> PackedVector3Array:
 	return SightLineJob.gather(node, space)
 

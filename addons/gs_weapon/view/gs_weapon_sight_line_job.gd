@@ -1,10 +1,8 @@
 extends "gs_weapon_slice_job.gd"
 
-## [method IronSight.measure] as a job that can stop part way and go on in a later frame (see gs_weapon_slice_job.gd): the same
-## line, float for float, or `{}`. A throwable's measure was one 52-83 ms call, most of it a Dictionary per triangle. Here the
-## corners are gathered natively ([method gather]), the extents and the footprint grid walk packed arrays, and a face's material
-## and UV are worked out only for the faces a ray picks. No `class_name`: preloaded by path. It does not preload the iron sight
-## (the iron sight preloads it), so the ring is [method ring_line] here and `IronSight.with_ring` calls it.
+## [method IronSight.measure] as a job that can stop part way and go on in a later frame (see gs_weapon_slice_job.gd):
+## the same line, float for float, or `{}`. Corners are gathered natively ([method gather]). No `class_name`: preloaded by
+## path; the iron sight preloads it, so the ring is [method ring_line] here and `IronSight.with_ring` calls it.
 
 ## How far back and forward along the gun the sights stand (IronSight.REAR_STATION / FRONT_STATION).
 const REAR_STATION := 0.35
@@ -59,10 +57,9 @@ func _init(weapon: Node, space: Node3D, forward: Vector3) -> void:
 	_forward = forward
 
 
-## Every triangle corner of the meshes under [param node], in [param space] (three to a triangle, in walk order): each surface's
-## corners moved in one transform and expanded through its index by [method SurfaceTool.deindex], the same floats in the same order
-## as appending them one index at a time. Not [method Mesh.get_faces]: it snaps every corner to 0.1 mm.
-## Given an Array as [param paints], appends one `{first, index, uvs, verts, material}` per surface read, for [method paint_of].
+## Every triangle corner of the meshes under [param node], in [param space] (three to a triangle, in walk order),
+## expanded natively by [method SurfaceTool.deindex], not [method Mesh.get_faces] (it snaps to 0.1 mm).
+## Given an Array as [param paints], appends one `{first, index, uvs, verts, material}` per surface, for [method paint_of].
 static func gather(node: Node, space: Node3D, paints: Variant = null) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	var keep := paints is Array

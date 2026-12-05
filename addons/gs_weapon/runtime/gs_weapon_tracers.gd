@@ -1,12 +1,9 @@
 class_name GSWeaponTracers
 extends MeshInstance3D
 
-## Draws bullet tracers from [signal GSWeaponBullets.tracer] as camera-facing ribbons in one mesh,
-## rebuilt each frame (no node per tracer; fine for the browser). Clients only: hits stay server authority.
-##
-## A tracer is a streak [member streak_length] long flying from the muzzle to the target at [member speed]
-## and gone on arrival, bright at its head and fading to its tail (API 70). Drawn whole from muzzle to
-## target it hung as a still beam for its life (judged on zz_m4). [member speed] 0 keeps that old line.
+## Draws bullet tracers from [signal GSWeaponBullets.tracer] as camera-facing ribbons in one mesh, rebuilt each frame
+## (no node per tracer; fine for the browser). Clients only: hits stay server authority. A tracer is a streak
+## [member streak_length] long flying at [member speed] from muzzle to target, gone on arrival (API 70); speed 0 = still line.
 
 var width: float = 0.05
 ## With [member speed] 0, how long the whole line shows (fading out). With a speed, unused.

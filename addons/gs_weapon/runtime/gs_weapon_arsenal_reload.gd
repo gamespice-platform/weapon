@@ -82,11 +82,8 @@ func _finish_reload(tick: int) -> void:
 		reload_finished.emit(_current, slot.magazine)
 
 
-## Marks the start of a reconciliation replay.
-##
-## Everything still simulates; what changes is that every context is marked
-## [member GSWeaponContext.replayed], so a behaviour and a listener can decline to
-## make a sound, spawn an effect or bill a statistic a second time.
+## Marks the start of a reconciliation replay. Everything still simulates, but every context is marked
+## [member GSWeaponContext.replayed], so a behaviour and a listener can decline to repeat a sound, effect or statistic.
 func begin_replay() -> void:
 	_replaying = true
 

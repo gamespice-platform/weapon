@@ -3,10 +3,8 @@ class_name GSWeaponRig
 extends Node
 
 ## The typed face of a weapon rig: what a host (an NPC driver, a server's player loop, a net bridge) calls every tick.
-##
-## A pack's rig (zee-gs-weapons' ZeeWeaponRig) extends this and fills it in, so a host holds a [GSWeaponRig] and calls
-## it directly instead of looking methods up by name each tick. The base does nothing on its own: [method simulate_tick]
-## answers "nothing" until a subclass replaces it.
+## A pack's rig (zee-gs-weapons' ZeeWeaponRig) extends this, so a host holds a [GSWeaponRig] and calls it directly.
+## The base does nothing: [method simulate_tick] answers "nothing" until a subclass replaces it.
 
 ## The arsenal the rig drives, once it is set up. Null before.
 var arsenal: GSWeaponArsenal = null

@@ -339,18 +339,15 @@ func _bounds(root: Node3D) -> AABB:
 
 
 ## A number that only grows, and changes whenever a drop is added or removed or has its state (weapon, ammunition)
-## changed, but never when one only moves, rests or is woken: two reads that return the same value saw the same
-## [method snapshot] ids, states and teams, in the same order, with only the poses and rest flags free to differ.
-## A reader that packs what it builds from the drops keeps its rows on it and refreshes the positions alone through
-## [method positions_of] when only [method revision] moved, as a bot's drop table does (API 68).
+## changed, never when one only moves, rests or is woken: equal reads saw the same [method snapshot] ids, states and
+## teams in order. A reader that packs rows keeps them and refreshes positions via [method positions_of] (API 68).
 func contents_revision() -> int:
 	return _contents_revision
 
 
-## Where each drop in [param ids] lies now (the origin of [method snapshot]'s [code]at[/code] to the bit), in the
-## order given: one packed array, no dictionary per drop. Empty when any id is not lying (the contents changed; repack
-## from [method snapshot]). Safe from a worker thread, as [method snapshot] is: it reads [code]global_transform[/code],
-## which Node3D refreshes under a lock, never [code]global_position[/code], which only the main thread may read.
+## Where each drop in [param ids] lies now (the origin of [method snapshot]'s [code]at[/code]), in order, as one packed
+## array. Empty when any id is not lying (repack from [method snapshot]). Safe from a worker thread: it reads
+## [code]global_transform[/code], never [code]global_position[/code], which only the main thread may read.
 func positions_of(ids: PackedInt64Array) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	var n := ids.size()

@@ -122,10 +122,9 @@ func remove(drop_id: int) -> bool:
 	return true
 
 
-## A number that only grows, and changes whenever a drop is added, removed, moved or has its ammunition
-## changed: two reads that return the same value saw the same [method snapshot] ids, poses, states, rest flags
-## and teams (the [code]life[/code] countdown aside). While any drop is moving it changes every physics frame
-## (and every [method tick]), so a reader can cache what it builds from the drops on it, as a bot's drop table does.
+## A number that only grows, and changes whenever a drop is added, removed, moved or has its ammunition changed:
+## equal reads saw the same [method snapshot] ids, poses, states, rest flags and teams ([code]life[/code] aside).
+## While any drop moves it changes every physics frame and [method tick], so a reader can cache what it builds on it.
 func revision() -> int:
 	var frame := Engine.get_physics_frames()
 	if frame != _revision_frame:

@@ -454,9 +454,8 @@ func cooling_row_for(command: GSWeaponCommand, previous: GSWeaponCommand, tick: 
 
 
 ## Whether [method _try_use] on [param slot] at [param tick] would only click dry (API 77): it cannot pay, no reload
-## finishes this tick to refill it, and the dry trigger starts no reload and switches nothing (a reload already running,
-## or one with no reserve to start; or neither asked for). [method cooling_tick_row] then emits [signal dry_used] and
-## returns the same refusal.
+## finishes this tick, and the dry trigger starts no reload and switches nothing. [method cooling_tick_row] then emits
+## [signal dry_used] and returns the same refusal.
 func _dry_held(slot: GSWeaponSlot, tick: int) -> bool:
 	if _can_pay(slot):
 		return false
@@ -496,11 +495,10 @@ func cooling_tick_row(tick: int, row: PackedFloat64Array) -> GSWeaponOutcome:
 	return _cooling_out(tick)
 
 
-## [method cooling_tick_row] joined to a native batch, as [method idle_batch_add] is for an idle tick (never resting):
-## appends [code][twin, state, behaviour, k, false][/code] and does the rest of the tick, or returns null (nothing done)
-## when the behaviour has no twin that provably holds, phase timers are on or a reload finishes this tick (its refill
-## must come before the behaviour's tick): then call [method cooling_tick_row]. An entry the batch declines must run
-## [method cooling_batch_declined].
+## [method cooling_tick_row] joined to a native batch, as [method idle_batch_add] is for an idle tick: appends
+## [code][twin, state, behaviour, k, false][/code] and does the rest of the tick, or returns null (nothing done) when the
+## behaviour has no provable twin, phase timers are on or a reload finishes this tick: then call [method cooling_tick_row].
+## An entry the batch declines must run [method cooling_batch_declined].
 func cooling_batch_add(entries: Array, k: int, tick: int) -> GSWeaponOutcome:
 	if phase_timers or (_reloading and _reload_done_tick >= 0 and tick >= _reload_done_tick):
 		return null
