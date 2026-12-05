@@ -19,6 +19,8 @@ var _rest_batched := 0
 ## The rest streams' arsenal 0 takes a trigger held inside its cadence through the cooling row (API 59) when on: with
 ## [member _rest_batch] joined to the batch, else [method GSWeaponArsenal.cooling_tick_row].
 var _rest_cool := false
+## The cooling ticks past the cadence (API 76: a held SEMI trigger with no buffered press due).
+var _rest_cooled_past := 0
 ## Ticks arsenal 0 took through the cooling row.
 var _rest_cooled := 0
 
@@ -265,9 +267,10 @@ func _rest_roll(rng: RandomNumberGenerator, roll: Dictionary) -> void:
 		var r := rng.randf()
 		if r < (0.3 if _rest_cool else 0.12):
 			roll["buttons"] = GSWeaponCommand.BUTTON_ATTACK
-		elif r < 0.15:
+		elif r < (0.33 if _rest_cool else 0.15):
 			roll["buttons"] = GSWeaponCommand.BUTTON_RELOAD
-		elif r < 0.19:
+		# The cooling streams switch often, so the SEMI pistol and knife are held past their cadence too.
+		elif r < (0.5 if _rest_cool else 0.19):
 			roll["slot"] = rng.randi_range(1, 4)
 		roll["command_left"] = rng.randi_range(1, 12) if roll["buttons"] != 0 or roll["slot"] != 0 else rng.randi_range(5, 200)
 		# The cooling streams hold the trigger long enough to sit between uses.
@@ -374,6 +377,8 @@ func _rest_batch_tick(a: GSWeaponArsenal) -> GSWeaponOutcome:
 ## else [method GSWeaponArsenal.cooling_tick_row].
 func _rest_cool_tick(a: GSWeaponArsenal, tick: int) -> GSWeaponOutcome:
 	_rest_cooled += 1
+	if tick >= a._next_use_tick:
+		_rest_cooled_past += 1
 	var row := _idle_row_of(a)
 	row[7] = tick
 	if _rest_batch == null:

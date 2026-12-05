@@ -127,5 +127,6 @@ extends RefCounted
 ## 73: [method GSWeaponMuzzle.warm_items]: the weapon flashes' meshes and materials for a loading-cover warm-up (needs gs-fx API 20; empty before). Additive. OLDEST stays 1.
 ## 74: [method GSWeaponPlayerBridge.posture_unless_still] (posture or null when still, one motion read) and [method GSWeaponBehaviour.rest_ready]/[method GSWeaponBehaviour.rest_take] with REST_*: an arsenal with a bridge-bound idle_posture builds the carrier's motion once per idle tick at rest instead of twice. Same bits. Additive. OLDEST stays 1.
 ## 75: [GSWeaponRig] (a rig's typed face: [member GSWeaponRig.arsenal], [method GSWeaponRig.is_ready], [method GSWeaponRig.current_def], [method GSWeaponRig.would_idle], [method GSWeaponRig.simulate_tick]) so a host calls a pack's rig directly instead of by name every tick, and [method GSWeaponCommand.copy_from] (a held previous command copied in place, no per-tick allocation). Additive. OLDEST stays 1.
-const LEVEL := 75
+## 76: [method GSWeaponArsenal.cooling_row_for] also answers true for a one-per-press (SEMI) trigger held past its cadence with no live fire buffer: [method GSWeaponArsenal.simulate_tick] refuses it as it does inside the cadence, so it takes the cooling row too (bots holding a pistol). Same bits, proven in `_check_native_cooling_streams`. Nothing new to call; a host on 59 gets it. OLDEST stays 1.
+const LEVEL := 76
 const OLDEST := 1

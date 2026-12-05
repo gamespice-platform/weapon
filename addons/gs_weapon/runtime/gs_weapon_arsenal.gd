@@ -419,11 +419,11 @@ const COOLING_REFUSED := GSWeaponCommand.BUTTON_ALT | GSWeaponCommand.BUTTON_REL
 
 ## Whether [method simulate_tick] with this command would only tick the weapon in hand with the [member idle_posture]
 ## context and count a held trigger inside its cadence (API 59): the attack held now and on [param previous] with no other
-## arsenal button, no other slot asked for, nothing switching, charging or bursting, [param tick] before the next use, a
-## carrier not stopped from firing by a sprint, and a behaviour whose tick reads no more than the posture. Then
+## arsenal button, no other slot asked for, nothing switching, charging or bursting, [param tick] before the next use (or,
+## API 76, a one-per-press trigger past it with no buffered press due), a carrier not stopped from firing by a sprint, and a behaviour whose tick reads no more than the posture. Then
 ## [method cooling_tick_row] (or [method cooling_batch_add]) does the same tick without a context.
 func cooling_row_for(command: GSWeaponCommand, previous: GSWeaponCommand, tick: int, sprinting: bool, blocks_fire: bool) -> bool:
-	if not _ready_for_use or disabled or _switch_done_tick >= 0 or tick >= _next_use_tick or not idle_posture.is_valid():
+	if not _ready_for_use or disabled or _switch_done_tick >= 0 or not idle_posture.is_valid():
 		return false
 	if (command.buttons & (GSWeaponCommand.BUTTON_ATTACK | COOLING_REFUSED)) != GSWeaponCommand.BUTTON_ATTACK:
 		return false
@@ -437,6 +437,10 @@ func cooling_row_for(command: GSWeaponCommand, previous: GSWeaponCommand, tick: 
 		return false
 	var mode := slot.fire_mode()
 	if mode == GSWeaponDef.Fire.CHARGE or mode == GSWeaponDef.Fire.BURST:
+		return false
+	# Past the cadence only a held one-per-press trigger with no live fire buffer still cools (API 76): _advance_use's
+	# default arm then fires only on a buffered press, and refuses with _idle_nothing as inside the cadence.
+	if tick >= _next_use_tick and (mode == GSWeaponDef.Fire.AUTO or mode == GSWeaponDef.Fire.HOLD or _buffer_until >= tick):
 		return false
 	if GSWeaponBehaviour.idle_gate == 0:
 		return not slot.behaviour.tick_needs_context()
