@@ -268,10 +268,10 @@ func _check_native_cooling_streams(native_was: bool) -> void:
 		_check(_rest_cooled_dry > 50, "held dry AUTO ticks past the cadence took it, clicking dry alike (%d, %s)" % [_rest_cooled_dry, how])
 
 
-## The checks [method _check_native_cooling_streams] makes: the row pass's streams (as the row streams) and its two,
+## The checks [method _check_native_cooling_streams] makes: the row pass's streams (as the row streams) and its four,
 ## then the batch pass's (as [method _batch_stream_checks]).
 func _cooling_stream_checks() -> int:
-	return _MODES.size() * 2 - 1 + _CONE_MODES.size() + 3 + _batch_stream_checks() + 2
+	return _MODES.size() * 2 - 1 + _CONE_MODES.size() + 4 + _batch_stream_checks() + 2
 
 
 ## GSWeaponBehaviour.idle_gate: the gated idle row (1) and its verify mode (2) leave what the plain one (0) leaves, bit
