@@ -420,7 +420,8 @@ const COOLING_REFUSED := GSWeaponCommand.BUTTON_ALT | GSWeaponCommand.BUTTON_REL
 ## Whether [method simulate_tick] with this command would only tick the weapon in hand with the [member idle_posture]
 ## context and count a held trigger inside its cadence (API 59): the attack held now and on [param previous] with no other
 ## arsenal button, no other slot asked for, nothing switching, charging or bursting, [param tick] before the next use (or,
-## API 76, a one-per-press trigger past it with no buffered press due), a carrier not stopped from firing by a sprint, and a behaviour whose tick reads no more than the posture. Then
+## API 76, a one-per-press trigger past it with no buffered press due; API 77, an AUTO or HOLD one past it that only
+## clicks dry), a carrier not stopped from firing by a sprint, and a behaviour whose tick reads no more than the posture. Then
 ## [method cooling_tick_row] (or [method cooling_batch_add]) does the same tick without a context.
 func cooling_row_for(command: GSWeaponCommand, previous: GSWeaponCommand, tick: int, sprinting: bool, blocks_fire: bool) -> bool:
 	if not _ready_for_use or disabled or _switch_done_tick >= 0 or not idle_posture.is_valid():
@@ -438,13 +439,45 @@ func cooling_row_for(command: GSWeaponCommand, previous: GSWeaponCommand, tick: 
 	var mode := slot.fire_mode()
 	if mode == GSWeaponDef.Fire.CHARGE or mode == GSWeaponDef.Fire.BURST:
 		return false
-	# Past the cadence only a held one-per-press trigger with no live fire buffer still cools (API 76): _advance_use's
-	# default arm then fires only on a buffered press, and refuses with _idle_nothing as inside the cadence.
-	if tick >= _next_use_tick and (mode == GSWeaponDef.Fire.AUTO or mode == GSWeaponDef.Fire.HOLD or _buffer_until >= tick):
-		return false
+	# Past the cadence a held one-per-press trigger with no live fire buffer still cools (API 76): _advance_use's
+	# default arm then fires only on a buffered press, and refuses with _idle_nothing as inside the cadence. A held
+	# AUTO or HOLD trigger cools there only dry (API 77, [method _dry_held]).
+	if tick >= _next_use_tick:
+		if mode == GSWeaponDef.Fire.AUTO or mode == GSWeaponDef.Fire.HOLD:
+			if not _dry_held(slot, tick):
+				return false
+		elif _buffer_until >= tick:
+			return false
 	if GSWeaponBehaviour.idle_gate == 0:
 		return not slot.behaviour.tick_needs_context()
 	return not slot.behaviour.tick_needs_context_posed()
+
+
+## Whether [method _try_use] on [param slot] at [param tick] would only click dry (API 77): it cannot pay, no reload
+## finishes this tick to refill it, and the dry trigger starts no reload and switches nothing (a reload already running,
+## or one with no reserve to start; or neither asked for). [method cooling_tick_row] then emits [signal dry_used] and
+## returns the same refusal.
+func _dry_held(slot: GSWeaponSlot, tick: int) -> bool:
+	if _can_pay(slot):
+		return false
+	var refills := _reloading and (_reload_done_tick < 0 or tick >= _reload_done_tick)
+	var def := slot.def
+	if def.auto_reload and def.uses_magazine():
+		if _reloading:
+			return not refills
+		return def.ammo_type != &"" and not _ammo.has(def.ammo_type, 1)
+	return not auto_switch_on_empty and not refills
+
+
+## The end of a cooling tick: past the cadence only a dry held AUTO or HOLD trigger cools ([method cooling_row_for]),
+## and [method _try_use] clicks it dry.
+func _cooling_out(tick: int) -> GSWeaponOutcome:
+	if tick >= _next_use_tick:
+		var mode := current().fire_mode()
+		if mode == GSWeaponDef.Fire.AUTO or mode == GSWeaponDef.Fire.HOLD:
+			dry_used.emit(_current)
+			return GSWeaponOutcome.nothing("Nothing to spend.")
+	return _idle_nothing()
 
 
 ## The tick [method cooling_row_for] promised, with the [member idle_posture] context as a row (what it would say this
@@ -460,7 +493,7 @@ func cooling_tick_row(tick: int, row: PackedFloat64Array) -> GSWeaponOutcome:
 		phase_calls[0] += 1
 		_lap(1, lap)
 	_cooled(tick)
-	return _idle_nothing()
+	return _cooling_out(tick)
 
 
 ## [method cooling_tick_row] joined to a native batch, as [method idle_batch_add] is for an idle tick (never resting):
@@ -484,7 +517,7 @@ func cooling_batch_add(entries: Array, k: int, tick: int) -> GSWeaponOutcome:
 	entries[n + 4] = false
 	_cooling_tick = tick
 	_cooled(tick)
-	return _idle_nothing()
+	return _cooling_out(tick)
 
 
 ## The script step for an entry [method cooling_batch_add] joined and the batch declined (a decline changed nothing):
@@ -526,33 +559,6 @@ func _idle_nothing() -> GSWeaponOutcome:
 	return o
 
 
-func _advance_switch(ctx: GSWeaponContext) -> void:
-	if _switch_done_tick < 0 or ctx.tick < _switch_done_tick:
-		return
-
-	if _holstering:
-		var from := current()
-		if from != null:
-			from.behaviour.holster(ctx)
-
-		var previous_slot := _current
-		_previous = _current
-		_current = _switch_to
-		_holstering = false
-
-		var to := current()
-		_switch_done_tick = ctx.tick + (ticks_for(to.def, to.def.deploy_ticks) if to != null else 0)
-		switched.emit(previous_slot, _current)
-		return
-
-	# The deploy finished.
-	_switch_done_tick = -1
-	var deployed := current()
-	if deployed != null:
-		deployed.behaviour.deploy(ctx)
-		_next_use_tick = maxi(_next_use_tick, ctx.tick)
-
-
 func _apply_slot_request(command: GSWeaponCommand, tick: int) -> void:
 	if command.slot > 0:
 		select(command.slot, tick)
@@ -571,12 +577,6 @@ func _run_behaviour_tick(slot: GSWeaponSlot, ctx: GSWeaponContext) -> void:
 		slot.behaviour.tick_framed(ctx, spread_rules, crosshair_cone, tick_rate)
 	else:
 		slot.behaviour.tick(ctx)
-
-
-func _charge_value(slot: GSWeaponSlot, tick: int) -> float:
-	if _charge_started < 0 or not slot.def.is_charged():
-		return 1.0
-	return charge_for(slot.def, tick - _charge_started)
 
 
 func _advance_use(

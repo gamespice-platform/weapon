@@ -21,6 +21,8 @@ var _rest_batched := 0
 var _rest_cool := false
 ## The cooling ticks past the cadence (API 76: a held SEMI trigger with no buffered press due).
 var _rest_cooled_past := 0
+## Of those, held AUTO ticks past the cadence that only clicked dry (API 77).
+var _rest_cooled_dry := 0
 ## Ticks arsenal 0 took through the cooling row.
 var _rest_cooled := 0
 
@@ -150,10 +152,14 @@ func _check_posture_unless_still(cat: GSWeaponCatalogue) -> void:
 
 ## The two arsenals of one [param mode] (index 0 skips, index 1 does not), each with its carrier and spread rules.
 func _rest_pair(mode: String, cat: GSWeaponCatalogue) -> Dictionary:
-	var st := {"arsenals": [_arsenal(cat), _arsenal(cat)], "rules": [], "players": [], "controllers": [], "hurt": [-1], "now": [0]}
+	var st := {"arsenals": [_arsenal(cat), _arsenal(cat)], "rules": [], "players": [], "controllers": [], "hurt": [-1], "now": [0],
+		"dry": [0, 0]}
 	var hurt: Array = st["hurt"]
 	var now: Array = st["now"]
+	var dry: Array = st["dry"]
 	for a: GSWeaponArsenal in st["arsenals"]:
+		var which: int = st["arsenals"].find(a)
+		a.dry_used.connect(func(_slot: int) -> void: dry[which] += 1)
 		a.give(&"rifle")
 		a.give(&"pistol")
 		a.give(&"bow")
@@ -185,6 +191,11 @@ func _rest_pair(mode: String, cat: GSWeaponCatalogue) -> Dictionary:
 			a.idle_still = func() -> bool: return GSWeaponPlayerBridge.still_for(p)
 		else:
 			a.idle_posture = GSWeaponPlayerBridge.posture_for.bind(player)
+		# The cooling streams run the rifle nearly dry, so a held AUTO trigger clicks dry while it reloads and
+		# after its reserve is gone (API 77).
+		if _rest_cool:
+			a.slot_at(1).magazine = 3
+			a.ammo().set_count(&"rifle_rounds", 6)
 	return st
 
 
@@ -231,9 +242,10 @@ func _rest_stream(mode: String) -> Dictionary:
 		previous.buttons = roll["buttons"]
 		previous.slot = roll["slot"]
 
-		if results[0] != results[1] or states[0] != states[1]:
+		if results[0] != results[1] or states[0] != states[1] or st["dry"][0] != st["dry"][1]:
 			res["same"] = false
-			res["detail"] = "%s tick %d posture %d: %s vs %s" % [mode, tick, roll["posture"], results, states.map(func(s: String) -> int: return s.hash())]
+			res["detail"] = "%s tick %d posture %d: %s vs %s, dry clicks %s" % [mode, tick, roll["posture"], results,
+					states.map(func(s: String) -> int: return s.hash()), st["dry"]]
 			break
 		if mode != "rules_edited" and spreads[0] != spreads[1]:
 			res["spread_same"] = false
@@ -379,6 +391,8 @@ func _rest_cool_tick(a: GSWeaponArsenal, tick: int) -> GSWeaponOutcome:
 	_rest_cooled += 1
 	if tick >= a._next_use_tick:
 		_rest_cooled_past += 1
+		if a.current().fire_mode() == GSWeaponDef.Fire.AUTO:
+			_rest_cooled_dry += 1
 	var row := _idle_row_of(a)
 	row[7] = tick
 	if _rest_batch == null:

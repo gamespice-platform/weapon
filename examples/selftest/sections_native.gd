@@ -237,13 +237,14 @@ func _batch_stream_checks() -> int:
 func _check_native_cooling_streams(native_was: bool) -> void:
 	for batched in [false, true]:
 		if batched and not ClassDB.class_exists(&"GSSimWeaponIdleBatch"):
-			for i in range(_batch_stream_checks() + 1):
+			for i in range(_batch_stream_checks() + 2):
 				_check(true, "skip: GSSimWeaponIdleBatch not loaded")
 			continue
 		_rest_native = true
 		_rest_cool = true
 		_rest_cooled = 0
 		_rest_cooled_past = 0
+		_rest_cooled_dry = 0
 		_rest_batched = 0
 		_rest_row = not batched
 		_rest_batch = ClassDB.instantiate(&"GSSimWeaponIdleBatch") if batched else null
@@ -263,13 +264,14 @@ func _check_native_cooling_streams(native_was: bool) -> void:
 		var how := "joined to the idle batch" if batched else "one row each"
 		_check(all_same, "the rest streams agree with the cooling row (%s) on one arsenal: outcomes, snapshots, state and cone" % how, detail)
 		_check(_rest_cooled > 300, "the cooling row took many held-trigger ticks (%d, %s)" % [_rest_cooled, how])
-		_check(_rest_cooled_past > 50, "held SEMI ticks past the cadence took the cooling row too (%d, %s)" % [_rest_cooled_past, how])
+		_check(_rest_cooled_past - _rest_cooled_dry > 50, "held SEMI ticks past the cadence took the cooling row too (%d, %s)" % [_rest_cooled_past - _rest_cooled_dry, how])
+		_check(_rest_cooled_dry > 50, "held dry AUTO ticks past the cadence took it, clicking dry alike (%d, %s)" % [_rest_cooled_dry, how])
 
 
 ## The checks [method _check_native_cooling_streams] makes: the row pass's streams (as the row streams) and its two,
 ## then the batch pass's (as [method _batch_stream_checks]).
 func _cooling_stream_checks() -> int:
-	return _MODES.size() * 2 - 1 + _CONE_MODES.size() + 3 + _batch_stream_checks() + 1
+	return _MODES.size() * 2 - 1 + _CONE_MODES.size() + 3 + _batch_stream_checks() + 2
 
 
 ## GSWeaponBehaviour.idle_gate: the gated idle row (1) and its verify mode (2) leave what the plain one (0) leaves, bit

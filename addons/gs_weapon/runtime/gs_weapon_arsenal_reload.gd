@@ -102,3 +102,36 @@ func is_replaying() -> bool:
 func _advance_reload(tick: int) -> void:
 	if _reloading and _reload_done_tick >= 0 and tick >= _reload_done_tick:
 		_finish_reload(tick)
+
+
+func _advance_switch(ctx: GSWeaponContext) -> void:
+	if _switch_done_tick < 0 or ctx.tick < _switch_done_tick:
+		return
+
+	if _holstering:
+		var from := current()
+		if from != null:
+			from.behaviour.holster(ctx)
+
+		var previous_slot := _current
+		_previous = _current
+		_current = _switch_to
+		_holstering = false
+
+		var to := current()
+		_switch_done_tick = ctx.tick + (ticks_for(to.def, to.def.deploy_ticks) if to != null else 0)
+		switched.emit(previous_slot, _current)
+		return
+
+	# The deploy finished.
+	_switch_done_tick = -1
+	var deployed := current()
+	if deployed != null:
+		deployed.behaviour.deploy(ctx)
+		_next_use_tick = maxi(_next_use_tick, ctx.tick)
+
+
+func _charge_value(slot: GSWeaponSlot, tick: int) -> float:
+	if _charge_started < 0 or not slot.def.is_charged():
+		return 1.0
+	return charge_for(slot.def, tick - _charge_started)
