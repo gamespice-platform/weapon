@@ -4,12 +4,29 @@ What a player holds and uses: a catalogue of weapon definitions that each name a
 
 GameSpice addon, MIT licence, built with Claude Code; run `examples/weapon_selftest.tscn` headless for the tests. Weapons in the games of [Zee's Games](https://zeesgames.com) are defined and fired through it on live servers. Bug reports go to the [issue tracker](https://github.com/gamespice-platform/weapon/issues).
 
-## Install
+## Install / Getting started
 
 1. Get [Godot 4.7](https://godotengine.org/download).
 2. Either use [GameSpice Bootstrap](https://github.com/gamespice-platform/bootstrap), which clones every project and links the addons, or copy `addons/gs_weapon/`, gs-core's `addons/gs_core/` and [GameSpice Combat](https://github.com/gamespice-platform/combat)'s `addons/gs_combat/` into your project and enable gs-weapon in *Project > Project Settings > Plugins*.
 
+```bash
+git clone https://github.com/gamespice-platform/weapon
+cp -r weapon/addons/gs_weapon your-project/addons/   # then enable the plugin (copy core and combat too)
+```
+
 It needs [GameSpice Core](https://github.com/gamespice-platform/core) and GameSpice Combat. [GameSpice Loadout](https://github.com/gamespice-platform/loadout) and [GameSpice Inventory](https://github.com/gamespice-platform/inventory) are optional.
+
+## What it does
+
+| Feature | State |
+| --- | --- |
+| Weapon catalogue where each definition names a behaviour script | Works, covered by `examples/weapon_selftest.tscn` |
+| Fire modes: `SEMI`, `AUTO`, `BURST`, `CHARGE`, `HOLD` | Works |
+| Arsenal with a per-tick simulation (`GSWeaponArsenal`) | Works |
+| Bridges to player, loadout and inventory | Works |
+| Attachments | Works, see `docs/attachments.md` |
+| Weapon spawners | Documented in `docs/spawners.md`; not covered in this README |
+| Native tick for the hitscan weapon | Documented in `docs/native-tick.md`; not covered in this README |
 
 ## Use
 
@@ -120,6 +137,14 @@ These games vendor this addon:
 - [Look At Me](https://zeesgames.com/look-at-me)
 
 The whole collection is at [zeesgames.com](https://zeesgames.com).
+
+## Documentation
+
+- [`docs/design.md`](docs/design.md): design.
+- [`docs/attachments.md`](docs/attachments.md): weapon attachments.
+- [`docs/spawners.md`](docs/spawners.md): weapon spawners.
+- [`docs/knives.md`](docs/knives.md): `GSWeaponKnives`.
+- [`docs/native-tick.md`](docs/native-tick.md): the native hitscan tick.
 
 ## Status
 
