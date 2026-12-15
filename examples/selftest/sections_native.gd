@@ -672,3 +672,45 @@ func _native_state_diff(want: Dictionary, got: Dictionary) -> String:
 		if typeof(want[k]) != typeof(got[k]) or want[k] != got[k]:
 			return "%s script %s (%s) native %s (%s)" % [k, want[k], type_string(typeof(want[k])), got[k], type_string(typeof(got[k]))]
 	return ""
+
+
+## GSWeaponArsenal.lane_for (API 79): over every rest stream above (posture, reloads, dry clicks, switches, restores) it
+## answered as is_idle_for and cooling_row_for; then a fire mode, a dry magazine and a swapped behaviour move its answer at once.
+func _test_native_lanes() -> void:
+	_section("lane_for answers as is_idle_for and cooling_row_for")
+	var kernel := "the GSSimWeaponLanes kernel" if ClassDB.class_exists(&"GSSimWeaponLanes") else "the script (no GSSimWeaponLanes)"
+	_check(_lane_seen[3] == 0, "lane_for agreed on all %d rest-stream ticks through %s" % [_lane_seen[0], kernel], _lane_first_miss)
+	_check(_lane_seen[1] > 300 and _lane_seen[2] > 300, "both lanes came up often (idle %d, cooling %d)" % [_lane_seen[1], _lane_seen[2]])
+
+	var cat := _catalogue()
+	var rifle := cat.get_def(&"rifle")
+	rifle.fire_modes = PackedStringArray(["auto", "burst"])
+	var a := _arsenal(cat)
+	a.give(&"rifle")
+	a.idle_posture = func() -> GSWeaponContext: return _ctx(0)
+	var held := _cmd(true)
+	a.simulate_tick(held, _ctx(0), null)
+	var cooling := a.lane_for(held, held, 1, false, false, true)
+	a.current().fire_mode_index = 1
+	var burst := a.lane_for(held, held, 1, false, false, true)
+	a.current().fire_mode_index = 0
+	var back := a.lane_for(held, held, 1, false, false, true)
+	_check(cooling == GSWeaponArsenal.LANE_COOL and burst == GSWeaponArsenal.LANE_NONE and back == GSWeaponArsenal.LANE_COOL,
+			"a fire mode change moves the cooling lane on the next call", "%d %d %d" % [cooling, burst, back])
+
+	var idle := a.lane_for(_cmd(), null, 80, false, false, true)
+	var was := a.current().behaviour
+	a.current().behaviour = _TickReader.new()
+	var reader := a.lane_for(_cmd(), null, 80, false, false, true)
+	a.current().behaviour = was
+	_check(idle == GSWeaponArsenal.LANE_IDLE and reader == GSWeaponArsenal.LANE_NONE,
+			"a behaviour whose tick reads the context leaves the idle lane at once", "%d %d" % [idle, reader])
+	_drop(a)
+	_done()
+
+
+class _TickReader:
+	extends GSWeaponBehaviour
+
+	func _tick(_ctx: GSWeaponContext) -> void:
+		pass

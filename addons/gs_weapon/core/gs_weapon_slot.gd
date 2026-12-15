@@ -20,7 +20,11 @@ var def: GSWeaponDef = null:
 ## One per slot rather than one per definition, because a behaviour holds state — a
 ## bow's draw, a beam's heat — and sharing an instance makes one player's bow charge
 ## when another draws.
-var behaviour: GSWeaponBehaviour = null
+var behaviour: GSWeaponBehaviour = null:
+	set(value):
+		behaviour = value
+		if not revision_box.is_empty():
+			revision_box[0] += 1
 
 ## Rounds in the magazine. Meaningless when the weapon feeds from the reserve.
 var magazine: int = 0:
@@ -31,14 +35,19 @@ var magazine: int = 0:
 				revision_box[0] += 1
 
 ## The owning arsenal's change counter, a one-item Array shared with it (empty: not held by one). Bumped when
-## [member def] or [member magazine] changes, so [method GSWeaponArsenal.revision] moves without a scan (API 51).
+## [member def], [member behaviour], [member magazine] or (API 79) [member fire_mode_index] changes, so [method GSWeaponArsenal.revision] moves without a scan (API 51).
 var revision_box: Array = []
 
 ## Ticks of reloading already done, for a reload that survives a holster.
 var reload_progress: int = 0
 
 ## Index into [method GSWeaponDef.allowed_fire_modes] the player selected on this gun.
-var fire_mode_index: int = 0
+var fire_mode_index: int = 0:
+	set(value):
+		if value != fire_mode_index:
+			fire_mode_index = value
+			if not revision_box.is_empty():
+				revision_box[0] += 1
 
 ## What is fitted, or null when nothing is. [member def] is already the applied copy.
 var fitting: GSWeaponFitting = null

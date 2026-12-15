@@ -453,6 +453,108 @@ func cooling_row_for(command: GSWeaponCommand, previous: GSWeaponCommand, tick: 
 	return not slot.behaviour.tick_needs_context_posed()
 
 
+## [method lane_for]'s answers (API 79): neither lane, the idle lane ([method is_idle_for]), the cooling lane
+## ([method cooling_row_for]).
+const LANE_NONE := 0
+const LANE_IDLE := 1
+const LANE_COOL := 2
+## Whether [method lane_for] asks GameSpice Sim's [code]GSSimWeaponLanes[/code] (API 79): 0 always the script, 1 the native
+## kernel when loaded and [member GSWeaponBehaviour.idle_gate] is 1, 2 both, counting each disagreement in [member lane_misses].
+static var native_lanes: int = 1
+## Disagreements [member native_lanes] 2 found since start: 0 unless [member lane_row] went stale unseen.
+static var lane_misses: int = 0
+const _LANES_CLASS := &"GSSimWeaponLanes"
+static var _lanes_native: Object = null
+static var _lanes_present: int = -1
+## Per behaviour script: its [method GSWeaponBehaviour.tick_needs_context_posed] when that is the stock cached answer, or -1
+## when a script in its chain overrides either needs method (so the kernel hands that case back to the script).
+static var _posed_by_script: Dictionary = {}  # perf-lint: allow untyped_array Script -> int cache, read once per revision bump
+
+
+## Which lane [param command] takes this tick (API 79): [constant LANE_IDLE] when [method is_idle_for] says so, else
+## [constant LANE_COOL] when [param cool_ok] and [method cooling_row_for] say so, else [constant LANE_NONE]. The same answer
+## as those two calls, read from [member lane_row] by GameSpice Sim's kernel when it is loaded (see [member native_lanes]).
+func lane_for(command: GSWeaponCommand, previous: GSWeaponCommand, tick: int, sprinting: bool, blocks_fire: bool, cool_ok: bool) -> int:
+	var mode := native_lanes
+	if mode == 0 or GSWeaponBehaviour.idle_gate != 1 or not _lanes_ready():
+		return _lane_script(command, previous, tick, sprinting, blocks_fire, cool_ok)
+	var rev := int(_revision_box[0])
+	if lane_row[LANE_SLOT_REV] != rev:
+		lane_refresh()
+	var prev_buttons := previous.buttons if previous != null else -1
+	var got: int = _lanes_native.lane(lane_row, rev, command.buttons, command.slot, prev_buttons, tick, sprinting, blocks_fire, cool_ok)
+	if got < 0:
+		return _lane_script(command, previous, tick, sprinting, blocks_fire, cool_ok)
+	if mode == 2:
+		var want := _lane_script(command, previous, tick, sprinting, blocks_fire, cool_ok)
+		if want != got:
+			lane_misses += 1
+			push_error("gs-weapon native lanes: kernel says %d, script %d (row %s)" % [got, want, lane_row])  # perf-lint: allow string_build verify mode, on a miss only
+			return want
+	return got
+
+
+func _lane_script(command: GSWeaponCommand, previous: GSWeaponCommand, tick: int, sprinting: bool, blocks_fire: bool, cool_ok: bool) -> int:
+	if is_idle_for(command, previous):
+		return LANE_IDLE
+	if cool_ok and cooling_row_for(command, previous, tick, sprinting, blocks_fire):
+		return LANE_COOL
+	return LANE_NONE
+
+
+static func _lanes_ready() -> bool:
+	if _lanes_native != null:
+		return true
+	if _lanes_present < 0:
+		_lanes_present = 1 if ClassDB.class_exists(_LANES_CLASS) else 0
+		if _lanes_present == 1:
+			_lanes_native = ClassDB.instantiate(_LANES_CLASS)
+			if _lanes_native == null:
+				_lanes_present = 0
+			else:
+				_lanes_native.set_rules(GSWeaponCommand.BUTTON_ATTACK, COOLING_REFUSED, GSWeaponDef.Fire.CHARGE,
+						GSWeaponDef.Fire.BURST, GSWeaponDef.Fire.AUTO, GSWeaponDef.Fire.HOLD)
+	return _lanes_native != null
+
+
+## Re-reads the slot columns of [member lane_row] (the weapon in hand, its fire mode, whether it can pay, its posed needs)
+## and stamps them with [method revision]. [method lane_for] calls it when the revision has moved.
+func lane_refresh() -> void:
+	var slot := current()
+	lane_row[LANE_SLOT_REV] = int(_revision_box[0])
+	if slot == null or slot.behaviour == null:
+		lane_row[LANE_HAS_SLOT] = 0
+		lane_row[LANE_MODE] = 0
+		lane_row[LANE_CAN_PAY] = 0
+		lane_row[LANE_NEEDS_POSED] = -1
+		return
+	lane_row[LANE_HAS_SLOT] = 1
+	lane_row[LANE_MODE] = slot.fire_mode()
+	lane_row[LANE_CAN_PAY] = 1 if _can_pay(slot) else 0
+	lane_row[LANE_NEEDS_POSED] = _posed_needs(slot.behaviour)
+
+
+static func _posed_needs(b: GSWeaponBehaviour) -> int:
+	var script := b.get_script() as Script
+	if script == null:
+		return -1
+	var known: Variant = _posed_by_script.get(script)
+	if known != null:
+		return int(known)
+	var needs := 1 if b.tick_needs_context_posed() else 0
+	var walk := script
+	while walk != null:
+		var file := walk.resource_path.get_file()
+		if file != "gs_weapon_behaviour.gd" and file != "gs_weapon_hitscan.gd":
+			for method in walk.get_script_method_list():
+				var m: String = method["name"]
+				if m == "tick_needs_context" or m == "tick_needs_context_posed":
+					needs = -1
+		walk = walk.get_base_script()
+	_posed_by_script[script] = needs
+	return needs
+
+
 ## Whether [method _try_use] on [param slot] at [param tick] would only click dry (API 77): it cannot pay, no reload
 ## finishes this tick, and the dry trigger starts no reload and switches nothing. [method cooling_tick_row] then emits
 ## [signal dry_used] and returns the same refusal.

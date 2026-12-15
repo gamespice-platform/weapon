@@ -27,6 +27,31 @@ var _rest_cooled_dry := 0
 var _rest_cooled := 0
 
 
+## Lanes probe (API 79): ticks [method _lane_probe] compared, idle and cooling answers among them, and disagreements.
+var _lane_seen := PackedInt64Array([0, 0, 0, 0])
+var _lane_first_miss := ""
+
+
+## [method GSWeaponArsenal.lane_for] against [method GSWeaponArsenal.is_idle_for] and [method GSWeaponArsenal.cooling_row_for]
+## on this tick, with the cooling lane allowed and refused; counted into [member _lane_seen].
+func _lane_probe(a: GSWeaponArsenal, cmd: GSWeaponCommand, previous: GSWeaponCommand, tick: int, hit: GSWeaponContext) -> void:
+	var want := GSWeaponArsenal.LANE_NONE
+	if a.is_idle_for(cmd, previous):
+		want = GSWeaponArsenal.LANE_IDLE
+	elif a.cooling_row_for(cmd, previous, tick, hit.sprinting, hit.sprint_blocks_fire):
+		want = GSWeaponArsenal.LANE_COOL
+	var got := a.lane_for(cmd, previous, tick, hit.sprinting, hit.sprint_blocks_fire, true)
+	var refused := a.lane_for(cmd, previous, tick, hit.sprinting, hit.sprint_blocks_fire, false)
+	_lane_seen[0] += 1
+	if want != GSWeaponArsenal.LANE_NONE:
+		_lane_seen[want] += 1
+	var want_refused := GSWeaponArsenal.LANE_NONE if want == GSWeaponArsenal.LANE_COOL else want
+	if got != want or refused != want_refused:
+		_lane_seen[3] += 1
+		if _lane_first_miss == "":
+			_lane_first_miss = "tick %d buttons %d: lane_for %d/%d, script %d (row %s)" % [tick, cmd.buttons, got, refused, want, a.lane_row]
+
+
 ## Eight postures a carrier moves through; index 0 is the settled one.
 func _posture_data(kind: int) -> Dictionary:
 	var m := {"speed": 0.0, "on_floor": true, "crouched": false, "sliding": false, "wall_running": false, "sprinting": false}
@@ -341,6 +366,7 @@ func _rest_pair_tick(mode: String, tick: int, st: Dictionary, roll: Dictionary, 
 		var was_steady: bool = a.current() != null and a.current().behaviour.get("_steady") == true
 		var hit := _rest_ctx(st["players"][i], tick)
 		hit.hurt_tick = st["hurt"][0]
+		_lane_probe(a, cmd, previous, tick, hit)
 		if a.is_idle_for(cmd, previous):
 			var rests := GSWeaponArsenal.phase_calls[2]
 			if _rest_batch != null and i == 0:

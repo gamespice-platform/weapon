@@ -2,7 +2,7 @@ extends "selftest/sections_grenade.gd"
 
 ## GameSpice Weapon's self-test. Headless, no network, no scene but this one.
 
-const CHECKS := 1022
+const CHECKS := 1026
 
 
 func _ready() -> void:
@@ -107,6 +107,7 @@ func _run_sections() -> void:
 	_test_accuracy_prediction()
 	_test_accuracy_distribution()
 	_test_native_tick()
+	_test_native_lanes()
 
 
 func _nul_files(dir: String, out: Array) -> void:

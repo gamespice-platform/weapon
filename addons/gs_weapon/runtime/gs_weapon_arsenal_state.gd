@@ -25,6 +25,31 @@ signal carried_changed()
 
 const _Io := preload("gs_weapon_arsenal_io.gd")
 
+## Columns of [member lane_row] (API 79), as gs-sim's [code]GSSimWeaponLanes[/code] reads them.
+const LANE_READY := 0
+const LANE_DISABLED := 1
+const LANE_CURRENT := 2
+const LANE_SWITCH_DONE := 3
+const LANE_RELOADING := 4
+const LANE_BURST_LEFT := 5
+const LANE_CHARGE_STARTED := 6
+const LANE_BUFFER_UNTIL := 7
+const LANE_NEXT_USE := 8
+const LANE_POSTURE_VALID := 9
+## The [method revision] columns 11 to 14 were read at ([method GSWeaponArsenal.lane_refresh]); -1 since the slot changed.
+const LANE_SLOT_REV := 10
+const LANE_HAS_SLOT := 11
+const LANE_MODE := 12
+## 1 or 0: the posed answer of the behaviour in hand; -1 when its script may answer otherwise later.
+const LANE_NEEDS_POSED := 13
+const LANE_CAN_PAY := 14
+const LANE_LEN := 15
+
+## API 79. The fields [method GSWeaponArsenal.is_idle_for] and [method GSWeaponArsenal.cooling_row_for] read, as one
+## packed row a native lane check reads in one call. Columns 0 to 9 are written by the fields' setters; 10 to 14 by
+## [method GSWeaponArsenal.lane_refresh], stamped with [method revision]. The fields stay the truth. Read it, never keep it.
+var lane_row: PackedInt64Array = PackedInt64Array([0, 0, 0, -1, 0, 0, -1, -1, 0, 0, -1, 0, 0, -1, 0])
+
 @export_group("Simulation")
 
 ## Ticks per second the simulation runs at. A definition with an [member GSWeaponDef.authored_tick_rate] is scaled to
@@ -66,6 +91,7 @@ var crosshair_cone: bool = true
 var idle_posture: Callable = Callable():
 	set(value):
 		idle_posture = value
+		lane_row[LANE_POSTURE_VALID] = 1 if value.is_valid() else 0
 		_derive_idle_still()
 
 ## Whether the carrier's posture is the settled one (speed 0, grounded, not crouched, sliding, wall running, sprinting or
@@ -121,7 +147,10 @@ var ammo_types: GSWeaponAmmoTypes = null
 @export var auto_switch_on_empty: bool = true
 
 ## Refuses everything. For a dead player, a cutscene, a freeze time.
-@export var disabled: bool = false
+@export var disabled: bool = false:
+	set(value):
+		disabled = value
+		lane_row[LANE_DISABLED] = 1 if value else 0
 
 ## True on the machine that decides; handed to every [GSWeaponContext]. A behaviour applies nothing when false
 ## and GameSpice Combat resolves no damage; a client still runs everything, for prediction.
@@ -132,29 +161,51 @@ var _shelf: Dictionary = {}          ## int -> Array[GSWeaponSlot], stowed behin
 var _ammo := GSWeaponAmmo.new()
 ## The change counter behind [method revision]: one int in an Array the slots and the reserve share by reference.
 var _revision_box: Array = [0]
-var _current: int = 0
+var _current: int = 0:
+	set(value):
+		_current = value
+		lane_row[LANE_CURRENT] = value
+		lane_row[LANE_SLOT_REV] = -1
 var _previous: int = 0
 
 ## Last tick a press made during the cooldown still fires on. -1: none pending.
-var _buffer_until: int = -1
+var _buffer_until: int = -1:
+	set(value):
+		_buffer_until = value
+		lane_row[LANE_BUFFER_UNTIL] = value
 
 ## Tick the current weapon may next be used on.
-var _next_use_tick: int = 0
+var _next_use_tick: int = 0:
+	set(value):
+		_next_use_tick = value
+		lane_row[LANE_NEXT_USE] = value
 
 ## Switching: the slot being switched to, and the tick the switch completes on.
 var _switch_to: int = 0
-var _switch_done_tick: int = -1
+var _switch_done_tick: int = -1:
+	set(value):
+		_switch_done_tick = value
+		lane_row[LANE_SWITCH_DONE] = value
 var _holstering: bool = false
 
 ## Reloading: the tick the reload (or the next round of it) completes on.
 var _reload_done_tick: int = -1
-var _reloading: bool = false
+var _reloading: bool = false:
+	set(value):
+		_reloading = value
+		lane_row[LANE_RELOADING] = 1 if value else 0
 
 ## Burst: uses left in the burst, and the tick the next one is due.
-var _burst_left: int = 0
+var _burst_left: int = 0:
+	set(value):
+		_burst_left = value
+		lane_row[LANE_BURST_LEFT] = value
 
 ## Charge: the tick the use button went down on. -1 when it is not down.
-var _charge_started: int = -1
+var _charge_started: int = -1:
+	set(value):
+		_charge_started = value
+		lane_row[LANE_CHARGE_STARTED] = value
 var _charge_announced: bool = false
 
 ## Ticks the use button has been held, for a HOLD weapon.
@@ -166,7 +217,10 @@ var _use_index: int = 0
 ## Set while re-running inputs after a correction.
 var _replaying: bool = false
 
-var _ready_for_use: bool = false
+var _ready_for_use: bool = false:
+	set(value):
+		_ready_for_use = value
+		lane_row[LANE_READY] = 1 if value else 0
 
 
 ## [param authored_ticks] off [param def] as a count at [member tick_rate]. Public so a layer over the arsenal
@@ -230,8 +284,8 @@ func _init() -> void:
 
 
 ## API 51. A number that moves whenever what this carrier holds may have changed (a weapon given, taken, dropped, cycled
-## or refitted, a magazine or reserve count or cap, a restore), so a reader (a bot's loadout, a HUD) rebuilds only on a
-## change. It does not follow the selected slot, cooldowns or reload timers.
+## or refitted, a magazine or reserve count or cap, a fire mode (API 79), a restore), so a reader (a bot's loadout, a
+## HUD) rebuilds only on a change. It does not follow the selected slot, cooldowns or reload timers.
 func revision() -> int:
 	return int(_revision_box[0])
 
