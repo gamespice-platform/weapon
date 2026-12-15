@@ -37,6 +37,9 @@ var text_scale: float = 1.6:
 		if _label != null:
 			_label.pixel_size = BASE_PIXEL_SIZE * text_scale
 
+## Lowest screen height, as a fraction of the viewport, the panel's centre may reach. A weapon underfoot projects to the bottom edge, where a game's vitals and ammunition sit; the panel slides up to here at the same depth instead. 1 turns it off.
+var screen_limit_y: float = 0.78
+
 const BASE_PIXEL_SIZE := 0.0011
 
 var _label: Label3D
@@ -83,7 +86,7 @@ func show_prompt(info: Dictionary, fill: float = 0.0) -> void:
 		_info = {}
 		return
 	visible = true
-	global_position = (info["at"] as Vector3) + Vector3.UP * lift
+	global_position = _clear_of_hud((info["at"] as Vector3) + Vector3.UP * lift)
 	if _label == null:
 		return
 	if info != _info:
@@ -94,6 +97,19 @@ func show_prompt(info: Dictionary, fill: float = 0.0) -> void:
 	if fill > 0.0:
 		_material.set_shader_parameter("progress", fill)
 		_face_camera()
+
+
+## [param world] moved up the screen, at its own depth, when it would draw below [member screen_limit_y].
+func _clear_of_hud(world: Vector3) -> Vector3:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null or screen_limit_y >= 1.0 or cam.is_position_behind(world):
+		return world
+	var limit := cam.get_viewport().get_visible_rect().size.y * screen_limit_y
+	var at := cam.unproject_position(world)
+	if at.y <= limit:
+		return world
+	var depth := -(cam.global_transform.affine_inverse() * world).z
+	return cam.project_position(Vector2(at.x, limit), depth)
 
 
 ## The panel text: name, ammunition and what the key does.

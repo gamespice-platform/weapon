@@ -77,3 +77,28 @@ func _test_model_length() -> void:
 	_check(dflt.rules.set_cvar("sv_weapon_drop_radius", "2.0") and absf(dflt.rules.model_length_m() - 2.0) < 0.001, "and follows sv_weapon_drop_radius")
 	_check(dflt.rules.set_cvar("sv_weapon_drop_length", "0") and dflt.rules.model_length_m() == 0.0, "0 stays unlimited")
 	_done()
+
+
+func _test_prompt_above_hud() -> void:
+	_section("the prompt stays clear of the bottom HUD")
+	var cam := Camera3D.new()
+	add_child(cam)
+	cam.current = true
+	var view := GSWeaponPickupView.new()
+	add_child(view)
+	await get_tree().process_frame
+	var size := cam.get_viewport().get_visible_rect().size
+	# A gun at the player's feet projects near the bottom edge, where the vitals are.
+	var low := {"weapon": &"rifle", "at": Vector3(0.0, -1.6, -2.0), "magazine": 7, "reserve": 40, "mode": "swap"}
+	var raw := cam.unproject_position(low["at"] + Vector3.UP * view.lift)
+	_check(raw.y > size.y * view.screen_limit_y, "setup: the unmoved panel would sit in the HUD strip")
+	view.show_prompt(low)
+	var at := cam.unproject_position(view.global_position)
+	_check(at.y <= size.y * view.screen_limit_y + 1.0, "the panel is lifted above the HUD strip")
+	_check(absf(at.x - raw.x) < 1.0, "and keeps its place sideways")
+	var high := {"weapon": &"rifle", "at": Vector3(0.0, 0.5, -3.0), "magazine": 7, "reserve": 40, "mode": "take"}
+	view.show_prompt(high)
+	_check(view.global_position.distance_to(high["at"] + Vector3.UP * view.lift) < 0.001, "a panel already clear stays on its weapon")
+	view.free()
+	cam.free()
+	_done()
