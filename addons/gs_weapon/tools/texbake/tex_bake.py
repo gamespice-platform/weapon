@@ -15,7 +15,8 @@ sc.render.engine = 'CYCLES'
 sc.cycles.device = 'CPU'
 sc.cycles.samples = SAMPLES
 sc.cycles.use_denoising = False
-sc.render.bake.margin = 24
+BAKE_MARGIN = int(os.environ.get('AW_BAKE_MARGIN', '24'))  # px the bake extends past each island; small for atlases of many tiny islands
+sc.render.bake.margin = BAKE_MARGIN
 sc.render.bake.margin_type = 'EXTEND'
 sc.render.bake.use_clear = True
 world = bpy.data.worlds.new('w')
@@ -81,6 +82,7 @@ for o in targets:
     o.data.uv_layers.new(name='aw_uv')
     o.data.uv_layers.active = o.data.uv_layers['aw_uv']
 MODE = os.environ.get('AW_MODE', 'smart')
+PACK_MARGIN = float(os.environ.get('AW_PACK_MARGIN', '0.0035'))  # gap between packed islands as a fraction of the atlas; a model of many tiny parts wastes most of the atlas on it
 ANG = float(os.environ.get('AW_ANGLE', '66'))
 bpy.ops.object.mode_set(mode='EDIT')
 bpy.ops.mesh.select_all(action='SELECT')
@@ -104,7 +106,7 @@ else:
     bpy.ops.uv.unwrap(method='CONFORMAL', margin=0.0)
 bpy.ops.uv.select_all(action='SELECT')
 bpy.ops.uv.average_islands_scale()
-bpy.ops.uv.pack_islands(rotate=True, margin=0.0035)
+bpy.ops.uv.pack_islands(rotate=True, margin=PACK_MARGIN)
 bpy.ops.object.mode_set(mode='OBJECT')
 
 
@@ -211,7 +213,7 @@ def solid(color):
 white = emission_mat('white', lambda nt, e: setattr(e.inputs['Color'], 'default_value', (1, 1, 1, 1)))
 sc.render.bake.margin = 0
 bake_pass('cover', lambda o: white)
-sc.render.bake.margin = 24
+sc.render.bake.margin = BAKE_MARGIN
 
 
 def edge_build(nt, e):
