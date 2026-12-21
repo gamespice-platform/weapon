@@ -19,6 +19,8 @@ var _rest_batched := 0
 ## The rest streams' arsenal 0 takes a trigger held inside its cadence through the cooling row (API 59) when on: with
 ## [member _rest_batch] joined to the batch, else [method GSWeaponArsenal.cooling_tick_row].
 var _rest_cool := false
+## With [member _rest_cool]: hold the trigger as the cooling streams do, but take every tick through the full context tick.
+var _rest_cool_scripted := false
 ## The cooling ticks past the cadence (API 76: a held SEMI trigger with no buffered press due).
 var _rest_cooled_past := 0
 ## Of those, held AUTO ticks past the cadence that only clicked dry (API 77).
@@ -377,7 +379,7 @@ func _rest_pair_tick(mode: String, tick: int, st: Dictionary, roll: Dictionary, 
 				out = a.idle_tick()
 			if i == 0 and GSWeaponArsenal.phase_calls[2] != rests:
 				res["skipped"] += 1
-		elif _rest_cool and i == 0 and a.cooling_row_for(cmd, previous, tick, hit.sprinting, hit.sprint_blocks_fire):
+		elif _rest_cool and not _rest_cool_scripted and i == 0 and a.cooling_row_for(cmd, previous, tick, hit.sprinting, hit.sprint_blocks_fire):
 			out = _rest_cool_tick(a, tick)
 		else:
 			out = a.simulate_tick(cmd, hit, previous)
