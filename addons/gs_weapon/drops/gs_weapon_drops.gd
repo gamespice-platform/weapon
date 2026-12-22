@@ -723,6 +723,7 @@ func _make(id: int, state: Dictionary, at: Transform3D, velocity: Vector3, owner
 	_entries[id] = {"body": body, "state": state, "age": 0.0, "life": life, "delay": delay,
 		"still": 0.0, "rest": false, "size": size, "owner": owner_id, "order": _order, "team": team, "touched": _clock,
 		"origin": at.origin, "last": at.origin}
+	if _rays != null: _rays.add(id, body, _centre(body), _half_extents(body))
 	_revision += 1
 	_contents_revision += 1
 	GSLog.debug(CHANNEL, "weapon dropped", {"id": id, "weapon": String(state.get("id", &""))})
@@ -787,6 +788,7 @@ func _remove(id: int, taker_id: int, tell: bool = true) -> void:
 	if e.is_empty():
 		return
 	_entries.erase(id)
+	if _rays != null: _rays.remove(id)
 	_pinned.erase(id)
 	_rids_dirty = true
 	_revision += 1

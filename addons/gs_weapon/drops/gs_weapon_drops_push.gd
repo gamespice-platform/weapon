@@ -19,6 +19,9 @@ var _clock: float = 0.0
 ## Optional [code]func(from: Vector3, to: Vector3) -> bool[/code] that says whether an explosion at [code]from[/code]
 ## reaches [code]to[/code]; a game assigns its combat trace's [code]line_of_sight[/code] so walls shield drops as they do players.
 var can_see: Callable = Callable()
+## gs-sim's boxes for [method raycast], kept by the drops layer as weapons drop and go. Null without the library
+## (or with one older than the class), and then the script loop runs.
+var _rays: Object = ClassDB.instantiate(&"GSSimDropRays") if ClassDB.class_exists(&"GSSimDropRays") else null
 
 
 ## Seeds [member rng] from a match or sim seed: the same seed and the same calls give the same drops, rolls and evictions.
@@ -40,6 +43,15 @@ func raycast(from: Vector3, to: Vector3) -> Dictionary:
 	var seg := to - from
 	var length := seg.length()
 	if length < 0.0001:
+		return best
+	# The counts differ only when something filled [code]_entries[/code] past the drops layer.
+	if _rays != null and _rays.count() == _entries.size():
+		var hit_row: PackedFloat64Array = _rays.raycast(from, to)
+		if hit_row.is_empty():
+			return best
+		best["id"] = int(hit_row[0])
+		best["point"] = from + seg / length * hit_row[1]
+		best["distance"] = hit_row[1]
 		return best
 	for id: int in _entries:
 		var body: RigidBody3D = _entries[id]["body"]
