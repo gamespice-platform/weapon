@@ -462,6 +462,55 @@ func _test_reload_shots() -> void:
 	_done()
 
 
+## API 80: a reader that copies the weapon in hand only on held_changed never holds a stale one, and rest emits nothing.
+func _test_held_changed() -> void:
+	_section("held_changed")
+
+	var a := _arsenal()
+	var held: Array[StringName] = [&""]
+	var fired: Array[int] = [0]
+	a.held_changed.connect(func() -> void:
+		var def := a.current_def()
+		held[0] = def.id if def != null else &""
+		fired[0] += 1)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 80
+	var ids: Array[StringName] = [&"rifle", &"pistol"]
+	var snaps: Array[Dictionary] = [a.snapshot()]
+	var bad := ""
+	var changes := 0
+	var last := &""
+	var tick := 0
+	for trial: int in 400:
+		var op := rng.randi_range(0, 5)
+		match op:
+			0: a.give(ids[rng.randi_range(0, 1)])
+			1: a.take(rng.randi_range(1, 3))
+			2: a.select(rng.randi_range(1, 3), tick)
+			3: a.restore(snaps[rng.randi_range(0, snaps.size() - 1)])
+			4: a.begin_reload(tick)
+			5: snaps.append(a.snapshot())
+		_drive(a, tick, 12, op == 2)
+		tick += 12
+		var def := a.current_def()
+		var now: StringName = def.id if def != null else &""
+		if now != last:
+			changes += 1
+			last = now
+		if bad == "" and held[0] != now:
+			bad = "trial %d op %d: kept %s, holds %s" % [trial, op, held[0], now]
+	_check(bad == "", "the copy kept on held_changed is the weapon in hand (%d changes)" % changes, bad)
+	_check(changes > 20, "the weapon in hand changed often enough to prove it", str(changes))
+
+	var before := fired[0]
+	_drive(a, tick + 600, 60, false)
+	var settled := fired[0]
+	_drive(a, tick + 700, 60, false)
+	_check(fired[0] == settled, "a tick at rest emits nothing", "%d then %d then %d" % [before, settled, fired[0]])
+
+	_done()
+
+
 ## API 51: revision() moves on every change a loadout reader cares about and holds still otherwise, so a bot's
 ## loadout may be cached on it (FC br_contacts).
 func _test_revision() -> void:

@@ -22,6 +22,9 @@ signal switched(from: int, to: int)
 signal fire_mode_changed(slot: int, mode: int)
 signal ammo_changed(pool: StringName, amount: int)
 signal carried_changed()
+## API 80. What [method GSWeaponArsenal.current_def] answers may have changed (a select, give, take, cycle, reload or
+## restore). A host that keeps the weapon in hand elsewhere (a native row) writes it here instead of asking every tick.
+signal held_changed()
 
 const _Io := preload("gs_weapon_arsenal_io.gd")
 
@@ -166,6 +169,7 @@ var _current: int = 0:
 		_current = value
 		lane_row[LANE_CURRENT] = value
 		lane_row[LANE_SLOT_REV] = -1
+		held_changed.emit()
 var _previous: int = 0
 
 ## Last tick a press made during the cooldown still fires on. -1: none pending.
@@ -292,6 +296,7 @@ func revision() -> int:
 
 func _bump_revision() -> void:
 	_revision_box[0] += 1
+	held_changed.emit()
 
 
 ## Weapons one slot may hold.

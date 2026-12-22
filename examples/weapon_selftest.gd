@@ -54,6 +54,7 @@ func _run_sections() -> void:
 	_test_cadence()
 	_test_ammunition()
 	_test_revision()
+	_test_held_changed()
 	_test_rig_face()
 	_test_regive()
 	_test_reloading()

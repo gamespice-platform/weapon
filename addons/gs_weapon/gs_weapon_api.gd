@@ -131,5 +131,6 @@ extends RefCounted
 ## 77: [method GSWeaponArsenal.cooling_row_for] also answers true for an AUTO or HOLD trigger held past its cadence that only clicks dry (cannot pay, no reload finishing this tick, nothing to start or switch): the cooling tick emits [signal GSWeaponArsenal.dry_used] and returns the same "Nothing to spend." refusal (bots holding an empty rifle through its reload). Same bits, proven in `_check_native_cooling_streams`. Nothing new to call; a host on 59 gets it. OLDEST stays 1.
 ## 78: [member GSWeaponPickupView.screen_limit_y] (0.78): the drop prompt slides up the screen, at its own depth, when its weapon projects into the bottom HUD strip, so it never draws over the vitals. 1 turns it off. OLDEST stays 1.
 ## 79: [method GSWeaponArsenal.lane_for] answers [method GSWeaponArsenal.is_idle_for] and [method GSWeaponArsenal.cooling_row_for] in one call, from [member GSWeaponArsenal.lane_row] (kept on every state write) through GameSpice Sim's GSSimWeaponLanes when loaded; [member GSWeaponArsenal.native_lanes] 0 is the script, 2 checks both. A fire mode change moves [method GSWeaponArsenal.revision]. OLDEST stays 1.
-const LEVEL := 79
+## 80: [signal GSWeaponArsenal.held_changed]: what [method GSWeaponArsenal.current_def] answers may have changed, so a host keeps the weapon in hand in a native row by writing it on the change instead of asking every tick. Additive. OLDEST stays 1.
+const LEVEL := 80
 const OLDEST := 1
