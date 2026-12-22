@@ -5,14 +5,32 @@ extends MeshInstance3D
 ## (no node per tracer; fine for the browser). Clients only: hits stay server authority. A tracer is a streak
 ## [member streak_length] long flying at [member speed] from muzzle to target, gone on arrival (API 70); speed 0 = still line.
 
-var width: float = 0.05
+## GameSpice Sim's ribbons, optional: they own the segments and write the mesh.
+const NATIVE_CLASS := &"GSSimTracers"
+
+## Off: tracers made from now on run the script's ageing and ribbon loop, for a side by side check.
+static var native_tracers := true
+
+var width: float = 0.05:
+	set(v):
+		width = v
+		_push_style()
 ## With [member speed] 0, how long the whole line shows (fading out). With a speed, unused.
 var life: float = 0.12
-var color: Color = Color(1.0, 0.85, 0.45)
+var color: Color = Color(1.0, 0.85, 0.45):
+	set(v):
+		color = v
+		_push_style()
 ## How fast the streak flies (m/s). 0 draws the whole segment at once for [member life] seconds.
-var speed: float = 400.0
+var speed: float = 400.0:
+	set(v):
+		speed = v
+		_push_style()
 ## The streak's length (m); a segment shorter than this shows whole.
-var streak_length: float = 1.5
+var streak_length: float = 1.5:
+	set(v):
+		streak_length = v
+		_push_style()
 ## The least time a streak shows, so a close hit still draws (s).
 var min_seconds: float = 0.03
 ## Most segments kept; older ones drop first. 0 keeps every one.
@@ -26,6 +44,21 @@ var _life := PackedFloat32Array()
 var _mesh := ImmediateMesh.new()
 ## True while the mesh holds a surface; an idle frame then skips the clear and the GL buffer churn behind it.
 var _drawn := false
+var _native: RefCounted = null
+## Whether the native ribbons hold a segment, so an idle frame makes no call.
+var _flying := false
+
+
+func _init() -> void:
+	if native_tracers and ClassDB.class_exists(NATIVE_CLASS):
+		_native = ClassDB.instantiate(NATIVE_CLASS) as RefCounted
+		_native.call(&"attach", _mesh)
+		_push_style()
+
+
+func _push_style() -> void:
+	if _native != null:
+		_native.call(&"set_style", width, color, speed, streak_length)  # perf-lint: allow dynamic_call optional native class, only when the look changes
 
 
 func _ready() -> void:
@@ -47,6 +80,10 @@ func follow(bullets: GSWeaponBullets) -> void:
 
 ## One tracer segment from [param from] to [param to].
 func add(_id: int, from: Vector3, to: Vector3) -> void:
+	if _native != null:
+		_native.call(&"add", from, to, lifetime(from.distance_to(to)), max_segments)  # perf-lint: allow dynamic_call optional native class
+		_flying = true
+		return
 	_from.append(from)
 	_to.append(to)
 	_age.append(0.0)
@@ -73,6 +110,8 @@ func span_at(dist: float, age: float) -> Vector2:
 
 
 func count() -> int:
+	if _native != null:
+		return _native.call(&"count")  # perf-lint: allow dynamic_call optional native class, not called per frame
 	return _from.size()
 
 
@@ -84,6 +123,13 @@ func _drop(i: int) -> void:
 
 
 func _process(delta: float) -> void:
+	if _native != null:
+		if _flying:
+			var view := get_viewport().get_camera_3d()
+			var from_eye := view.global_position if view != null else Vector3.ZERO
+			var left: int = _native.call(&"step", delta, from_eye)  # perf-lint: allow dynamic_call optional native class, one call a frame while a tracer flies
+			_flying = left > 0
+		return
 	if _from.is_empty() and not _drawn:
 		return
 	_mesh.clear_surfaces()
