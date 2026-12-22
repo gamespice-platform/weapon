@@ -51,10 +51,14 @@ static var steady_skip: bool = true
 static var native_tick: bool = true
 ## The same for a use's recoil and pellets (gs-sim's recoil and scatter, [code]gs_weapon_hitscan_native_shot.gd[/code]).
 static var native_shot: bool = true
+## A use's cones, recoil, pellets and bloom in one gs-sim call ([code]fire[/code]) under [member native_shot]; false
+## makes the four calls it replaces.
+static var native_fire: bool = true
 const _NATIVE_CLASS := &"GSSimWeaponSpread"
 const _Rows := preload("gs_weapon_hitscan_native_rows.gd")
 const _Shot := preload("gs_weapon_hitscan_native_shot.gd")
 const _Renew := preload("gs_weapon_hitscan_renew.gd")
+const _Round := preload("gs_weapon_hitscan_round.gd")
 # -1 unknown, 0 absent, 1 present: whether GameSpice Sim registered the class, asked once a process.
 static var _native_present: int = -1
 
@@ -723,10 +727,14 @@ func _use(ctx: GSWeaponContext) -> GSWeaponOutcome:
 	var spread := 0.0
 	# The cones of a use from gs-sim (its spread, the _spread_for twin) when its rows hold: bit-exact, same state read.
 	var native_spread := false
+	var whole := false
 	if b != null:
 		native_spread = _native_spread_ready(b)
+		whole = native_spread and native_shot and native_fire and _Shot.can_fire(_native)
+	# A whole use gets its cone with the rest, below.
+	if b != null and not whole:
 		spread = float(_native.call(&"spread", state, _native_posture(ctx))) if native_spread else _spread_for(b, ctx)
-	else:
+	elif b == null:
 		spread = tune_float(&"spread", 0.0)
 
 	var out := GSWeaponOutcome.of(GSWeaponOutcome.KIND_SHOT)
@@ -749,31 +757,16 @@ func _use(ctx: GSWeaponContext) -> GSWeaponOutcome:
 		shot.splash_hurts_owner = b.splash_hurts_owner
 
 	var rr := GSWeaponRecoilRules.of(arsenal)
-	if not (native_spread and native_shot and _Shot.aim(self, out, shot, b, rr)):
+	if whole and not _Shot.fire(self, out, shot, b, rr, ctx):
+		whole = false
+		shot.spread = _spread_for(b, ctx)
+	if not whole and not (native_spread and native_shot and _Shot.aim(self, out, shot, b, rr)):
 		if b != null and rr != null:
 			var bullet_offset := rr.apply(out, b, state, ctx, def.id, running_tick_rate(), recoil_posture(b, ctx))
 			shot.direction = GSWeaponRecoilRules.offset_direction(shot.direction, bullet_offset)
 		shot.scatter()
 
-	# A simulated bullet is flown by GSWeaponBulletBridge; the shot is deferred so GameSpice Combat only
-	# records its endpoint. Off (the default) this line never runs and the shot is unchanged.
-	if GSWeaponBallisticsRules.simulates(arsenal.get(&"ballistics_rules") as GSWeaponBallisticsRules if arsenal != null else null, b):
-		shot.deferred = true
-		var round_id: StringName = arsenal.call("ammo_of", def.id) if arsenal.has_method("ammo_of") else &""
-		if round_id != &"":
-			shot.set_meta(&"ammo", round_id)
-
-	if not shot.deferred and arsenal != null:
-		# An arsenal answers directly; another host is asked by name, as before.
-		var ammo: GSWeaponAmmoType = null
-		if arsenal is GSWeaponArsenal:
-			ammo = (arsenal as GSWeaponArsenal).round_for(def.id)
-		elif arsenal.has_method(&"round_for"):
-			ammo = arsenal.call(&"round_for", def.id) as GSWeaponAmmoType
-		if ammo != null:
-			shot.penetration = ammo.shared_penetration()
-			shot.set_meta(&"ammo", ammo.id)
-
+	_Round.stamp(shot, arsenal, def.id, b)
 	out.add_shot(shot)
 
 	if b != null:
@@ -783,13 +776,14 @@ func _use(ctx: GSWeaponContext) -> GSWeaponOutcome:
 			if flat != null:
 				scale *= flat.scale
 			out.recoil = Vector2(b.recoil_pitch, b.recoil_yaw) * scale
-		if b.bloom > 0.0:
-			state[_BLOOM] = minf(
-				float(state.get(_BLOOM, 0.0)) + b.bloom, b.bloom_max
-			)
-		state[_SINCE] = 0
-		_shown = float(_native.call(&"spread", state, _native_posture(ctx))) if native_spread else _spread_for(b, ctx)
-		state[_NOW] = _shown
+		if not whole:
+			if b.bloom > 0.0:
+				state[_BLOOM] = minf(
+					float(state.get(_BLOOM, 0.0)) + b.bloom, b.bloom_max
+				)
+			state[_SINCE] = 0
+			_shown = float(_native.call(&"spread", state, _native_posture(ctx))) if native_spread else _spread_for(b, ctx)
+			state[_NOW] = _shown
 
 	return out
 

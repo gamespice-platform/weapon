@@ -419,6 +419,8 @@ const _NativeShot := preload("res://addons/gs_weapon/behaviour/gs_weapon_hitscan
 
 func _check_native_use(native_was: bool) -> void:
 	var gate_was := GSWeaponBehaviour.idle_gate
+	var fire_was := GSWeaponHitscan.native_fire
+	var whole_uses := 0
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261127
 	var uses := 0
@@ -452,6 +454,8 @@ func _check_native_use(native_was: bool) -> void:
 			rr.reset = rng.randf_range(0.05, 1.0)
 			arsenal.recoil_rules = rr
 		GSWeaponBehaviour.idle_gate = rng.randi_range(0, 1)
+		# Two weapons in three fire whole in one call, the others through the four calls it replaces.
+		GSWeaponHitscan.native_fire = i % 3 != 0
 		var ctx := GSWeaponContext.new()
 		ctx.entity = rng.randi_range(1, 64)
 		for t in range(_NATIVE_TICKS):
@@ -477,6 +481,7 @@ func _check_native_use(native_was: bool) -> void:
 					kicked += 1
 				if hn._native != null:
 					native_uses += 1
+					whole_uses += 1 if GSWeaponHitscan.native_fire and _NativeShot.can_fire(hn._native) else 0
 				var miss := _native_outcome_diff(off, on)
 				if miss == "":
 					miss = _native_state_diff(hs.state, hn.state)
@@ -486,9 +491,17 @@ func _check_native_use(native_was: bool) -> void:
 					first_miss = "case %d tick %d: %s" % [i, t, miss]
 	GSWeaponBehaviour.idle_gate = gate_was
 	GSWeaponHitscan.native_tick = native_was
+	GSWeaponHitscan.native_fire = fire_was
 	_check(first_miss == "", "%d seeded shots of %d random weapons: use() with the native cones matches the GDScript use bit for bit" % [uses, _NATIVE_CASES], first_miss)
-	_check(native_uses == uses and uses > 1000, "every native-side shot ran with the native twin built (%d of %d)" % [native_uses, uses])
+	_check(native_uses == uses and uses > 1000 and _both_fire_paths(whole_uses, uses), "every native-side shot ran with the native twin built (%d of %d), %d of them whole in one fire call" % [native_uses, uses, whole_uses])
 	_check(kicked > 300 and GSWeaponHitscan.native_shot and _NativeShot._has == 1, "%d of them kicked by random recoil rules: gs-sim's recoil and scatter match apply() and GSShot.scatter() bit for bit (state keys, view kick, bullet direction, pellets)" % kicked)
+
+
+## Whether the uses covered the one-call fire and the four calls; a GameSpice Sim without `fire` only has the four.
+func _both_fire_paths(whole_uses: int, uses: int) -> bool:
+	if not ClassDB.class_has_method(&"GSSimWeaponSpread", &"fire"):
+		return whole_uses == 0
+	return whole_uses > uses / 2 and whole_uses < uses
 
 
 ## "" when two use outcomes fired the same shots and recoil, else the first difference.

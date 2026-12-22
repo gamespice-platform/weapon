@@ -7,6 +7,8 @@ extends RefCounted
 ## Whether the loaded library has [code]recoil[/code] and [code]scatter[/code]: -1 before the first ask,
 ## 0 for a gs-sim build older than them (the script path runs), 1 for one that has them.
 static var _has: int = -1
+## The same for [code]fire[/code], the use whole in one call.
+static var _has_fire: int = -1
 ## [method GSWeaponRecoilRules.seed_for]'s by-id seed, per weapon id (it walks the id's bytes).
 static var _seeds: Dictionary = {}
 static var _row := PackedFloat64Array()
@@ -30,6 +32,30 @@ static func aim(h: Variant, out: GSWeaponOutcome, shot: GSShot, b: GSWeaponBalli
 		out.recoil_signed = true
 		shot.direction = Vector3(r[2], r[3], r[4])
 	shot.pellets = native.call(&"scatter", shot.direction, shot.spread, shot.attacker, shot.tick, shot.index, shot.pellet_count, shot.fixed_pattern)
+	return true
+
+
+## Whether [param native] can run a use whole ([method fire]).
+static func can_fire(native: Object) -> bool:
+	if _has_fire < 0:
+		_has_fire = 1 if native.has_method(&"fire") else 0  # perf-lint: allow dynamic_call asked once a process
+	return _has_fire == 1
+
+
+## The use's arithmetic in one call: its cone, [method aim]'s kick and pellets, then the bloom, [code]since_use[/code]
+## and the cone after it, all as [method GSWeaponHitscan._use] leaves them. False when refused, and nothing was changed.
+static func fire(h: Variant, out: GSWeaponOutcome, shot: GSShot, b: GSWeaponBallistics, rr: GSWeaponRecoilRules, ctx: GSWeaponContext) -> bool:
+	var row := recoil_row(h, b, rr, shot.weapon_id) if rr != null else PackedFloat64Array()
+	var r: PackedFloat64Array = h._native.call(&"fire", h.state, h._native_posture(ctx), row, shot.direction, shot.attacker, shot.index, shot.pellet_count, shot.fixed_pattern, shot.pellets)  # perf-lint: allow dynamic_call one call for a whole use
+	if r.size() < 7:
+		return false
+	shot.spread = r[0]
+	h._shown = r[1]
+	if rr != null:
+		out.recoil = Vector2(r[2], r[3])
+		out.recoil_recovery = b.recoil_recovery * rr.recovery
+		out.recoil_signed = true
+		shot.direction = Vector3(r[4], r[5], r[6])
 	return true
 
 

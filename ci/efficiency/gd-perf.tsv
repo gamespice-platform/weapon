@@ -14,7 +14,7 @@ addons/gs_weapon/behaviour/gs_weapon_hitscan.gd::_posture_provided::dynamic_call
 addons/gs_weapon/behaviour/gs_weapon_hitscan.gd::_rules_object::dynamic_call	1
 addons/gs_weapon/behaviour/gs_weapon_hitscan.gd::_steady_keep::alloc	1
 addons/gs_weapon/behaviour/gs_weapon_hitscan.gd::_tick::dynamic_call	2
-addons/gs_weapon/behaviour/gs_weapon_hitscan.gd::_use::dynamic_call	7
+addons/gs_weapon/behaviour/gs_weapon_hitscan.gd::_use::dynamic_call	3
 addons/gs_weapon/behaviour/gs_weapon_hitscan.gd::describe::untyped_array	1
 addons/gs_weapon/behaviour/gs_weapon_hitscan.gd::idle_row::dynamic_call	2
 addons/gs_weapon/behaviour/gs_weapon_hitscan.gd::rest_tick::dynamic_call	1
@@ -192,7 +192,6 @@ addons/gs_weapon/runtime/gs_weapon_arsenal.gd::describe::untyped_array	1
 addons/gs_weapon/runtime/gs_weapon_arsenal.gd::give::string_build	2
 addons/gs_weapon/runtime/gs_weapon_arsenal.gd::idle_batch_add::untyped_array	1
 addons/gs_weapon/runtime/gs_weapon_arsenal.gd::idle_tick::dynamic_call	1
-addons/gs_weapon/runtime/gs_weapon_arsenal.gd::is_idle_for::string_build	1
 addons/gs_weapon/runtime/gs_weapon_arsenal.gd::restore::untyped_array	1
 addons/gs_weapon/runtime/gs_weapon_arsenal.gd::snapshot::untyped_array	1
 addons/gs_weapon/runtime/gs_weapon_arsenal_carry.gd::<members>::untyped_array	1
