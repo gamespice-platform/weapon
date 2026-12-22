@@ -393,3 +393,52 @@ func _test_lane_push() -> void:
 	_check(table.writes == before, "an arsenal nothing wrote to pushes nothing", str(table.writes - before))
 	_check(a.lane_push(table, 0, true) and table.writes == before + 1, "a new row is written when asked")
 	_done()
+
+
+## Reloads one random weapon in an arsenal fed to gs-sim and in one left to the script, and compares every step.
+func _test_native_reload() -> void:
+	_section("native_reload")
+	var table: Object = ClassDB.instantiate(&"GSSimPlayerState") if ClassDB.class_exists(&"GSSimPlayerState") else null
+	if table == null or not table.has_method(&"write_feed"):
+		print("  (no GSSimPlayerState API 10 loaded: the script reload only)")
+		_done()
+		return
+	var row: int = table.call(&"add", 1)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 89
+	var bad := ""
+	var filled := 0
+	for trial: int in 60:
+		var cat := _catalogue()
+		var def := cat.get_def(&"pistol")
+		def.reload_per_round = rng.randi_range(0, 1) == 1
+		def.infinite_reserve = rng.randi_range(0, 3) == 0
+		def.magazine = rng.randi_range(1, 9)
+		def.reload_ticks = rng.randi_range(1, 12)
+		var reserve := rng.randi_range(0, 12)
+		var logs: Array[PackedStringArray] = []
+		for native: bool in [true, false]:
+			var a := _arsenal(cat)
+			a.give(&"pistol")
+			a.select(2, 0)
+			_drive(a, 0, 1, false)
+			if native:
+				a.lane_push(table, row, true)
+				if trial == 0:
+					_check(a._feeds, "the table takes feeds")
+			a.current().magazine = 0
+			a._ammo.set_count(def.ammo_type, reserve)
+			var out := PackedStringArray()
+			a.reload_finished.connect(func(s: int, m: int) -> void: out.append("done %d %d" % [s, m]))
+			a.ammo_changed.connect(func(k: StringName, n: int) -> void: out.append("ammo %s %d" % [k, n]))
+			a.begin_reload(0)
+			for t: int in 160:
+				a._advance_reload(t)
+				out.append("%d %d %d %s" % [a.current().magazine, a._ammo.count(def.ammo_type), a._reload_done_tick, a.is_reloading()])
+			filled += a.current().magazine
+			logs.append(out)
+			_drop(a)
+		if logs[0] != logs[1] and bad == "":
+			bad = "trial %d" % trial
+	_check(bad == "" and filled > 0, "gs-sim fills a magazine as the script does, round for round", bad)
+	_done()

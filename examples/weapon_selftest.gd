@@ -56,6 +56,7 @@ func _run_sections() -> void:
 	_test_revision()
 	_test_held_changed()
 	_test_lane_push()
+	_test_native_reload()
 	_test_rig_face()
 	_test_regive()
 	_test_reloading()

@@ -140,5 +140,6 @@ extends RefCounted
 ## 86: [method GSWeaponArsenal.cooling_clock] and [method GSWeaponArsenal.cooling_lent_declined]: gs-sim's [code]GSSimPlayerState[/code] (API 5) also counts a cooling loan's held ticks ([member GSWeaponArsenal.clock_loans]), so a host skips [method GSWeaponArsenal.cooling_lent_tick] until something is due. Additive. OLDEST stays 1.
 ## 87: [method GSWeaponArsenal.set_wide_lanes] (default off): [method GSWeaponArsenal.lane_for] also answers idle for the tick a trigger comes up and for a trigger held through a pending switch, and cooling for a held BURST trigger between its shots. Additive. OLDEST stays 1.
 ## 88: [method GSWeaponArsenal.lane_push] tells a table with a [code]lane_stale[/code] (gs-sim's [code]GSSimPlayerState[/code], API 9) when the row it wrote is out of date, so a host pushes only the rows that table names and asks no arsenal each tick. Additive. OLDEST stays 1.
-const LEVEL := 88
+## 89: [member GSWeaponArsenal.native_reload] (default on): gs-sim's [code]GSSimPlayerState[/code] (API 10) works out the rounds a finished reload puts in and the next round's tick, for an arsenal [method GSWeaponArsenal.lane_push] gave a row there. Same rounds, signals and ticks. Additive. OLDEST stays 1.
+const LEVEL := 89
 const OLDEST := 1

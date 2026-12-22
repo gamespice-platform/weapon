@@ -209,6 +209,7 @@ func lane_push(table: Object, row: int, always: bool = false) -> bool:
 	if _revision_box[2] != table:
 		_revision_box[2] = table
 		_lane_tells = table.has_method(&"lane_stale")  # perf-lint: allow dynamic_call once per table; an older gs-sim has no lane_stale
+		_feeds = table.has_method(&"write_feed")  # perf-lint: allow dynamic_call once per table; an older gs-sim has no write_feed
 	_revision_box[3] = row
 	_revision_box[1] = _lane_tells
 	return table.call(&"write_lane", row, lane_row)  # perf-lint: allow dynamic_call only when a value changed; gs-sim may be absent
