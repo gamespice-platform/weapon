@@ -510,7 +510,8 @@ func cooling_clock(tick: int) -> int:
 	if not _lent_clock:
 		return tick
 	var mode := current().fire_mode()
-	var due := _next_use_tick if mode == GSWeaponDef.Fire.AUTO or mode == GSWeaponDef.Fire.HOLD else 0x7fffffff
+	var fires := mode == GSWeaponDef.Fire.AUTO or mode == GSWeaponDef.Fire.HOLD or _burst_left > 0
+	var due := _next_use_tick if fires else 0x7fffffff
 	if _reloading and _reload_done_tick >= 0:
 		due = mini(due, _reload_done_tick)
 	return mini(due, _buffer_until + 1) if _buffer_until >= 0 else due

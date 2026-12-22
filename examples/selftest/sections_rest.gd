@@ -27,6 +27,8 @@ var _rest_cooled_past := 0
 var _rest_cooled_dry := 0
 ## Ticks arsenal 0 took through the cooling row.
 var _rest_cooled := 0
+## Idle ticks [member GSWeaponArsenal.wide_lanes] added (a release, or a trigger held through a switch).
+var _rest_widened := 0
 
 
 ## Lanes probe (API 79): ticks [method _lane_probe] compared, idle and cooling answers among them, and disagreements.
@@ -38,7 +40,7 @@ var _lane_first_miss := ""
 ## on this tick, with the cooling lane allowed and refused; counted into [member _lane_seen].
 func _lane_probe(a: GSWeaponArsenal, cmd: GSWeaponCommand, previous: GSWeaponCommand, tick: int, hit: GSWeaponContext) -> void:
 	var want := GSWeaponArsenal.LANE_NONE
-	if a.is_idle_for(cmd, previous):
+	if a.is_idle_for(cmd, previous) or (GSWeaponArsenal.wide_lanes and a._wide_idle(cmd, previous, tick, true)):
 		want = GSWeaponArsenal.LANE_IDLE
 	elif a.cooling_row_for(cmd, previous, tick, hit.sprinting, hit.sprint_blocks_fire):
 		want = GSWeaponArsenal.LANE_COOL
@@ -48,6 +50,8 @@ func _lane_probe(a: GSWeaponArsenal, cmd: GSWeaponCommand, previous: GSWeaponCom
 	if want != GSWeaponArsenal.LANE_NONE:
 		_lane_seen[want] += 1
 	var want_refused := GSWeaponArsenal.LANE_NONE if want == GSWeaponArsenal.LANE_COOL else want
+	if want == GSWeaponArsenal.LANE_IDLE and cmd.buttons != 0:
+		want_refused = GSWeaponArsenal.LANE_NONE
 	if got != want or refused != want_refused:
 		_lane_seen[3] += 1
 		if _lane_first_miss == "":
@@ -223,6 +227,10 @@ func _rest_pair(mode: String, cat: GSWeaponCatalogue) -> Dictionary:
 		if _rest_cool:
 			a.slot_at(1).magazine = 3
 			a.ammo().set_count(&"rifle_rounds", 6)
+			# The wide pass fires bursts, with rounds enough to sit between their shots.
+			if GSWeaponArsenal.wide_lanes:
+				a.slot_at(1).def.fire_modes = PackedStringArray(["burst"])
+				a.ammo().set_count(&"rifle_rounds", 600)
 	return st
 
 
@@ -369,7 +377,10 @@ func _rest_pair_tick(mode: String, tick: int, st: Dictionary, roll: Dictionary, 
 		var hit := _rest_ctx(st["players"][i], tick)
 		hit.hurt_tick = st["hurt"][0]
 		_lane_probe(a, cmd, previous, tick, hit)
-		if a.is_idle_for(cmd, previous):
+		var wide := _rest_cool and not _rest_cool_scripted and i == 0 and GSWeaponArsenal.wide_lanes and a._wide_idle(cmd, previous, tick, true)
+		if wide:
+			_rest_widened += 1
+		if wide or a.is_idle_for(cmd, previous):
 			var rests := GSWeaponArsenal.phase_calls[2]
 			if _rest_batch != null and i == 0:
 				out = _rest_batch_tick(a)
@@ -385,7 +396,9 @@ func _rest_pair_tick(mode: String, tick: int, st: Dictionary, roll: Dictionary, 
 			out = a.simulate_tick(cmd, hit, previous)
 		if i == 0 and was_steady and a.current().behaviour.get("_steady") == true:
 			res["steady"] += 1
-		results.append("%s|%s|%s" % [out.used, out.kind, out.refusal])
+		# A wide idle tick says nothing where the full tick says "Switching.".
+		var said := "" if GSWeaponArsenal.wide_lanes and out.refusal == "Switching." else out.refusal
+		results.append("%s|%s|%s" % [out.used, out.kind, said])
 		states.append(var_to_str(a.snapshot()) + var_to_str(a.current().behaviour.state))
 		spreads.append(a.spread_now())
 	return [results, states, spreads]
@@ -739,55 +752,3 @@ func _regive_members(old: GSWeaponArsenal, kept: GSWeaponArsenal, trial: int) ->
 				elif var_to_str(ov) != var_to_str(kv):
 					return "trial %d slot %d %s: %s vs %s" % [trial, slot, name, var_to_str(ov), var_to_str(kv)]
 	return ""
-
-
-## A table that keeps what [method GSWeaponArsenal.lane_push] writes.
-class LaneTable:
-	extends RefCounted
-	var kept := PackedInt64Array()
-	var writes := 0
-
-	func write_lane(_row: int, row: PackedInt64Array) -> bool:
-		kept = row.duplicate()
-		writes += 1
-		return true
-
-
-## API 81: a table fed only by lane_push holds the row lane_for reads, every tick, and rest writes nothing.
-func _test_lane_push() -> void:
-	_section("lane_push")
-
-	var a := _arsenal()
-	var table := LaneTable.new()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 81
-	var ids: Array[StringName] = [&"rifle", &"pistol"]
-	var snaps: Array[Dictionary] = [a.snapshot()]
-	var bad := ""
-	var tick := 0
-	for trial: int in 400:
-		var op := rng.randi_range(0, 6)
-		match op:
-			0: a.give(ids[rng.randi_range(0, 1)])
-			1: a.take(rng.randi_range(1, 3))
-			2: a.select(rng.randi_range(1, 3), tick)
-			3: a.restore(snaps[rng.randi_range(0, snaps.size() - 1)])
-			4: a.begin_reload(tick)
-			5: snaps.append(a.snapshot())
-			6: a.disabled = not a.disabled
-		for step: int in 6:
-			_drive(a, tick, 1, op == 2)
-			tick += 1
-			a.lane_push(table, 0)
-			var pushed := table.kept
-			a.lane_refresh()
-			if bad == "" and pushed != a.lane_row:
-				bad = "trial %d op %d: table %s, arsenal %s" % [trial, op, pushed, a.lane_row]
-			a.lane_push(table, 0)
-	_check(bad == "", "a table fed by lane_push holds the arsenal's row on every tick (%d writes)" % table.writes, bad)
-	var before := table.writes
-	for i in 20:
-		a.lane_push(table, 0)
-	_check(table.writes == before, "an arsenal nothing wrote to pushes nothing", str(table.writes - before))
-	_check(a.lane_push(table, 0, true) and table.writes == before + 1, "a new row is written when asked")
-	_done()

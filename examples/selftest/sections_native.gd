@@ -24,7 +24,7 @@ func _test_native_tick() -> void:
 		# The case checks, twice each rest stream's (the bridge check but for explicit_still, the skip, the steady skip of
 		# a cone mode) and the streams' agreement (the native tick, then the idle row), and the missing-class fallback.
 		# Then the idle gate's four, the batch streams', the framed tick's two, the seeded uses' three and the recoil posture's one.
-		for i in range(4 + 1 + (_MODES.size() * 2 - 1 + _CONE_MODES.size() + 1) * 2 + 1 + 4 + _batch_stream_checks() + 2 + 3 + 1 + _cooling_stream_checks()):
+		for i in range(_wide_stream_checks() + 4 + 1 + (_MODES.size() * 2 - 1 + _CONE_MODES.size() + 1) * 2 + 1 + 4 + _batch_stream_checks() + 2 + 3 + 1 + _cooling_stream_checks()):
 			_check(true, "skip: GSSimWeaponSpread not loaded")
 		_done()
 		return
@@ -91,6 +91,7 @@ func _test_native_tick() -> void:
 	_check_idle_gate(native_was)
 	_check_native_batch_streams(native_was)
 	_check_native_cooling_streams(native_was)
+	_check_wide_streams(native_was)
 	_check_tick_framed(native_was)
 	_check_native_use(native_was)
 	_check_recoil_posture()
@@ -266,6 +267,42 @@ func _check_native_cooling_streams(native_was: bool) -> void:
 		_check(_rest_cooled > 300, "the cooling row took many held-trigger ticks (%d, %s)" % [_rest_cooled, how])
 		_check(_rest_cooled_past - _rest_cooled_dry > 50, "held SEMI ticks past the cadence took the cooling row too (%d, %s)" % [_rest_cooled_past - _rest_cooled_dry, how])
 		_check(_rest_cooled_dry > 50, "held dry AUTO ticks past the cadence took it, clicking dry alike (%d, %s)" % [_rest_cooled_dry, how])
+
+
+## The cooling row streams with [member GSWeaponArsenal.wide_lanes] on and a burst rifle (API 87): a release, a trigger held
+## through a switch and a held burst taken by the lanes leave what the full context tick leaves.
+func _check_wide_streams(native_was: bool) -> void:
+	if not GSWeaponArsenal.set_wide_lanes(true):
+		for i in range(_wide_stream_checks()):
+			_check(true, "skip: this GSSimWeaponLanes has no wide lanes")
+		return
+	_rest_native = true
+	_rest_cool = true
+	_rest_row = true
+	_rest_cooled = 0
+	_rest_widened = 0
+	var misses := _lane_seen[3]
+	var all_same := true
+	var detail := ""
+	for mode: String in _MODES:
+		var res := _rest_stream(mode)
+		if not res["same"] or not res["spread_same"]:
+			all_same = false
+			detail = res["detail"]
+	_rest_row = false
+	_rest_cool = false
+	_rest_native = false
+	GSWeaponHitscan.native_tick = native_was
+	GSWeaponHitscan.steady_skip = true
+	var _off := GSWeaponArsenal.set_wide_lanes(false)
+	_check(all_same, "the rest streams agree with the wide lanes on one arsenal: outcomes, snapshots, state and cone", detail)
+	_check(_rest_widened > 100 and _rest_cooled > 300, "the wide lanes took many ticks (%d idle, %d cooling)" % [_rest_widened, _rest_cooled])
+	_check(_lane_seen[3] == misses, "lane_for agreed with the script on every wide tick", _lane_first_miss)
+
+
+## The checks [method _check_wide_streams] makes: the row streams' and its three.
+func _wide_stream_checks() -> int:
+	return _MODES.size() * 2 - 1 + _CONE_MODES.size() + 3
 
 
 ## The checks [method _check_native_cooling_streams] makes: the row pass's streams (as the row streams) and its four,

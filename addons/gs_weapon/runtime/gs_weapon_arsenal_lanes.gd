@@ -13,7 +13,11 @@ func is_idle_for(command: GSWeaponCommand, previous: GSWeaponCommand, tick: int 
 
 	if previous != null and previous.buttons != 0:
 		return false
+	return _idle_rest(tick)
 
+
+## [method is_idle_for] past the command: nothing timed or under way, and a weapon whose tick reads no context.
+func _idle_rest(tick: int) -> bool:
 	var waiting := tick >= 0 and tick < lane_row[LANE_WAIT_UNTIL]
 	if (not waiting and (_switch_done_tick >= 0 or _reloading)) or _burst_left > 0 or _charge_started >= 0 or _buffer_until >= 0:
 		return false
@@ -50,18 +54,22 @@ func cooling_row_for(command: GSWeaponCommand, previous: GSWeaponCommand, tick: 
 	if (command.slot > 0 and command.slot != _current) or previous == null \
 			or not previous.is_pressed(GSWeaponCommand.BUTTON_ATTACK) or (sprinting and blocks_fire):
 		return false
-	if _charge_started >= 0 or _burst_left > 0:
+	if _charge_started >= 0 or (_burst_left > 0 and not wide_lanes):
 		return false
 	var slot := current()
 	if slot == null:
 		return false
 	var mode := slot.fire_mode()
-	if mode == GSWeaponDef.Fire.CHARGE or mode == GSWeaponDef.Fire.BURST:
+	if mode == GSWeaponDef.Fire.BURST:
+		# API 87: a held trigger starts no burst, and one under way fires its next shot when the cadence is up.
+		if not wide_lanes or (_burst_left > 0 and tick >= _next_use_tick):
+			return false
+	elif mode == GSWeaponDef.Fire.CHARGE or _burst_left > 0:
 		return false
 	# Past the cadence a held one-per-press trigger with no live fire buffer still cools (API 76): _advance_use's
 	# default arm then fires only on a buffered press, and refuses with _idle_nothing as inside the cadence. A held
 	# AUTO or HOLD trigger cools there only dry (API 77, [method _dry_held]).
-	if tick >= _next_use_tick:
+	elif tick >= _next_use_tick:
 		if mode == GSWeaponDef.Fire.AUTO or mode == GSWeaponDef.Fire.HOLD:
 			if not _dry_held(slot, tick):
 				return false
@@ -85,8 +93,13 @@ static var lane_misses: int = 0
 const _LANES_CLASS := &"GSSimWeaponLanes"
 static var _lanes_native: Object = null
 static var _lanes_present: int = -1
+## API 87: whether the lanes also take three ticks that fire nothing: the one a trigger comes up on, a trigger held through
+## a pending switch, and a held BURST trigger between its shots. Set it with [method set_wide_lanes].
+static var wide_lanes := false
+## Per behaviour script: whether nothing in its chain hears the trigger come up ([method GSWeaponBehaviour.release]).
+static var _deaf_by_script: Dictionary = {}  # perf-lint: allow untyped_array Script -> bool cache, read on release ticks only
 ## Per behaviour script: its [method GSWeaponBehaviour.tick_needs_context_posed] when that is the stock cached answer, or -1
-## when a script in its chain overrides either needs method (so the kernel hands that case back to the script).
+## when a script in its chain overrides either needs method or listens for the release (so the kernel hands that case back to the script).
 static var _posed_by_script: Dictionary = {}  # perf-lint: allow untyped_array Script -> int cache, read once per revision bump
 
 
@@ -114,11 +127,36 @@ func lane_for(command: GSWeaponCommand, previous: GSWeaponCommand, tick: int, sp
 
 
 func _lane_script(command: GSWeaponCommand, previous: GSWeaponCommand, tick: int, sprinting: bool, blocks_fire: bool, cool_ok: bool) -> int:
-	if is_idle_for(command, previous, tick):
+	if is_idle_for(command, previous, tick) or (wide_lanes and _wide_idle(command, previous, tick, cool_ok)):
 		return LANE_IDLE
 	if cool_ok and cooling_row_for(command, previous, tick, sprinting, blocks_fire):
 		return LANE_COOL
 	return LANE_NONE
+
+
+## The two [member wide_lanes] ticks that are idle ones: the trigger comes up on a behaviour that does not listen, or is held
+## (or pressed) through a switch not yet due, which [method simulate_tick] answers before it reads the trigger.
+func _wide_idle(command: GSWeaponCommand, previous: GSWeaponCommand, tick: int, cool_ok: bool) -> bool:
+	if not _ready_for_use or disabled or (command.slot > 0 and command.slot != _current):
+		return false
+	if command.buttons == GSWeaponCommand.BUTTON_ATTACK:
+		return cool_ok and _switch_done_tick >= 0 and tick < lane_row[LANE_WAIT_UNTIL] and _idle_rest(tick)
+	if command.buttons != 0 or previous == null or previous.buttons != GSWeaponCommand.BUTTON_ATTACK:
+		return false
+	var slot := current()
+	return slot != null and _deaf_to_release(slot.behaviour) and _idle_rest(tick)
+
+
+## Sets [member wide_lanes] (API 87) here and in gs-sim's kernel; whether it took. A gs-sim without them keeps it off. A
+## table given [method lane_rules] before needs them again.
+static func set_wide_lanes(on: bool) -> bool:
+	if _lanes_ready():
+		if ClassDB.class_has_method(_LANES_CLASS, &"set_wide"):
+			_lanes_native.call(&"set_wide", on)  # perf-lint: allow dynamic_call cvar change only; gs-sim may be absent
+		else:
+			on = false
+	wide_lanes = on
+	return on
 
 
 static func _lanes_ready() -> bool:
@@ -166,10 +204,12 @@ func lane_push(table: Object, row: int, always: bool = false) -> bool:
 	return table.call(&"write_lane", row, lane_row)  # perf-lint: allow dynamic_call only when a value changed; gs-sim may be absent
 
 
-## Hands [param table] the fire modes and buttons its lanes are judged by, once per table.
+## Hands [param table] the fire modes and buttons its lanes are judged by, once per table and after [method set_wide_lanes].
 static func lane_rules(table: Object) -> void:
 	table.call(&"set_lane_rules", GSWeaponCommand.BUTTON_ATTACK, COOLING_REFUSED, GSWeaponDef.Fire.CHARGE,  # perf-lint: allow dynamic_call once per table; gs-sim may be absent
 			GSWeaponDef.Fire.BURST, GSWeaponDef.Fire.AUTO, GSWeaponDef.Fire.HOLD)
+	if ClassDB.class_has_method(table.get_class(), &"set_lane_wide"):
+		table.call(&"set_lane_wide", wide_lanes)  # perf-lint: allow dynamic_call once per table; gs-sim may be absent
 
 
 static func _posed_needs(b: GSWeaponBehaviour) -> int:
@@ -180,17 +220,35 @@ static func _posed_needs(b: GSWeaponBehaviour) -> int:
 	if known != null:
 		return int(known)
 	var needs := 1 if b.tick_needs_context_posed() else 0
+	if not _deaf_to_release(b) or _overrides(script, &"tick_needs_context", &"tick_needs_context_posed"):
+		needs = -1
+	_posed_by_script[script] = needs
+	return needs
+
+
+static func _deaf_to_release(b: GSWeaponBehaviour) -> bool:
+	var script := b.get_script() as Script
+	if script == null:
+		return false
+	var known: Variant = _deaf_by_script.get(script)
+	if known == null:
+		known = not _overrides(script, &"_release", &"release")
+		_deaf_by_script[script] = known
+	return known
+
+
+## Whether [param script] or a base of it, short of the stock behaviour and hitscan, defines either method.
+static func _overrides(script: Script, one: StringName, other: StringName) -> bool:
 	var walk := script
 	while walk != null:
 		var file := walk.resource_path.get_file()
 		if file != "gs_weapon_behaviour.gd" and file != "gs_weapon_hitscan.gd":
 			for method in walk.get_script_method_list():
 				var m: String = method["name"]
-				if m == "tick_needs_context" or m == "tick_needs_context_posed":
-					needs = -1
+				if m == one or m == other:
+					return true
 		walk = walk.get_base_script()
-	_posed_by_script[script] = needs
-	return needs
+	return false
 
 
 ## Whether [method _try_use] on [param slot] at [param tick] would only click dry (API 77): it cannot pay, no reload
