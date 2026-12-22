@@ -52,6 +52,8 @@ const LANE_LEN := 15
 ## packed row a native lane check reads in one call. Columns 0 to 9 are written by the fields' setters; 10 to 14 by
 ## [method GSWeaponArsenal.lane_refresh], stamped with [method revision]. The fields stay the truth. Read it, never keep it.
 var lane_row: PackedInt64Array = PackedInt64Array([0, 0, 0, -1, 0, 0, -1, -1, 0, 0, -1, 0, 0, -1, 0])
+## Whether [member lane_row] was written since [method lane_push] last handed it over.
+var _lane_dirty: bool = true
 
 @export_group("Simulation")
 
@@ -95,6 +97,7 @@ var idle_posture: Callable = Callable():
 	set(value):
 		idle_posture = value
 		lane_row[LANE_POSTURE_VALID] = 1 if value.is_valid() else 0
+		_lane_dirty = true
 		_derive_idle_still()
 
 ## Whether the carrier's posture is the settled one (speed 0, grounded, not crouched, sliding, wall running, sprinting or
@@ -154,6 +157,7 @@ var ammo_types: GSWeaponAmmoTypes = null
 	set(value):
 		disabled = value
 		lane_row[LANE_DISABLED] = 1 if value else 0
+		_lane_dirty = true
 
 ## True on the machine that decides; handed to every [GSWeaponContext]. A behaviour applies nothing when false
 ## and GameSpice Combat resolves no damage; a client still runs everything, for prediction.
@@ -169,6 +173,7 @@ var _current: int = 0:
 		_current = value
 		lane_row[LANE_CURRENT] = value
 		lane_row[LANE_SLOT_REV] = -1
+		_lane_dirty = true
 		held_changed.emit()
 var _previous: int = 0
 
@@ -177,12 +182,14 @@ var _buffer_until: int = -1:
 	set(value):
 		_buffer_until = value
 		lane_row[LANE_BUFFER_UNTIL] = value
+		_lane_dirty = true
 
 ## Tick the current weapon may next be used on.
 var _next_use_tick: int = 0:
 	set(value):
 		_next_use_tick = value
 		lane_row[LANE_NEXT_USE] = value
+		_lane_dirty = true
 
 ## Switching: the slot being switched to, and the tick the switch completes on.
 var _switch_to: int = 0
@@ -190,6 +197,7 @@ var _switch_done_tick: int = -1:
 	set(value):
 		_switch_done_tick = value
 		lane_row[LANE_SWITCH_DONE] = value
+		_lane_dirty = true
 var _holstering: bool = false
 
 ## Reloading: the tick the reload (or the next round of it) completes on.
@@ -198,18 +206,21 @@ var _reloading: bool = false:
 	set(value):
 		_reloading = value
 		lane_row[LANE_RELOADING] = 1 if value else 0
+		_lane_dirty = true
 
 ## Burst: uses left in the burst, and the tick the next one is due.
 var _burst_left: int = 0:
 	set(value):
 		_burst_left = value
 		lane_row[LANE_BURST_LEFT] = value
+		_lane_dirty = true
 
 ## Charge: the tick the use button went down on. -1 when it is not down.
 var _charge_started: int = -1:
 	set(value):
 		_charge_started = value
 		lane_row[LANE_CHARGE_STARTED] = value
+		_lane_dirty = true
 var _charge_announced: bool = false
 
 ## Ticks the use button has been held, for a HOLD weapon.
@@ -225,6 +236,7 @@ var _ready_for_use: bool = false:
 	set(value):
 		_ready_for_use = value
 		lane_row[LANE_READY] = 1 if value else 0
+		_lane_dirty = true
 
 
 ## [param authored_ticks] off [param def] as a count at [member tick_rate]. Public so a layer over the arsenal

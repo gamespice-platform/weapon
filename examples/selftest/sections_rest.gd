@@ -739,3 +739,55 @@ func _regive_members(old: GSWeaponArsenal, kept: GSWeaponArsenal, trial: int) ->
 				elif var_to_str(ov) != var_to_str(kv):
 					return "trial %d slot %d %s: %s vs %s" % [trial, slot, name, var_to_str(ov), var_to_str(kv)]
 	return ""
+
+
+## A table that keeps what [method GSWeaponArsenal.lane_push] writes.
+class LaneTable:
+	extends RefCounted
+	var kept := PackedInt64Array()
+	var writes := 0
+
+	func write_lane(_row: int, row: PackedInt64Array) -> bool:
+		kept = row.duplicate()
+		writes += 1
+		return true
+
+
+## API 81: a table fed only by lane_push holds the row lane_for reads, every tick, and rest writes nothing.
+func _test_lane_push() -> void:
+	_section("lane_push")
+
+	var a := _arsenal()
+	var table := LaneTable.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 81
+	var ids: Array[StringName] = [&"rifle", &"pistol"]
+	var snaps: Array[Dictionary] = [a.snapshot()]
+	var bad := ""
+	var tick := 0
+	for trial: int in 400:
+		var op := rng.randi_range(0, 6)
+		match op:
+			0: a.give(ids[rng.randi_range(0, 1)])
+			1: a.take(rng.randi_range(1, 3))
+			2: a.select(rng.randi_range(1, 3), tick)
+			3: a.restore(snaps[rng.randi_range(0, snaps.size() - 1)])
+			4: a.begin_reload(tick)
+			5: snaps.append(a.snapshot())
+			6: a.disabled = not a.disabled
+		for step: int in 6:
+			_drive(a, tick, 1, op == 2)
+			tick += 1
+			a.lane_push(table, 0)
+			var pushed := table.kept
+			a.lane_refresh()
+			if bad == "" and pushed != a.lane_row:
+				bad = "trial %d op %d: table %s, arsenal %s" % [trial, op, pushed, a.lane_row]
+			a.lane_push(table, 0)
+	_check(bad == "", "a table fed by lane_push holds the arsenal's row on every tick (%d writes)" % table.writes, bad)
+	var before := table.writes
+	for i in 20:
+		a.lane_push(table, 0)
+	_check(table.writes == before, "an arsenal nothing wrote to pushes nothing", str(table.writes - before))
+	_check(a.lane_push(table, 0, true) and table.writes == before + 1, "a new row is written when asked")
+	_done()

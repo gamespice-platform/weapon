@@ -132,5 +132,6 @@ extends RefCounted
 ## 78: [member GSWeaponPickupView.screen_limit_y] (0.78): the drop prompt slides up the screen, at its own depth, when its weapon projects into the bottom HUD strip, so it never draws over the vitals. 1 turns it off. OLDEST stays 1.
 ## 79: [method GSWeaponArsenal.lane_for] answers [method GSWeaponArsenal.is_idle_for] and [method GSWeaponArsenal.cooling_row_for] in one call, from [member GSWeaponArsenal.lane_row] (kept on every state write) through GameSpice Sim's GSSimWeaponLanes when loaded; [member GSWeaponArsenal.native_lanes] 0 is the script, 2 checks both. A fire mode change moves [method GSWeaponArsenal.revision]. OLDEST stays 1.
 ## 80: [signal GSWeaponArsenal.held_changed]: what [method GSWeaponArsenal.current_def] answers may have changed, so a host keeps the weapon in hand in a native row by writing it on the change instead of asking every tick. Additive. OLDEST stays 1.
-const LEVEL := 80
+## 81: [method GSWeaponArsenal.lane_push] writes [member GSWeaponArsenal.lane_row] into a player's row of gs-sim's [code]GSSimPlayerState[/code] when it changed, and [method GSWeaponArsenal.lane_rules] hands that table the rules, so one native call answers every player's lane. Additive. OLDEST stays 1.
+const LEVEL := 81
 const OLDEST := 1

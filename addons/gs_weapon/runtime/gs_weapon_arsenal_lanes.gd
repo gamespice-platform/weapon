@@ -142,6 +142,7 @@ static func _lanes_ready() -> bool:
 ## and stamps them with [method revision]. [method lane_for] calls it when the revision has moved.
 func lane_refresh() -> void:
 	var slot := current()
+	_lane_dirty = true
 	lane_row[LANE_SLOT_REV] = int(_revision_box[0])
 	if slot == null or slot.behaviour == null:
 		lane_row[LANE_HAS_SLOT] = 0
@@ -153,6 +154,24 @@ func lane_refresh() -> void:
 	lane_row[LANE_MODE] = slot.fire_mode()
 	lane_row[LANE_CAN_PAY] = 1 if _can_pay(slot) else 0
 	lane_row[LANE_NEEDS_POSED] = _posed_needs(slot.behaviour)
+
+
+## Writes [member lane_row] into player row [param row] of [param table] (gs-sim's [code]GSSimPlayerState[/code], API 2)
+## when it changed since the last call, its slot columns current; whether it did. [param always] for a table that does
+## not have the row yet.
+func lane_push(table: Object, row: int, always: bool = false) -> bool:
+	if lane_row[LANE_SLOT_REV] != _revision_box[0]:
+		lane_refresh()
+	elif not _lane_dirty and not always:
+		return false
+	_lane_dirty = false
+	return table.call(&"write_lane", row, lane_row)  # perf-lint: allow dynamic_call only when a value changed; gs-sim may be absent
+
+
+## Hands [param table] the fire modes and buttons its lanes are judged by, once per table.
+static func lane_rules(table: Object) -> void:
+	table.call(&"set_lane_rules", GSWeaponCommand.BUTTON_ATTACK, COOLING_REFUSED, GSWeaponDef.Fire.CHARGE,  # perf-lint: allow dynamic_call once per table; gs-sim may be absent
+			GSWeaponDef.Fire.BURST, GSWeaponDef.Fire.AUTO, GSWeaponDef.Fire.HOLD)
 
 
 static func _posed_needs(b: GSWeaponBehaviour) -> int:
