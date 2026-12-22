@@ -29,6 +29,8 @@ var _rest_cooled_dry := 0
 var _rest_cooled := 0
 ## Idle ticks [member GSWeaponArsenal.wide_lanes] added (a release, or a trigger held through a switch).
 var _rest_widened := 0
+## Short idle gaps between commands, set for the wide pass only.
+var _rest_short_gaps := false
 
 
 ## Lanes probe (API 79): ticks [method _lane_probe] compared, idle and cooling answers among them, and disagreements.
@@ -243,7 +245,7 @@ func _rest_stream(mode: String) -> Dictionary:
 	var skip: GSWeaponArsenal = st["arsenals"][0]
 	var plain: GSWeaponArsenal = st["arsenals"][1]
 	plain.idle_rest_skip = false
-	if mode != "explicit_still":
+	if mode != "explicit_still" and not _rest_short_gaps:
 		_check(skip.idle_still.is_valid() and plain.idle_still.is_valid(), "%s: binding the bridge's posture_for derives idle_still" % mode)
 
 	var rng := RandomNumberGenerator.new()
@@ -289,7 +291,9 @@ func _rest_stream(mode: String) -> Dictionary:
 	GSWeaponArsenal.phase_timers = timers
 	# A kept cone skips too, through the steady skip's fixed point for the settled posture. The native tick keeps no
 	# fixed point, so a native cone carrier takes every tick.
-	if _rest_native and mode in _CONE_MODES:
+	if _rest_short_gaps:
+		pass  # This round only counts releases and compares; the usual round made the per-stream checks.
+	elif _rest_native and mode in _CONE_MODES:
 		_check(int(res["skipped"]) == 0, "%s native: a kept cone takes every tick, no rest skip" % mode, str(res["skipped"]))
 		_check(int(res["steady"]) == 0, "%s native: and no steady skip" % mode, str(res["steady"]))
 	elif _rest_batch == null:
@@ -323,6 +327,9 @@ func _rest_roll(rng: RandomNumberGenerator, roll: Dictionary) -> void:
 		# The cooling streams hold the trigger long enough to sit between uses.
 		if _rest_cool and roll["buttons"] == GSWeaponCommand.BUTTON_ATTACK:
 			roll["command_left"] = rng.randi_range(1, 60)
+		# The wide pass is about releases and switches: short gaps, or there are too few of either to count.
+		if _rest_short_gaps and roll["buttons"] == 0 and roll["slot"] == 0:
+			roll["command_left"] = rng.randi_range(1, 4)
 	roll["command_left"] -= 1
 
 

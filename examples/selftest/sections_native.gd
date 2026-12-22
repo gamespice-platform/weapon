@@ -284,11 +284,15 @@ func _check_wide_streams(native_was: bool) -> void:
 	var misses := _lane_seen[3]
 	var all_same := true
 	var detail := ""
-	for mode: String in _MODES:
-		var res := _rest_stream(mode)
-		if not res["same"] or not res["spread_same"]:
-			all_same = false
-			detail = res["detail"]
+	# Twice: the usual streams rest long enough for the skips; short gaps give the releases the wide lanes need.
+	for short: bool in [false, true]:
+		_rest_short_gaps = short
+		for mode: String in _MODES:
+			var res := _rest_stream(mode)
+			if not res["same"] or not res["spread_same"]:
+				all_same = false
+				detail = res["detail"]
+	_rest_short_gaps = false
 	_rest_row = false
 	_rest_cool = false
 	_rest_native = false
