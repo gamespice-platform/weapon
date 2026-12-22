@@ -134,6 +134,8 @@ var _still_derived: bool = false
 
 ## The behaviour whose state [method GSWeaponArsenal.idle_lend] lent out, and what must not have moved since.
 var _lent: GSWeaponBehaviour = null
+## Whether that loan is [method GSWeaponArsenal.cooling_lend]'s.
+var _lent_cooling := false
 var _lent_epoch: int = -1
 var _lent_revision: int = -1
 

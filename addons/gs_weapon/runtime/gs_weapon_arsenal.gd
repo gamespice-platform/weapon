@@ -390,6 +390,16 @@ func idle_batch_add(entries: Array, k: int) -> GSWeaponOutcome:
 ## False exactly where [method idle_batch_add] answers null, or when the table refuses. The host then runs
 ## [code]run_spreads[/code] for each idle tick while [method idle_lent] holds; any other use takes the state back itself.
 func idle_lend(table: Object, row: int) -> bool:
+	return _lend_spread(table, row, false)
+
+
+## [method idle_lend] for a weapon inside its cadence with the trigger held: its spread state is lent the same way (no
+## rest: every tick runs), and [method cooling_lent_tick] does the rest of each tick while [method cooling_lent] holds.
+func cooling_lend(table: Object, row: int) -> bool:
+	return _lend_spread(table, row, true)
+
+
+func _lend_spread(table: Object, row: int, cooling: bool) -> bool:
 	idle_recall()
 	if phase_timers or not idle_posture.is_valid():
 		return false
@@ -400,11 +410,13 @@ func idle_lend(table: Object, row: int) -> bool:
 	var twin := behaviour.idle_native(spread_rules, crosshair_cone, tick_rate)
 	if twin == null:
 		return false
-	var rest_ok := idle_rest_skip and idle_still.is_valid() and not (crosshair_cone and spread_rules != null)
+	var rest_ok := not cooling and idle_rest_skip and idle_still.is_valid() and not (crosshair_cone and spread_rules != null)
 	if not behaviour.lend(table, row, twin, rest_ok, tick_rate):
 		return false
-	_held_ticks = 0
+	if not cooling:
+		_held_ticks = 0
 	_lent = behaviour
+	_lent_cooling = cooling
 	_lent_epoch = _Epoch.value
 	_lent_revision = _revision_box[0]
 	return true
@@ -413,6 +425,15 @@ func idle_lend(table: Object, row: int) -> bool:
 ## Whether the state [method idle_lend] lent is still out and still what an idle tick would use: no weapon number, slot
 ## or gate moved since.
 func idle_lent() -> bool:
+	return not _lent_cooling and _loan_holds()
+
+
+## [method idle_lent] for a [method cooling_lend] loan.
+func cooling_lent() -> bool:
+	return _lent_cooling and _loan_holds()
+
+
+func _loan_holds() -> bool:
 	return _lent != null and _lent._loan != null and _lent_epoch == _Epoch.value and _lent_revision == _revision_box[0] \
 			and not phase_timers and GSWeaponBehaviour.idle_gate == 1
 
@@ -462,6 +483,17 @@ func cooling_batch_add(entries: Array, k: int, tick: int) -> GSWeaponOutcome:
 	entries[n + 2] = behaviour
 	entries[n + 3] = k
 	entries[n + 4] = false
+	_cooling_tick = tick
+	_cooled(tick)
+	return _cooling_out(tick)
+
+
+## [method cooling_tick_row] while [method cooling_lent] holds: the arsenal's part of the tick, the spread state's being
+## the table's. Null (nothing done) when a reload finishes this tick: then call [method cooling_tick_row]. A tick the
+## table declines must run [method cooling_batch_declined].
+func cooling_lent_tick(tick: int) -> GSWeaponOutcome:
+	if _reloading and _reload_done_tick >= 0 and tick >= _reload_done_tick:
+		return null
 	_cooling_tick = tick
 	_cooled(tick)
 	return _cooling_out(tick)
