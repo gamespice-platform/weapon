@@ -16,14 +16,13 @@ extends RefCounted
 var _pools: Dictionary = {}
 var _caps: Dictionary = {}
 
-## The owning arsenal's change counter, a one-item Array shared with it (empty: none). Bumped by every call that
+## The owning arsenal's change counter, an Array shared with it (empty: none; [method GSWeaponSlot.bump]). Bumped by every call that
 ## may change a count or a cap, so [method GSWeaponArsenal.revision] moves without a scan (API 51).
 var revision_box: Array = []
 
 
 func _bump() -> void:
-	if not revision_box.is_empty():
-		revision_box[0] += 1
+	GSWeaponSlot.bump(revision_box)
 
 
 ## Rounds in a pool. An unknown pool is empty rather than an error, because a weapon

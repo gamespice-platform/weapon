@@ -12,8 +12,7 @@ extends RefCounted
 var def: GSWeaponDef = null:
 	set(value):
 		def = value
-		if not revision_box.is_empty():
-			revision_box[0] += 1
+		bump(revision_box)
 
 ## The behaviour instance, private to this carrier.
 ##
@@ -23,18 +22,16 @@ var def: GSWeaponDef = null:
 var behaviour: GSWeaponBehaviour = null:
 	set(value):
 		behaviour = value
-		if not revision_box.is_empty():
-			revision_box[0] += 1
+		bump(revision_box)
 
 ## Rounds in the magazine. Meaningless when the weapon feeds from the reserve.
 var magazine: int = 0:
 	set(value):
 		if value != magazine:
 			magazine = value
-			if not revision_box.is_empty():
-				revision_box[0] += 1
+			bump(revision_box)
 
-## The owning arsenal's change counter, a one-item Array shared with it (empty: not held by one). Bumped when
+## The owning arsenal's change counter, an Array shared with it (empty: not held by one; [method bump]). Bumped when
 ## [member def], [member behaviour], [member magazine] or (API 79) [member fire_mode_index] changes, so [method GSWeaponArsenal.revision] moves without a scan (API 51).
 var revision_box: Array = []
 
@@ -46,11 +43,26 @@ var fire_mode_index: int = 0:
 	set(value):
 		if value != fire_mode_index:
 			fire_mode_index = value
-			if not revision_box.is_empty():
-				revision_box[0] += 1
+			bump(revision_box)
 
 ## What is fitted, or null when nothing is. [member def] is already the applied copy.
 var fitting: GSWeaponFitting = null
+
+
+## Counts a change in an arsenal's shared box: the counter, then (API 88) whether a player table wants to hear that its
+## row is out of date, that table and the row. An empty box is nobody's.
+static func bump(box: Array) -> void:
+	if box.is_empty():
+		return
+	box[0] += 1
+	tell(box)
+
+
+## Tells the box's table, once per row written to it, that the row no longer stands.
+static func tell(box: Array) -> void:
+	if box.size() > 1 and box[1]:
+		box[1] = false
+		box[2].call(&"lane_stale", box[3])  # perf-lint: allow dynamic_call once per row written; gs-sim may be absent
 
 
 static func make(p_def: GSWeaponDef, p_behaviour: GSWeaponBehaviour) -> GSWeaponSlot:

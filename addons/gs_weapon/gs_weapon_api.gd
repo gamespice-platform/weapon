@@ -139,5 +139,6 @@ extends RefCounted
 ## 85: [member GSWeaponHitscan.native_fire] (default on): a use's cones, recoil, pellets and bloom come from one gs-sim call ([code]GSSimWeaponSpread.fire[/code]) in place of four; an older library or false keeps the four. Additive. OLDEST stays 1.
 ## 86: [method GSWeaponArsenal.cooling_clock] and [method GSWeaponArsenal.cooling_lent_declined]: gs-sim's [code]GSSimPlayerState[/code] (API 5) also counts a cooling loan's held ticks ([member GSWeaponArsenal.clock_loans]), so a host skips [method GSWeaponArsenal.cooling_lent_tick] until something is due. Additive. OLDEST stays 1.
 ## 87: [method GSWeaponArsenal.set_wide_lanes] (default off): [method GSWeaponArsenal.lane_for] also answers idle for the tick a trigger comes up and for a trigger held through a pending switch, and cooling for a held BURST trigger between its shots. Additive. OLDEST stays 1.
-const LEVEL := 87
+## 88: [method GSWeaponArsenal.lane_push] tells a table with a [code]lane_stale[/code] (gs-sim's [code]GSSimPlayerState[/code], API 9) when the row it wrote is out of date, so a host pushes only the rows that table names and asks no arsenal each tick. Additive. OLDEST stays 1.
+const LEVEL := 88
 const OLDEST := 1

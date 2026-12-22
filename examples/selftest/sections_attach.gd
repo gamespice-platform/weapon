@@ -322,12 +322,25 @@ class LaneTable:
 		return true
 
 
-## API 81: a table fed only by lane_push holds the row lane_for reads, every tick, and rest writes nothing.
-func _test_lane_push() -> void:
-	_section("lane_push")
+## One that asks to be told when its row is out of date (API 88).
+class ToldLaneTable:
+	extends LaneTable
+	var stale := true
+	var told := 0
 
-	var a := _arsenal()
-	var table := LaneTable.new()
+	func lane_stale(_row: int) -> void:
+		stale = true
+		told += 1
+
+	func write_lane(row: int, lane_row: PackedInt64Array) -> bool:
+		stale = false
+		return super(row, lane_row)
+
+
+## Drives arsenal [param a] through 400 random changes, [param table] fed by lane_push each tick, or only when it was told its
+## row is out of date; the first tick its row was not the arsenal's.
+func _lane_trials(a: GSWeaponArsenal, table: LaneTable) -> String:
+	var told := table as ToldLaneTable
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 81
 	var ids: Array[StringName] = [&"rifle", &"pistol"]
@@ -347,12 +360,32 @@ func _test_lane_push() -> void:
 		for step: int in 6:
 			_drive(a, tick, 1, op == 2)
 			tick += 1
-			a.lane_push(table, 0)
+			if told == null or told.stale:
+				a.lane_push(table, 0, told != null)
 			var pushed := table.kept
-			a.lane_refresh()
-			if bad == "" and pushed != a.lane_row:
+			# A refresh would tell the table, so its row is held against the counter instead.
+			if told == null:
+				a.lane_refresh()
+			if bad == "" and (pushed != a.lane_row or a.lane_row[GSWeaponArsenal.LANE_SLOT_REV] != a.revision()):
 				bad = "trial %d op %d: table %s, arsenal %s" % [trial, op, pushed, a.lane_row]
-			a.lane_push(table, 0)
+			if told == null:
+				a.lane_push(table, 0)
+	return bad
+
+
+## API 81: a table fed only by lane_push holds the row lane_for reads, every tick, and rest writes nothing. API 88: so does
+## one fed only when the arsenal told it to ask.
+func _test_lane_push() -> void:
+	_section("lane_push")
+
+	var b := _arsenal()
+	var telling := ToldLaneTable.new()
+	var missed := _lane_trials(b, telling)
+	_check(missed == "" and telling.told > 0, "a table fed only when told holds the arsenal's row on every tick (told %d)" % telling.told, missed)
+
+	var a := _arsenal()
+	var table := LaneTable.new()
+	var bad := _lane_trials(a, table)
 	_check(bad == "", "a table fed by lane_push holds the arsenal's row on every tick (%d writes)" % table.writes, bad)
 	var before := table.writes
 	for i in 20:

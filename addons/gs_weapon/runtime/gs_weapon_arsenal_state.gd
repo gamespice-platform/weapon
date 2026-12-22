@@ -55,7 +55,11 @@ const LANE_LEN := 16
 ## [method GSWeaponArsenal.lane_refresh], stamped with [method revision]. The fields stay the truth. Read it, never keep it.
 var lane_row: PackedInt64Array = PackedInt64Array([0, 0, 0, -1, 0, 0, -1, -1, 0, 0, -1, 0, 0, -1, 0, -1])
 ## Whether [member lane_row] was written since [method lane_push] last handed it over.
-var _lane_dirty: bool = true
+var _lane_dirty: bool = true:
+	set(value):
+		if value and not _lane_dirty:
+			GSWeaponSlot.tell(_revision_box)
+		_lane_dirty = value
 ## API 84. Set by a host whose rig draws nothing from the ticks of a reload or switch (a server without a view model):
 ## [method GSWeaponArsenal.lane_for] then answers idle for one until the tick it is due, with no button held.
 var clock_waits: bool = false:
@@ -207,8 +211,9 @@ var ammo_types: GSWeaponAmmoTypes = null
 var _slots: Dictionary = {}          ## int -> GSWeaponSlot (the one in hand of that slot)
 var _shelf: Dictionary = {}          ## int -> Array[GSWeaponSlot], stowed behind the active one
 var _ammo := GSWeaponAmmo.new()
-## The change counter behind [method revision]: one int in an Array the slots and the reserve share by reference.
-var _revision_box: Array = [0]
+## The change counter behind [method revision]: one int in an Array the slots and the reserve share by reference, then
+## whom to tell that [member lane_row] changed ([method GSWeaponSlot.bump]).
+var _revision_box: Array = [0, false, null, -1]
 var _current: int = 0:
 	set(value):
 		_current = value
@@ -360,7 +365,7 @@ func revision() -> int:
 
 
 func _bump_revision() -> void:
-	_revision_box[0] += 1
+	GSWeaponSlot.bump(_revision_box)
 	held_changed.emit()
 
 
