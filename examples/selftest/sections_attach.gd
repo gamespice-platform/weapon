@@ -401,6 +401,9 @@ func _test_native_reload() -> void:
 	var table: Object = ClassDB.instantiate(&"GSSimPlayerState") if ClassDB.class_exists(&"GSSimPlayerState") else null
 	if table == null or not table.has_method(&"write_feed"):
 		print("  (no GSSimPlayerState API 10 loaded: the script reload only)")
+		# CI has no gs-sim; anywhere else a missing class is a failure, not a skip.
+		if not OS.has_environment("CI"):
+			_check(false, "gs-sim has GSSimPlayerState with write_feed")
 		_done()
 		return
 	var row: int = table.call(&"add", 1)

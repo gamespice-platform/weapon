@@ -170,6 +170,42 @@ func _test_tracer_streak() -> void:
 	_done()
 
 
+## The same segments through GameSpice Sim's ribbons and the script's: as many fly after each step, in the same box.
+func _test_tracer_native() -> void:
+	_section("native tracers fly as the script's do")
+	var was := GSWeaponTracers.native_tracers
+	var pair: Array[GSWeaponTracers] = []
+	for native: bool in [false, true]:
+		GSWeaponTracers.native_tracers = native
+		var tr := GSWeaponTracers.new()
+		add_child(tr)
+		tr.set_process(false)
+		tr.speed = 400.0
+		tr.streak_length = 1.5
+		tr.min_seconds = 0.03
+		tr.max_segments = 24
+		for i in 30:
+			tr.add(i, Vector3(i, 0, 0), Vector3(i, float(i % 3), -5.0 - 4.0 * i))
+		pair.append(tr)
+	GSWeaponTracers.native_tracers = was
+	# CI has no gs-sim; anywhere else a missing class is a failure, not script against script.
+	_check(pair[0]._native == null and (pair[1]._native != null or OS.has_environment("CI")), "gs-sim draws one of the two")
+	var apart := ""
+	for step in 24:
+		for tr in pair:
+			tr._process(0.016)
+		var boxes: Array[AABB] = []
+		for tr in pair:
+			boxes.append(tr._mesh.get_aabb() if tr._mesh.get_surface_count() > 0 else AABB())
+		if apart == "" and (pair[0].count() != pair[1].count() or boxes[0].position.distance_to(boxes[1].position) > 0.02 or boxes[0].size.distance_to(boxes[1].size) > 0.02):
+			apart = "step %d: script %d %s, native %d %s" % [step, pair[0].count(), boxes[0], pair[1].count(), boxes[1]]
+	_check(apart == "", "as many segments in the same box after every step", apart)
+	_check(pair[0].count() == 0 and pair[1].count() == 0, "and all of them arrive")
+	for tr in pair:
+		tr.queue_free()
+	_done()
+
+
 ## The shot an arsenal makes, as text, with the given ballistics rules and muzzle velocity.
 func _shot_text(rules: GSWeaponBallisticsRules, velocity: float) -> Array:
 	var a := _arsenal()
