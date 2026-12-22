@@ -12,12 +12,17 @@ const _ACT_SETTLE := 2
 const _ACT_GROUND := 3
 const _ACT_LAND := 4
 const _ACT_LOST := 5
+## What [code]GSSimDropClock.ground[/code] says about a drop (0: it lies well).
+const _PUT_FLOORLESS := 1
+const _PUT_MOVE := 2
 
 ## Seconds this layer has been ticked; stamps `touched`.
 var _clock: float = 0.0
 ## The native rows while they own the times, else null.
 var _rows: Object = null
 var _rows_asked: bool = false
+## Whether [member _rows] also runs the motion tests of [method GSWeaponDrops.check_support] and the grounding sweep.
+var _rows_sweep: bool = false
 static var _rows_present: int = -1
 
 # The reach prefilter ([method any_in_reach]): every drop's position, rebuilt when [method revision] moves, and the
@@ -52,10 +57,16 @@ func _switch_rows(on: bool) -> void:
 		for id: int in _entries:
 			_add_row(rows, id)
 		_rows = rows
+		_rows_sweep = rows.has_method(&"unsupported")  # perf-lint: allow dynamic_call only when the switch turns
+		if _rows_sweep:
+			for id: int in _entries:
+				if _entries[id].has("floorless"):
+					_rows.floorless(id)
 	elif not on and _rows != null:
 		for id: int in _entries:
 			_take_times(id)
 		_rows = null
+		_rows_sweep = false
 
 
 static func _rows_ready() -> bool:

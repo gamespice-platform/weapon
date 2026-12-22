@@ -550,6 +550,11 @@ func check_support() -> int:
 	if not is_authority or not is_inside_tree() or collision_mask == 0:
 		return 0
 	var woke := 0
+	if _rows_sweep:
+		for id: int in _rows.unsupported(SUPPORT_GAP):
+			if _entries.has(id) and _fall_again(id):
+				woke += 1
+		return woke
 	for id: int in _entries.keys():
 		var e: Dictionary = _entries[id]
 		# A floorless drop already swept 40 m down for a floor and found none: sweeping again each pass cost 300 ms.
@@ -561,18 +566,27 @@ func check_support() -> int:
 		var at := body.global_transform
 		if _sweep(body, at, Vector3.DOWN * SUPPORT_GAP).length() < SUPPORT_GAP - 0.0001 or _overlaps(body, at.translated(Vector3.DOWN * SUPPORT_GAP)):
 			continue
-		var times := int(e.get("refalls", 0)) + 1
-		e["refalls"] = times
-		GSLog.debug(CHANNEL, "drop lost what it rested on; falls again", {"id": id, "times": times})
-		if rules.refall_max > 0 and times > rules.refall_max:
-			e["ground_in"] = 1
-			if _rows != null: _rows.ground_in(id, 1)
-			continue
-		_wake(id)
-		body.sleeping = false
-		_announce_push(id)
-		woke += 1
+		if _fall_again(id):
+			woke += 1
 	return woke
+
+
+## Resting drop [param id] has nothing under it: wakes it, or has it put on the floor once it fell again too often.
+## Returns true when it woke.
+func _fall_again(id: int) -> bool:
+	var e: Dictionary = _entries[id]  # perf-lint: allow untyped_array the drop's row is a plain Dictionary
+	var body: RigidBody3D = e["body"]
+	var times := int(e.get("refalls", 0)) + 1
+	e["refalls"] = times
+	GSLog.debug(CHANNEL, "drop lost what it rested on; falls again", {"id": id, "times": times})  # perf-lint: allow alloc once a fall
+	if rules.refall_max > 0 and times > rules.refall_max:
+		e["ground_in"] = 1
+		if _rows != null: _rows.ground_in(id, 1)
+		return false
+	_wake(id)
+	body.sleeping = false
+	_announce_push(id)
+	return true
 
 
 ## The deferred half of [method _rest_grounded]: a rested drop with no floor right under it goes down onto it, and a
@@ -583,6 +597,15 @@ func _ground(id: int, e: Dictionary, body: RigidBody3D) -> void:
 		return
 	var start := body.global_transform
 	var flat := Transform3D(_laid_flat(e, body.global_basis), body.global_position)
+	if _rows_sweep:
+		var put: Array = _rows.ground(body, flat, RESCUE_DEPTH, SUPPORT_GAP)  # perf-lint: allow untyped_array one drop landing: [what, pose, metres]
+		match int(put[0]):
+			_PUT_FLOORLESS:
+				e["floorless"] = true
+				_rows.floorless(id)
+			_PUT_MOVE:
+				_put_down(id, body, put[1], put[2])
+		return
 	var from := flat if not _overlaps(body, flat) else start
 	var at := _lift_clear(body, from)
 	var down := _sweep_down(body, at, RESCUE_DEPTH)
@@ -594,10 +617,13 @@ func _ground(id: int, e: Dictionary, body: RigidBody3D) -> void:
 	var landed := at.translated(down)
 	if landed.origin.distance_to(start.origin) < 0.002 and landed.basis.is_equal_approx(start.basis):
 		return
-	down = landed.origin - at.origin
+	_put_down(id, body, landed, down.length())
+
+
+func _put_down(id: int, body: RigidBody3D, landed: Transform3D, fell: float) -> void:
 	body.global_transform = landed
 	_revision += 1
-	GSLog.debug(CHANNEL, "drop rested in the air or in the floor; put on the surface", {"id": id, "fell": snappedf(down.length(), 0.01)})
+	GSLog.debug(CHANNEL, "drop rested in the air or in the floor; put on the surface", {"id": id, "fell": snappedf(fell, 0.01)})  # perf-lint: allow alloc once a landing
 	settled.emit(id, body.global_transform)
 
 
