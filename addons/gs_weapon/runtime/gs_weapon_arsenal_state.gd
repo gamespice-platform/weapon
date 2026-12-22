@@ -46,14 +46,22 @@ const LANE_MODE := 12
 ## 1 or 0: the posed answer of the behaviour in hand; -1 when its script may answer otherwise later.
 const LANE_NEEDS_POSED := 13
 const LANE_CAN_PAY := 14
-const LANE_LEN := 15
+## API 84. The tick a running reload or switch is next due, -1 unless [member clock_waits] and one is running.
+const LANE_WAIT_UNTIL := 15
+const LANE_LEN := 16
 
 ## API 79. The fields [method GSWeaponArsenal.is_idle_for] and [method GSWeaponArsenal.cooling_row_for] read, as one
 ## packed row a native lane check reads in one call. Columns 0 to 9 are written by the fields' setters; 10 to 14 by
 ## [method GSWeaponArsenal.lane_refresh], stamped with [method revision]. The fields stay the truth. Read it, never keep it.
-var lane_row: PackedInt64Array = PackedInt64Array([0, 0, 0, -1, 0, 0, -1, -1, 0, 0, -1, 0, 0, -1, 0])
+var lane_row: PackedInt64Array = PackedInt64Array([0, 0, 0, -1, 0, 0, -1, -1, 0, 0, -1, 0, 0, -1, 0, -1])
 ## Whether [member lane_row] was written since [method lane_push] last handed it over.
 var _lane_dirty: bool = true
+## API 84. Set by a host whose rig draws nothing from the ticks of a reload or switch (a server without a view model):
+## [method GSWeaponArsenal.lane_for] then answers idle for one until the tick it is due, with no button held.
+var clock_waits: bool = false:
+	set(value):
+		clock_waits = value
+		_lane_wait()
 
 @export_group("Simulation")
 
@@ -222,16 +230,19 @@ var _switch_done_tick: int = -1:
 	set(value):
 		_switch_done_tick = value
 		lane_row[LANE_SWITCH_DONE] = value
-		_lane_dirty = true
+		_lane_wait()
 var _holstering: bool = false
 
 ## Reloading: the tick the reload (or the next round of it) completes on.
-var _reload_done_tick: int = -1
+var _reload_done_tick: int = -1:
+	set(value):
+		_reload_done_tick = value
+		_lane_wait()
 var _reloading: bool = false:
 	set(value):
 		_reloading = value
 		lane_row[LANE_RELOADING] = 1 if value else 0
-		_lane_dirty = true
+		_lane_wait()
 
 ## Burst: uses left in the burst, and the tick the next one is due.
 var _burst_left: int = 0:
@@ -415,3 +426,14 @@ func idle_recall() -> void:
 	_lent = null
 	if lent != null and lent._loan != null:
 		lent._recall()
+
+
+## Writes [constant LANE_WAIT_UNTIL] from the two timers.
+func _lane_wait() -> void:
+	var due := -1
+	if clock_waits:
+		due = _reload_done_tick if _reloading else -1
+		if _switch_done_tick >= 0 and (due < 0 or _switch_done_tick < due):
+			due = _switch_done_tick
+	lane_row[LANE_WAIT_UNTIL] = due
+	_lane_dirty = true

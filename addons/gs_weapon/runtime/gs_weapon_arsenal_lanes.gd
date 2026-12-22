@@ -4,17 +4,18 @@ extends "gs_weapon_arsenal_reload.gd"
 ## Which lane a tick of [GSWeaponArsenal] takes (idle, cooling or the full tick), in script and through gs-sim's kernel.
 
 
-## Whether [method simulate_tick] would only tick the weapon in hand: no button, no other slot
-## asked for, nothing switching, reloading, charging or bursting, and a behaviour whose tick
-## reads no context. A server asks it of every shooter to skip building a context.
-func is_idle_for(command: GSWeaponCommand, previous: GSWeaponCommand) -> bool:
+## Whether [method simulate_tick] would only tick the weapon in hand: no button, no other slot, nothing timed or
+## bursting, a behaviour that reads no context. With [param tick], a reload or switch waiting on [member clock_waits]
+## is idle too (API 84).
+func is_idle_for(command: GSWeaponCommand, previous: GSWeaponCommand, tick: int = -1) -> bool:
 	if not _ready_for_use or disabled or command.buttons != 0 or (command.slot > 0 and command.slot != _current):
 		return false
 
 	if previous != null and previous.buttons != 0:
 		return false
 
-	if _switch_done_tick >= 0 or _reloading or _burst_left > 0 or _charge_started >= 0 or _buffer_until >= 0:
+	var waiting := tick >= 0 and tick < lane_row[LANE_WAIT_UNTIL]
+	if (not waiting and (_switch_done_tick >= 0 or _reloading)) or _burst_left > 0 or _charge_started >= 0 or _buffer_until >= 0:
 		return false
 
 	var slot := current()
@@ -113,7 +114,7 @@ func lane_for(command: GSWeaponCommand, previous: GSWeaponCommand, tick: int, sp
 
 
 func _lane_script(command: GSWeaponCommand, previous: GSWeaponCommand, tick: int, sprinting: bool, blocks_fire: bool, cool_ok: bool) -> int:
-	if is_idle_for(command, previous):
+	if is_idle_for(command, previous, tick):
 		return LANE_IDLE
 	if cool_ok and cooling_row_for(command, previous, tick, sprinting, blocks_fire):
 		return LANE_COOL
