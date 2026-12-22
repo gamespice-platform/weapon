@@ -739,32 +739,9 @@ func _try_use(slot: GSWeaponSlot, ctx: GSWeaponContext) -> GSWeaponOutcome:
 	if not out.used:
 		return out
 
-	_spend(slot, out)
-
-	# An outcome's own cooldown is counted in the definition's ticks, like the interval it
-	# stands in for, so the behaviour that set it never needs to know the running rate.
-	var cadence := out.cooldown_ticks if out.cooldown_ticks >= 0 else def.use_interval_ticks
-	_next_use_tick = ctx.tick + maxi(1, ticks_for(def, cadence))
-
+	_spend(slot, out, ctx.tick)
 	used.emit(out)
 	return out
-
-
-func _spend(slot: GSWeaponSlot, out: GSWeaponOutcome) -> void:
-	var def := slot.def
-
-	if not def.uses_ammo():
-		return
-
-	var cost := out.ammo_used if out.ammo_used >= 0 else def.cost_per_use
-	if cost <= 0:
-		return
-
-	if def.uses_magazine():
-		slot.magazine = maxi(0, slot.magazine - cost)
-	elif not def.infinite_reserve:
-		_ammo.take(def.ammo_type, cost)
-		ammo_changed.emit(def.ammo_type, _ammo.count(def.ammo_type))
 
 
 func _switch_off_empty(tick: int) -> void:

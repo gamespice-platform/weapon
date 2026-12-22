@@ -442,3 +442,60 @@ func _test_native_reload() -> void:
 			bad = "trial %d" % trial
 	_check(bad == "" and filled > 0, "gs-sim fills a magazine as the script does, round for round", bad)
 	_done()
+
+
+## Shoots and switches one random weapon in an arsenal fed to gs-sim and in one left to the script, and compares every tick.
+func _test_native_shots() -> void:
+	_section("native_shots")
+	var table: Object = ClassDB.instantiate(&"GSSimPlayerState") if ClassDB.class_exists(&"GSSimPlayerState") else null
+	if table == null or not table.has_method(&"spend_use"):
+		print("  (no GSSimPlayerState API 17 loaded: the script spends)")
+		_done()
+		return
+	var row: int = table.call(&"add", 1)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 91
+	var bad := ""
+	var shots := 0
+	for trial: int in 60:
+		var cat := _catalogue()
+		var def := cat.get_def(&"pistol")
+		def.magazine = rng.randi_range(0, 6)
+		def.infinite_reserve = rng.randi_range(0, 3) == 0
+		def.cost_per_use = rng.randi_range(0, 3)
+		def.use_interval_ticks = rng.randi_range(0, 5)
+		def.deploy_ticks = rng.randi_range(0, 6)
+		var reserve := rng.randi_range(0, 12)
+		var logs: Array[PackedStringArray] = []
+		for native: bool in [true, false]:
+			var a := _arsenal(cat)
+			a.give(&"pistol")
+			a.give(&"rifle")
+			a._ammo.set_count(def.ammo_type, reserve)
+			var out := PackedStringArray()
+			a.ammo_changed.connect(func(k: StringName, n: int) -> void: out.append("ammo %s %d" % [k, n]))
+			a.switched.connect(func(from: int, to: int) -> void: out.append("switched %d %d" % [from, to]))
+			var used := [0]
+			a.used.connect(func(_o: GSWeaponOutcome) -> void: used[0] += 1)
+			a.select(2, 0)
+			for t: int in 80:
+				if native:
+					a.lane_push(table, row, t == 0)
+				if t == 50:
+					a.select(1, t)
+				_drive(a, t, 1, t % 3 != 0)
+				var fresh: bool = a.lane_row[GSWeaponArsenal.LANE_SLOT_REV] == a.revision()
+				var pays := 1 if a.current() != null and a._can_pay(a.current()) else 0
+				if fresh and a.lane_row[GSWeaponArsenal.LANE_CAN_PAY] != pays and bad == "":
+					bad = "trial %d tick %d: the row says it can pay %d" % [trial, t, 1 - pays]
+				var held := a.current().magazine if a.current() != null else -1
+				out.append("%d %d %d %d" % [held, a._ammo.count(def.ammo_type), a._next_use_tick, a._switch_done_tick])
+			if native and trial == 0:
+				_check(a._spends, "the table works out uses")
+			shots += used[0]
+			logs.append(out)
+			_drop(a)
+		if bad == "" and logs[0] != logs[1]:
+			bad = "trial %d: gs-sim and script differ" % trial
+	_check(bad == "" and shots > 0, "gs-sim's uses and switches are the script's (%d uses)" % shots, bad)
+	_done()

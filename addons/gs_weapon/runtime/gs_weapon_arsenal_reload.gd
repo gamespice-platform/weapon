@@ -127,6 +127,77 @@ static func _endless(def: GSWeaponDef) -> bool:
 	return def.infinite_reserve or def.ammo_type == &""
 
 
+## Whether gs-sim's [code]GSSimPlayerState[/code] (API 17) works out what a use leaves and the clocks after it and after a
+## switch, for an arsenal whose row it holds. Off, or with an older library: this script does. The same answers.
+static var native_shots := true
+
+## Whether the table [method GSWeaponArsenal.lane_push] last wrote to works out uses.
+var _spends := false
+
+
+## Pays for the use [param out] on [param tick] and says when the next may come.
+func _spend(slot: GSWeaponSlot, out: GSWeaponOutcome, tick: int) -> void:
+	var def := slot.def
+	var cost := 0
+	if def.uses_ammo():
+		cost = out.ammo_used if out.ammo_used >= 0 else def.cost_per_use
+	# An outcome's own cooldown is counted in the definition's ticks, like the interval it
+	# stands in for, so the behaviour that set it never needs to know the running rate.
+	var cadence := ticks_for(def, out.cooldown_ticks if out.cooldown_ticks >= 0 else def.use_interval_ticks)
+
+	if native_shots and _spends and _spend_native(slot, cost, cadence, tick):
+		return
+
+	if cost > 0:
+		if def.uses_magazine():
+			slot.magazine = maxi(0, slot.magazine - cost)
+		elif not def.infinite_reserve:
+			_ammo.take(def.ammo_type, cost)
+			ammo_changed.emit(def.ammo_type, _ammo.count(def.ammo_type))
+	_next_use_tick = tick + maxi(1, cadence)
+
+
+## [method _spend] from gs-sim; false, with nothing written, when it has no answer.
+func _spend_native(slot: GSWeaponSlot, cost: int, cadence: int, tick: int) -> bool:
+	var table: Object = _revision_box[2]
+	if not is_instance_valid(table):
+		return false
+	var def := slot.def
+	var source := 0
+	if def.uses_ammo():
+		source = 1 if def.uses_magazine() else (2 if def.infinite_reserve else 3)
+	var reserve := _ammo.count(def.ammo_type) if source == 3 else 0
+	var row := PackedInt64Array([tick, source, slot.magazine, reserve, cost, def.cost_per_use, cadence])  # perf-lint: allow alloc one short array per use, not per tick
+	var left: PackedInt64Array = table.call(&"spend_use", row)  # perf-lint: allow dynamic_call only when a weapon is used; gs-sim may be absent
+	if left.is_empty():
+		return false
+
+	var fresh: bool = lane_row[LANE_SLOT_REV] == _revision_box[0]
+	if cost > 0 and source == 1:
+		slot.magazine = left[0]
+	elif cost > 0 and source == 3:
+		_ammo.take(def.ammo_type, cost)
+	if fresh:  # only the rounds moved: the slot columns need no second read
+		lane_row[LANE_CAN_PAY] = left[3]
+		lane_row[LANE_SLOT_REV] = int(_revision_box[0])
+		_lane_dirty = true
+	if cost > 0 and source == 3:
+		ammo_changed.emit(def.ammo_type, _ammo.count(def.ammo_type))
+	_next_use_tick = left[2]
+	return true
+
+
+## The clock of a switch ends on [param tick]: x, the tick it is next due (-1: over), and y, the tick of the next use.
+## [param deploy]: the ticks the weapon now in hand takes to come up, -1 when it just has.
+func _switch_clock(tick: int, deploy: int) -> Vector2i:
+	var table: Object = _revision_box[2]
+	if native_shots and _spends and is_instance_valid(table):
+		return table.call(&"finish_switch", tick, deploy, true, _next_use_tick)  # perf-lint: allow dynamic_call only when a switch clock ends; gs-sim may be absent
+	if deploy >= 0:
+		return Vector2i(tick + deploy, _next_use_tick)
+	return Vector2i(-1, maxi(_next_use_tick, tick))
+
+
 ## Marks the start of a reconciliation replay. Everything still simulates, but every context is marked
 ## [member GSWeaponContext.replayed], so a behaviour and a listener can decline to repeat a sound, effect or statistic.
 func begin_replay() -> void:
@@ -161,7 +232,7 @@ func _advance_switch(ctx: GSWeaponContext) -> void:
 		_holstering = false
 
 		var to := current()
-		_switch_done_tick = ctx.tick + (ticks_for(to.def, to.def.deploy_ticks) if to != null else 0)
+		_switch_done_tick = _switch_clock(ctx.tick, maxi(0, ticks_for(to.def, to.def.deploy_ticks)) if to != null else 0).x
 		switched.emit(previous_slot, _current)
 		return
 
@@ -170,7 +241,7 @@ func _advance_switch(ctx: GSWeaponContext) -> void:
 	var deployed := current()
 	if deployed != null:
 		deployed.behaviour.deploy(ctx)
-		_next_use_tick = maxi(_next_use_tick, ctx.tick)
+		_next_use_tick = _switch_clock(ctx.tick, -1).y
 
 
 func _charge_value(slot: GSWeaponSlot, tick: int) -> float:

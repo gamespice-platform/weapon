@@ -142,5 +142,6 @@ extends RefCounted
 ## 88: [method GSWeaponArsenal.lane_push] tells a table with a [code]lane_stale[/code] (gs-sim's [code]GSSimPlayerState[/code], API 9) when the row it wrote is out of date, so a host pushes only the rows that table names and asks no arsenal each tick. Additive. OLDEST stays 1.
 ## 89: [member GSWeaponArsenal.native_reload] (default on): gs-sim's [code]GSSimPlayerState[/code] (API 10) works out the rounds a finished reload puts in and the next round's tick, for an arsenal [method GSWeaponArsenal.lane_push] gave a row there. Same rounds, signals and ticks. Additive. OLDEST stays 1.
 ## 90: [member GSWeaponDropRules.native_tick] (default on, [code]sv_weapon_drop_native_tick[/code]): gs-sim's [code]GSSimDropClock[/code] ages, settles and floor-checks the lying weapons. Same rests, rescues and signals. Additive. OLDEST stays 1.
-const LEVEL := 90
+## 91: [member GSWeaponArsenal.native_shots] (default on): gs-sim's [code]GSSimPlayerState[/code] (API 17) works out what a use leaves in the weapon, the tick of the next one and the clocks after a switch, for an arsenal [method GSWeaponArsenal.lane_push] gave a row there. Same rounds, ticks and signals. Additive. OLDEST stays 1.
+const LEVEL := 91
 const OLDEST := 1
