@@ -38,12 +38,9 @@ const COOLING_REFUSED := GSWeaponCommand.BUTTON_ALT | GSWeaponCommand.BUTTON_REL
 		| GSWeaponCommand.BUTTON_DROP | GSWeaponCommand.BUTTON_AIM | GSWeaponCommand.BUTTON_FIRE_MODE
 
 
-## Whether [method simulate_tick] with this command would only tick the weapon in hand with the [member idle_posture]
-## context and count a held trigger inside its cadence (API 59): the attack held now and on [param previous] with no other
-## arsenal button, no other slot asked for, nothing switching, charging or bursting, [param tick] before the next use (or,
-## API 76, a one-per-press trigger past it with no buffered press due; API 77, an AUTO or HOLD one past it that only
-## clicks dry), a carrier not stopped from firing by a sprint, and a behaviour whose tick reads no more than the posture. Then
-## [method cooling_tick_row] (or [method cooling_batch_add]) does the same tick without a context.
+## Whether [method simulate_tick] would only tick the weapon in hand with [member idle_posture] and count a held trigger
+## inside its cadence (API 59; past it, API 76 one-per-press and API 77 a dry AUTO/HOLD): no other arsenal button or slot,
+## nothing switching, charging or bursting. [method cooling_tick_row] or [method cooling_batch_add] then does the tick.
 func cooling_row_for(command: GSWeaponCommand, previous: GSWeaponCommand, tick: int, sprinting: bool, blocks_fire: bool) -> bool:
 	if not _ready_for_use or disabled or _switch_done_tick >= 0 or not idle_posture.is_valid():
 		return false

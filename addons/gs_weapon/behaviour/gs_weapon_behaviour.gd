@@ -269,11 +269,11 @@ func _recall() -> void:
 	var table := _loan
 	_loan = null
 	if not is_instance_valid(table):
-		push_warning("gs-weapon: the native table went away holding a weapon's spread state; keeping the state it was lent with.")
+		GSLog.warn("weapon.spread", "the native table went away holding a weapon's spread state; keeping the state it was lent with.")
 		return
 	var took: PackedFloat64Array = table.call(&"take_spread", _loan_slot, _loan_serial, _loan_twin, state)  # perf-lint: allow dynamic_call once per idle spell; gs-sim may be absent
 	if took.is_empty():
-		push_warning("gs-weapon: the native table no longer holds a lent spread state; keeping the state it was lent with.")
+		GSLog.warn("weapon.spread", "the native table no longer holds a lent spread state; keeping the state it was lent with.")
 		return
 	if took[0] != -1.0:
 		idle_native_took(took[0])
