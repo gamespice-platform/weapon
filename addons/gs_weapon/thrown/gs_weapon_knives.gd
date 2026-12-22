@@ -9,6 +9,8 @@ extends Node3D
 ## Server: a knife was thrown, bounced, came to rest, stuck or was taken (GONE, [param victim] the taker).
 signal changed(id: int, owner: int, phase: int, victim: int, at: Vector3, motion: Vector3)
 
+const KnifePose := preload("gs_weapon_knife_pose.gd")
+
 enum Phase { FLY, REST, STUCK, GONE }
 
 ## The defaults of [member rules]; copy it ([code].duplicate()[/code]) for a game's own dictionary.
@@ -98,6 +100,9 @@ var combat: GSCombatManager = null
 ## Callables from the game: id -> player or null, and the ids of everybody playing.
 var player_for: Callable = Callable()
 var player_ids: Callable = Callable()
+## Optional: (PackedVector3Array of knives lying still, reach in metres) -> a sorted PackedInt64Array of everybody alive who may be
+## within reach of one, or null for no answer. Asked once a tick; everybody is still tested, so it may name too many, never too few.
+var near_ids: Callable = Callable()
 ## Client: the ragdolls to stick a knife into, and the blood layer; [method bind_view] sets them.
 var ragdolls: Node = null
 var blood: Node = null
@@ -119,6 +124,8 @@ var _exclude: Array = []
 var _no_sets: Array[GSHitboxSet] = []
 ## Server: thrower id -> the Boomerang knife id they wait for bare-handed (rule `boomerang_empty_hand`).
 var _empty_for: Dictionary = {}
+## Where the knives lying still are this tick, handed to [member near_ids].
+var _still: PackedVector3Array = PackedVector3Array()
 
 
 ## Registers the rules as cvars named [param prefix] + [constant CVAR_SPECS] through [param add] (a
@@ -341,8 +348,11 @@ func tick(current_tick: int, delta: float) -> void:
 	if not is_authority:
 		return
 	_tick = current_tick
+	var near: Variant = _near_still()
 	for k: Knife in _knives.values():
 		k.age += 1
+		# A knife that lands or rides in this very tick was not where near_ids was asked about.
+		var still := k.phase != Phase.FLY and not k.riding
 		if k.phase == Phase.FLY:
 			_fly(k, delta)
 		if k.phase == Phase.GONE:
@@ -355,7 +365,7 @@ func tick(current_tick: int, delta: float) -> void:
 		if k.age >= int(limit * tick_rate):
 			_finish(k, k.owner, true)
 			continue
-		_offer(k)
+		_offer(k, near if still else null)
 	if not _empty_for.is_empty():
 		_end_bare_hands()
 
@@ -505,12 +515,27 @@ func _sweep(k: Knife, step: Vector3) -> GSHitbox.Hit:
 	return hit if hit != null and hit.ok() else null
 
 
-## Somebody alive without a knife within the pickup reach of one lying still takes it.
-func _offer(k: Knife) -> void:
+## Who may be near a knife lying still, from [member near_ids], or null to look at everybody.
+func _near_still() -> Variant:
+	if not near_ids.is_valid() or _knives.is_empty():
+		return null
+	var reach := float(rules.get("pickup", 1.0))
+	if reach <= 0.0:
+		return null
+	_still.clear()
+	for id: int in _knives:
+		var k: Knife = _knives[id]
+		if k.phase != Phase.FLY and not k.riding:
+			_still.append(k.at)
+	return null if _still.is_empty() else near_ids.call(_still, reach)  # perf-lint: allow dynamic_call the game's hook, once a tick for every knife
+
+
+## Somebody alive without a knife within the pickup reach of one lying still takes it: one of [param near], or of everybody when null.
+func _offer(k: Knife, near: Variant = null) -> void:
 	var reach := float(rules.get("pickup", 1.0))
 	if reach <= 0.0 or k.phase == Phase.FLY or not player_ids.is_valid():
 		return
-	for id: int in player_ids.call():
+	for id: int in (player_ids.call() if near == null else near):
 		var p = player_for.call(id)
 		if p == null or not p.is_alive() or p.arsenal == null or p.arsenal.carries(weapon_id):
 			continue
@@ -650,7 +675,7 @@ func _draw(k: Knife, delta: float) -> void:
 		_draw_stuck(k, model, delta)
 		return
 	var face := k.facing if k.facing.length() > 0.01 else Vector3.FORWARD
-	k.holder.global_transform = Transform3D(_basis_along(face), k.at)
+	k.holder.global_transform = Transform3D(KnifePose.basis_along(face), k.at)
 	var c := _model_box.get_center()
 	if k.phase == Phase.FLY:
 		## Tumbling end over end about its own centre.
@@ -674,7 +699,7 @@ func _draw_stuck(k: Knife, model: Node3D, delta: float) -> void:
 	if k.riding:
 		var rider = _rider(k.victim)
 		if rider != null:
-			k.holder.global_transform = Transform3D(_basis_along(k.facing), (rider.controller.state.position as Vector3) + k.offset)
+			k.holder.global_transform = Transform3D(KnifePose.basis_along(k.facing), (rider.controller.state.position as Vector3) + k.offset)
 			return
 		k.riding = false
 		k.seek = SEEK_SECONDS
@@ -683,7 +708,7 @@ func _draw_stuck(k: Knife, model: Node3D, delta: float) -> void:
 			k.holder.global_transform = k.part.global_transform * k.part_local
 			return
 		k.part = null
-	k.holder.global_transform = Transform3D(_basis_along(k.facing), k.at)
+	k.holder.global_transform = Transform3D(KnifePose.basis_along(k.facing), k.at)
 	if k.seek > 0.0:
 		k.seek -= delta
 		k.part = _nearest_part(k.at)
@@ -745,32 +770,8 @@ func _make_holder() -> Node3D:
 	holder.add_child(model)
 	add_child(holder)
 	if _model_box.size == Vector3.ZERO:
-		_model_box = _bounds(model)
+		_model_box = KnifePose.bounds(model)
 	return holder
-
-
-## The model's mesh extent in its own space.
-static func _bounds(model: Node3D) -> AABB:
-	var out: Variant = _bounds_under(model, model.global_transform.affine_inverse(), null)
-	return out if out != null else AABB(Vector3(-0.01, -0.02, -0.15), Vector3(0.02, 0.04, 0.3))
-
-
-## [param acc] (an AABB, or null for none yet) merged with the mesh extents of [param n] and everything under it.
-static func _bounds_under(n: Node, inv: Transform3D, acc: Variant) -> Variant:
-	if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
-		var mi := n as MeshInstance3D
-		var box := inv * mi.global_transform * mi.mesh.get_aabb()
-		acc = box if acc == null else (acc as AABB).merge(box)
-	for i in n.get_child_count():
-		acc = _bounds_under(n.get_child(i), inv, acc)
-	return acc
-
-
-## A basis whose -Z is [param forward].
-static func _basis_along(forward: Vector3) -> Basis:
-	var f := forward.normalized()
-	var up := Vector3.UP if absf(f.dot(Vector3.UP)) < 0.98 else Vector3.RIGHT
-	return Basis.looking_at(f, up)
 
 
 func _drop_view(k: Knife) -> void:
