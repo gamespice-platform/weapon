@@ -27,6 +27,8 @@ extends Resource
 ## with none of the content installed, which is the only moment anybody is watching.
 ## [method validate] loads nothing and draws nothing.
 
+const _Epoch := preload("res://addons/gs_weapon/core/gs_weapon_tuning_epoch.gd")
+
 ## What a press of the use button means.
 ##
 ## This is the arsenal's business rather than the behaviour's, because it decides
@@ -58,6 +60,7 @@ enum Fire {
 	set(value):
 		id = value
 		_gate_revision += 1
+		_Epoch.value += 1
 
 @export var display_name: String = ""
 
@@ -100,6 +103,7 @@ enum Fire {
 	set(value):
 		tuning = value
 		_gate_revision += 1
+		_Epoch.value += 1
 
 ## Multiplies the crosshair's gap. 0 falls back to `extra: tuning: crosshair_scale`, then the class default.
 @export_range(0.0, 4.0, 0.01) var crosshair_scale: float = 0.0
@@ -143,6 +147,7 @@ enum Fire {
 	set(value):
 		authored_tick_rate = value
 		_gate_revision += 1
+		_Epoch.value += 1
 
 @export_group("Handling")
 
@@ -168,6 +173,7 @@ enum Fire {
 	set(value):
 		use_interval_ticks = value
 		_gate_revision += 1
+		_Epoch.value += 1
 
 ## Seconds a press during the cooldown stays queued (semi-auto). 0: dropped; negative: until the cooldown ends;
 ## -2: use the arsenal's [member GSWeaponArsenal.fire_buffer_seconds].

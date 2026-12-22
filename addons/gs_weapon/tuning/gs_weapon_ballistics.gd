@@ -9,6 +9,8 @@ extends GSWeaponTuning
 ## because a game whose weapons are all guns should not have to invent it. A game whose
 ## weapons are not all guns writes its own [GSWeaponTuning] and this one goes unused.
 
+const _Epoch := preload("res://addons/gs_weapon/core/gs_weapon_tuning_epoch.gd")
+
 @export_group("Damage")
 
 ## Damage one pellet does at full charge, before any rule GameSpice Combat applies.
@@ -47,12 +49,14 @@ var accuracy_revision := PackedInt64Array([0])
 	set(value):
 		spread = value
 		accuracy_revision[0] += 1
+		_Epoch.value += 1
 
 ## Cone half-angle at full speed.
 @export_range(0.0, 45.0, 0.01) var spread_moving: float = 2.0:
 	set(value):
 		spread_moving = value
 		accuracy_revision[0] += 1
+		_Epoch.value += 1
 
 ## The speed at which [member spread_moving] is reached, in metres per second.
 ##
@@ -62,18 +66,21 @@ var accuracy_revision := PackedInt64Array([0])
 	set(value):
 		spread_speed_ref = value
 		accuracy_revision[0] += 1
+		_Epoch.value += 1
 
 ## Cone half-angle off the ground.
 @export_range(0.0, 45.0, 0.01) var spread_airborne: float = 4.0:
 	set(value):
 		spread_airborne = value
 		accuracy_revision[0] += 1
+		_Epoch.value += 1
 
 ## Multiplies the spread while crouched.
 @export_range(0.0, 2.0, 0.01) var spread_crouched: float = 0.5:
 	set(value):
 		spread_crouched = value
 		accuracy_revision[0] += 1
+		_Epoch.value += 1
 
 ## Multiplies the crosshair's gap, spread growth included. 0 takes the class default from
 ## [method class_crosshair_scale]; a profile sets it under `extra: tuning: crosshair_scale`.
@@ -84,12 +91,14 @@ var accuracy_revision := PackedInt64Array([0])
 	set(value):
 		bloom = value
 		accuracy_revision[0] += 1
+		_Epoch.value += 1
 
 ## The most bloom may add.
 @export_range(0.0, 45.0, 0.1) var bloom_max: float = 5.0:
 	set(value):
 		bloom_max = value
 		accuracy_revision[0] += 1
+		_Epoch.value += 1
 
 ## Degrees of bloom shed per tick, at [member GSWeaponDef.authored_tick_rate] when the
 ## definition names one (the hitscan behaviour scales it to the running rate).
@@ -97,6 +106,7 @@ var accuracy_revision := PackedInt64Array([0])
 	set(value):
 		bloom_recovery = value
 		accuracy_revision[0] += 1
+		_Epoch.value += 1
 
 @export_group("Accuracy model")
 
@@ -106,6 +116,7 @@ var accuracy_revision := PackedInt64Array([0])
 	set(value):
 		accuracy_class = value
 		accuracy_revision[0] += 1
+		_Epoch.value += 1
 
 ## Ticks after a shot before bloom starts to shed; never less than the gun's own use interval, so
 ## sustained fire builds bloom. -1 takes the class default.
@@ -113,48 +124,56 @@ var accuracy_revision := PackedInt64Array([0])
 	set(value):
 		bloom_delay_ticks = value
 		accuracy_revision[0] += 1
+		_Epoch.value += 1
 
 ## Multiplies the spread and bloom while aiming down sights. -1 takes the class default.
 @export_range(-1.0, 4.0, 0.01) var spread_aim: float = -1.0:
 	set(value):
 		spread_aim = value
 		accuracy_revision[0] += 1
+		_Epoch.value += 1
 
 ## Degrees added at the hip (not aiming); a scoped rifle is loose unscoped. -1 takes the class default.
 @export_range(-1.0, 45.0, 0.01) var spread_hip: float = -1.0:
 	set(value):
 		spread_hip = value
 		accuracy_revision[0] += 1
+		_Epoch.value += 1
 
 ## Multiplies the spread while sprinting. -1 takes the class default.
 @export_range(-1.0, 10.0, 0.01) var spread_sprint: float = -1.0:
 	set(value):
 		spread_sprint = value
 		accuracy_revision[0] += 1
+		_Epoch.value += 1
 
 ## Multiplies the spread while sliding or wall-running. -1 takes the class default.
 @export_range(-1.0, 10.0, 0.01) var spread_slide: float = -1.0:
 	set(value):
 		spread_slide = value
 		accuracy_revision[0] += 1
+		_Epoch.value += 1
 
 ## Ticks the moving spread takes to settle to the still spread after stopping. -1 takes the class default.
 @export_range(-1, 1000, 1) var settle_ticks: int = -1:
 	set(value):
 		settle_ticks = value
 		accuracy_revision[0] += 1
+		_Epoch.value += 1
 
 ## Degrees a hit taken adds, shed over [constant GSWeaponAccuracyClass.FLINCH_SEC]. -1 takes the class default.
 @export_range(-1.0, 45.0, 0.01) var spread_flinch: float = -1.0:
 	set(value):
 		spread_flinch = value
 		accuracy_revision[0] += 1
+		_Epoch.value += 1
 
 ## Multiplies bloom while crouched. -1 takes the class default.
 @export_range(-1.0, 4.0, 0.01) var bloom_crouch: float = -1.0:
 	set(value):
 		bloom_crouch = value
 		accuracy_revision[0] += 1
+		_Epoch.value += 1
 
 @export_group("Recoil")
 

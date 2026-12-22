@@ -344,6 +344,7 @@ func _flinching(ctx: GSWeaponContext) -> bool:
 
 ## A crosshair gets the cone the last tick computed, so it cannot disagree with the shot.
 func spread_now() -> float:
+	if _loan != null: _recall()
 	if _shown_stale:
 		var b := _ballistics()
 		if b != null:
@@ -455,6 +456,7 @@ func _idle_gate_holds(rules: GSWeaponSpreadRules, cone: bool, rate: int) -> bool
 ## cached native rows provably hold ([method _tick_gate_holds]), gs-sim's tick runs straight away, with no arsenal reads
 ## and no row checks; state, shown cone and steady flag end as [method _tick]'s native path leaves them. Else [method tick].
 func tick_framed(ctx: GSWeaponContext, rules: GSWeaponSpreadRules, crosshair: bool, rate: int) -> void:
+	if _loan != null: _recall()
 	if ctx == null or not _plain_hitscan():
 		tick(ctx)
 		return
@@ -563,7 +565,7 @@ func _class_of(b: GSWeaponBallistics) -> String:
 	if _class_key_set and explicit == _class_key and id == _class_id:
 		return _class
 	_class_key_set = true
-	_class_gen += 1
+	_class_gen += 1; _Epoch.value += 1
 	_class_key = explicit
 	_class_id = id
 	_class = GSWeaponAccuracyClass.resolve(explicit, def.tags if def != null else [], id)

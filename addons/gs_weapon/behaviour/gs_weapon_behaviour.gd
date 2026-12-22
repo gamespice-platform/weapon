@@ -57,7 +57,22 @@ var arsenal: Object = null
 ## draw and a beam's heat survive the same reconciliation a magazine count does. A
 ## behaviour that keeps its charge in a plain member loses it on the first correction
 ## and nothing reports that it did.
-var state: Dictionary = {}
+## [br]While an idle weapon's state is lent to gs-sim ([method lend]) any read or write of this takes it back first.
+var state: Dictionary = {}:
+	get:
+		if _loan != null:
+			_recall()
+		return state
+	set(value):
+		if _loan != null:
+			_recall()
+		state = value
+
+## gs-sim's [code]GSSimPlayerState[/code] while it holds [member state], else null; the row, the loan and the twin.
+var _loan: Object = null
+var _loan_slot: int = -1
+var _loan_serial: int = 0
+var _loan_twin: Object = null
 
 
 # --- Called by the arsenal --------------------------------------------------
@@ -73,6 +88,7 @@ func setup(p_def: GSWeaponDef, p_arsenal: Object = null) -> void:
 ## again; false when its script cannot vouch for that and a new one must be built. API 56: with
 ## [member GSWeaponArsenal.reuse_behaviours] a respawn's re-give reuses a renewed behaviour instead of building one.
 func renew() -> bool:
+	_loan = null
 	if not _renew():
 		return false
 	def = null
@@ -88,6 +104,8 @@ func _renew() -> bool:
 	var script := get_script() as Script
 	return script != null and _MEMBERLESS.has(script.resource_path)
 
+
+const _Epoch := preload("res://addons/gs_weapon/core/gs_weapon_tuning_epoch.gd")
 
 const _MEMBERLESS: PackedStringArray = [
 	"res://addons/gs_weapon/behaviour/gs_weapon_beam.gd",
@@ -230,6 +248,37 @@ func idle_native(_rules: GSWeaponSpreadRules, _crosshair: bool, _rate: int) -> O
 ## [method idle_row_framed] would apply it. The base never joins a batch.
 func idle_native_took(_shown: float) -> void:
 	pass
+
+
+## Lends [member state] to row [param slot] of [param table] (gs-sim's [code]GSSimPlayerState[/code], API 3), which then
+## ticks it with [param twin] (from [method idle_native]) and no call here; whether it took it. [param rest_ok] and
+## [param rate] as an idle batch entry has them.
+func lend(table: Object, slot: int, twin: Object, rest_ok: bool, rate: int) -> bool:
+	var serial: int = table.call(&"lend_spread", slot, twin, state, rest_ok, rate)  # perf-lint: allow dynamic_call once per idle spell; gs-sim may be absent
+	if serial == 0:
+		return false
+	_loan_slot = slot
+	_loan_serial = serial
+	_loan_twin = twin
+	_loan = table
+	return true
+
+
+# Takes the lent state back, as the idle calls it stood in for would have left it.
+func _recall() -> void:
+	var table := _loan
+	_loan = null
+	if not is_instance_valid(table):
+		push_warning("gs-weapon: the native table went away holding a weapon's spread state; keeping the state it was lent with.")
+		return
+	var took: PackedFloat64Array = table.call(&"take_spread", _loan_slot, _loan_serial, _loan_twin, state)  # perf-lint: allow dynamic_call once per idle spell; gs-sim may be absent
+	if took.is_empty():
+		push_warning("gs-weapon: the native table no longer holds a lent spread state; keeping the state it was lent with.")
+		return
+	if took[0] != -1.0:
+		idle_native_took(took[0])
+	if took[1] == 1.0:
+		idle_native_took(-2.0)
 
 
 ## [method tick_needs_context] when the arsenal has an [member GSWeaponArsenal.idle_posture]; must answer the same.

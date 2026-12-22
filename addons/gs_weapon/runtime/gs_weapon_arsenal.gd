@@ -20,6 +20,8 @@ extends "gs_weapon_arsenal_lanes.gd"
 ## behaviour; it does not touch this.
 
 
+const _Epoch := preload("res://addons/gs_weapon/core/gs_weapon_tuning_epoch.gd")
+
 ## Validates the catalogue and makes the arsenal usable. [b]Validates rather than trusts:[/b] a duplicate id
 ## hands a player the wrong weapon silently, so the check happens once, at boot, where somebody is watching.
 func setup() -> GSResult:
@@ -381,6 +383,38 @@ func idle_batch_add(entries: Array, k: int) -> GSWeaponOutcome:
 	if o == null or o.written or not o.shots.is_empty() or not o.spawns.is_empty() or not o.events.is_empty():
 		return _idle_nothing()
 	return o
+
+
+## Lends the held weapon's spread state to player row [param row] of [param table] (gs-sim's
+## [code]GSSimPlayerState[/code], API 3), so its idle ticks run there with nothing joined per tick; whether it took it.
+## False exactly where [method idle_batch_add] answers null, or when the table refuses. The host then runs
+## [code]run_spreads[/code] for each idle tick while [method idle_lent] holds; any other use takes the state back itself.
+func idle_lend(table: Object, row: int) -> bool:
+	idle_recall()
+	if phase_timers or not idle_posture.is_valid():
+		return false
+	var slot: GSWeaponSlot = _slots.get(_current, null)
+	if slot == null:
+		return false
+	var behaviour := slot.behaviour
+	var twin := behaviour.idle_native(spread_rules, crosshair_cone, tick_rate)
+	if twin == null:
+		return false
+	var rest_ok := idle_rest_skip and idle_still.is_valid() and not (crosshair_cone and spread_rules != null)
+	if not behaviour.lend(table, row, twin, rest_ok, tick_rate):
+		return false
+	_held_ticks = 0
+	_lent = behaviour
+	_lent_epoch = _Epoch.value
+	_lent_revision = _revision_box[0]
+	return true
+
+
+## Whether the state [method idle_lend] lent is still out and still what an idle tick would use: no weapon number, slot
+## or gate moved since.
+func idle_lent() -> bool:
+	return _lent != null and _lent._loan != null and _lent_epoch == _Epoch.value and _lent_revision == _revision_box[0] \
+			and not phase_timers and GSWeaponBehaviour.idle_gate == 1
 
 
 ## The end of a cooling tick: past the cadence only a dry held AUTO or HOLD trigger cools ([method cooling_row_for]),

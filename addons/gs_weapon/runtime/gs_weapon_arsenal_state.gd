@@ -60,7 +60,11 @@ var _lane_dirty: bool = true
 ## Ticks per second the simulation runs at. A definition with an [member GSWeaponDef.authored_tick_rate] is scaled to
 ## this through [method ticks_for]; one with none is used as written. Set it identically on client and server:
 ## deadlines are absolute ticks and travel in [method snapshot] as ticks, so two rates predict different reload ends.
-@export_range(1, 240, 1) var tick_rate: int = 64
+@export_range(1, 240, 1) var tick_rate: int = 64:
+	set(value):
+		if _lent != null and value != tick_rate:
+			idle_recall()
+		tick_rate = value
 
 ## Seconds a semi-auto press made during the cooldown stays queued (`sv_fire_buffer`). 0 drops it, negative keeps it
 ## until the cooldown ends. A weapon's own [member GSWeaponDef.fire_buffer_seconds] overrides this.
@@ -84,17 +88,26 @@ var carry: GSWeaponCarry = null
 var backpack_tier: int = 0
 
 ## Movement-dependent spread (`sv_spread_*`); null or disabled leaves every gun's own spread.
-var spread_rules: GSWeaponSpreadRules = null
+var spread_rules: GSWeaponSpreadRules = null:
+	set(value):
+		if _lent != null and value != spread_rules:
+			idle_recall()
+		spread_rules = value
 
 ## Whether an idle carrier's crosshair cone is kept current (spread rules attached). A machine nobody
 ## watches, such as a server's stand-in, sets it false so its untouched weapon ticks with no context.
-var crosshair_cone: bool = true
+var crosshair_cone: bool = true:
+	set(value):
+		if _lent != null and value != crosshair_cone:
+			idle_recall()
+		crosshair_cone = value
 
 ## Returns a [GSWeaponContext] holding only the carrier's posture (speed, airborne, crouched,
 ## sliding, sprinting, and tick and hurt_tick if the flinch should count). Set, an idle tick
 ## with spread rules feeds that to the behaviour instead of a full context, far cheaper.
 var idle_posture: Callable = Callable():
 	set(value):
+		idle_recall()
 		idle_posture = value
 		lane_row[LANE_POSTURE_VALID] = 1 if value.is_valid() else 0
 		_lane_dirty = true
@@ -105,14 +118,24 @@ var idle_posture: Callable = Callable():
 ## [method GSWeaponPlayerBridge.posture_for] bound in [member idle_posture] sets [method GSWeaponPlayerBridge.still_for].
 var idle_still: Callable = Callable():
 	set(value):
+		idle_recall()
 		idle_still = value
 		_still_derived = false
 		_posture_unless_still = Callable()
 
 ## False runs every idle tick through [member idle_posture] as before; the result is identical, it only costs more.
-var idle_rest_skip: bool = true
+var idle_rest_skip: bool = true:
+	set(value):
+		if _lent != null and value != idle_rest_skip:
+			idle_recall()
+		idle_rest_skip = value
 
 var _still_derived: bool = false
+
+## The behaviour whose state [method GSWeaponArsenal.idle_lend] lent out, and what must not have moved since.
+var _lent: GSWeaponBehaviour = null
+var _lent_epoch: int = -1
+var _lent_revision: int = -1
 
 ## Derived with [member idle_still] from a bridge [member idle_posture] (API 74): the posture, or null when the carrier is
 ## still, from one motion read, so an idle tick at rest on a moving carrier does not build the motion twice.
@@ -382,3 +405,11 @@ func _shelf_drop(slot: int, id: StringName) -> void:
 		if (behind[i] as GSWeaponSlot).id() == id:
 			behind.remove_at(i)
 			return
+
+
+## Takes a lent spread state back into its behaviour ([method GSWeaponArsenal.idle_lend]); nothing when none is out.
+func idle_recall() -> void:
+	var lent := _lent
+	_lent = null
+	if lent != null and lent._loan != null:
+		lent._recall()

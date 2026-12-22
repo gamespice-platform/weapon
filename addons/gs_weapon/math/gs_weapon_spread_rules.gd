@@ -5,6 +5,8 @@ extends RefCounted
 ## the base. Off by default. Server shot and client crosshair ask [method target_factor] of the same context.
 ## Wire with `bind_cvars` / `follow_cvars`, then `arsenal.spread_rules = rules` on both sides.
 
+const _Epoch := preload("res://addons/gs_weapon/core/gs_weapon_tuning_epoch.gd")
+
 signal changed
 
 ## property: [default, min, max, description]
@@ -35,62 +37,77 @@ var enabled: bool = false:
 	set(value):
 		enabled = value
 		revision[0] += 1
+		_Epoch.value += 1
 var scale: float = 1.0:
 	set(value):
 		scale = value
 		revision[0] += 1
+		_Epoch.value += 1
 var mult_hip: float = 1.0:
 	set(value):
 		mult_hip = value
 		revision[0] += 1
+		_Epoch.value += 1
 var mult_aim: float = 0.5:
 	set(value):
 		mult_aim = value
 		revision[0] += 1
+		_Epoch.value += 1
 var mult_stand: float = 1.0:
 	set(value):
 		mult_stand = value
 		revision[0] += 1
+		_Epoch.value += 1
 var mult_walk: float = 1.15:
 	set(value):
 		mult_walk = value
 		revision[0] += 1
+		_Epoch.value += 1
 var mult_run: float = 1.35:
 	set(value):
 		mult_run = value
 		revision[0] += 1
+		_Epoch.value += 1
 var mult_air: float = 1.5:
 	set(value):
 		mult_air = value
 		revision[0] += 1
+		_Epoch.value += 1
 var mult_sprint: float = 1.8:
 	set(value):
 		mult_sprint = value
 		revision[0] += 1
+		_Epoch.value += 1
 var mult_slide: float = 1.6:
 	set(value):
 		mult_slide = value
 		revision[0] += 1
+		_Epoch.value += 1
 var mult_crouch: float = 0.8:
 	set(value):
 		mult_crouch = value
 		revision[0] += 1
+		_Epoch.value += 1
 var walk_speed: float = 0.5:
 	set(value):
 		walk_speed = value
 		revision[0] += 1
+		_Epoch.value += 1
 var run_speed: float = 4.5:
 	set(value):
 		run_speed = value
 		revision[0] += 1
+		_Epoch.value += 1
 var recovery: float = 6.0:
 	set(value):
 		recovery = value
 		revision[0] += 1
+		_Epoch.value += 1
 var max_spread: float = 20.0:
 	set(value):
 		max_spread = value
 		revision[0] += 1
+		_Epoch.value += 1
 
 
 ## The multiplier this context asks for right now, before recovery smooths it.

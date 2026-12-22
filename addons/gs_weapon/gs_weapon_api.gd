@@ -133,5 +133,6 @@ extends RefCounted
 ## 79: [method GSWeaponArsenal.lane_for] answers [method GSWeaponArsenal.is_idle_for] and [method GSWeaponArsenal.cooling_row_for] in one call, from [member GSWeaponArsenal.lane_row] (kept on every state write) through GameSpice Sim's GSSimWeaponLanes when loaded; [member GSWeaponArsenal.native_lanes] 0 is the script, 2 checks both. A fire mode change moves [method GSWeaponArsenal.revision]. OLDEST stays 1.
 ## 80: [signal GSWeaponArsenal.held_changed]: what [method GSWeaponArsenal.current_def] answers may have changed, so a host keeps the weapon in hand in a native row by writing it on the change instead of asking every tick. Additive. OLDEST stays 1.
 ## 81: [method GSWeaponArsenal.lane_push] writes [member GSWeaponArsenal.lane_row] into a player's row of gs-sim's [code]GSSimPlayerState[/code] when it changed, and [method GSWeaponArsenal.lane_rules] hands that table the rules, so one native call answers every player's lane. Additive. OLDEST stays 1.
-const LEVEL := 81
+## 82: [method GSWeaponArsenal.idle_lend], [method GSWeaponArsenal.idle_lent] and [method GSWeaponArsenal.idle_recall]: gs-sim's [code]GSSimPlayerState[/code] (API 3) owns an idle hitscan's spread state while it is lent, and any script read of [member GSWeaponBehaviour.state] takes it back. Additive. OLDEST stays 1.
+const LEVEL := 82
 const OLDEST := 1
