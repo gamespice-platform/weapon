@@ -86,7 +86,6 @@ addons/gs_weapon/drops/gs_weapon_drops.gd::_make::untyped_array	3
 addons/gs_weapon/drops/gs_weapon_drops.gd::_nearest::alloc	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::_nearest::dynamic_call	2
 addons/gs_weapon/drops/gs_weapon_drops.gd::_nearest::untyped_array	1
-addons/gs_weapon/drops/gs_weapon_drops.gd::_place::untyped_array	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::_remove::alloc	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::_remove::untyped_array	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::_replace_same::alloc	2
@@ -100,7 +99,6 @@ addons/gs_weapon/drops/gs_weapon_drops.gd::_take::alloc	3
 addons/gs_weapon/drops/gs_weapon_drops.gd::_take::dynamic_call	15
 addons/gs_weapon/drops/gs_weapon_drops.gd::_take::untyped_array	4
 addons/gs_weapon/drops/gs_weapon_drops.gd::_team::dynamic_call	1
-addons/gs_weapon/drops/gs_weapon_drops.gd::_topple::untyped_array	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::_unload::dynamic_call	2
 addons/gs_weapon/drops/gs_weapon_drops.gd::_unload::untyped_array	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::_victim::untyped_array	2
@@ -116,14 +114,12 @@ addons/gs_weapon/drops/gs_weapon_drops.gd::mirror_settled::untyped_array	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::pose_of::alloc	2
 addons/gs_weapon/drops/gs_weapon_drops.gd::pose_of::untyped_array	2
 addons/gs_weapon/drops/gs_weapon_drops.gd::prompt_for::untyped_array	2
-addons/gs_weapon/drops/gs_weapon_drops.gd::scan::untyped_array	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::snapshot::alloc	2
 addons/gs_weapon/drops/gs_weapon_drops.gd::snapshot::untyped_array	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::spawn::untyped_array	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::throw::dynamic_call	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::throw::untyped_array	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::tick::alloc	1
-addons/gs_weapon/drops/gs_weapon_drops.gd::tick::untyped_array	1
 addons/gs_weapon/drops/gs_weapon_drops_bodies.gd::<members>::untyped_array	3
 addons/gs_weapon/drops/gs_weapon_drops_bodies.gd::_bounds::alloc	1
 addons/gs_weapon/drops/gs_weapon_drops_bodies.gd::_bounds::dynamic_call	1

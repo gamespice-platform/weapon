@@ -1,4 +1,4 @@
-extends "gs_weapon_drops_bodies.gd"
+extends "gs_weapon_drops_clock.gd"
 
 ## The pushing half of [GSWeaponDrops]: shots, blasts and melee that set a lying weapon moving, and the cap on how many move.
 ## The drops layer extends this; use [GSWeaponDrops].
@@ -14,8 +14,6 @@ var is_authority: bool = false
 ## The drops' own random stream: a drop's roll and spin, a blast's tumble and the random eviction pick. Randomised when the
 ## layer is made (live play); [method seed_rng] makes a match or a bot sim repeat itself drop for drop. Never the global stream.
 var rng: RandomNumberGenerator = _fresh_rng()
-## Seconds this layer has been ticked; stamps `touched`.
-var _clock: float = 0.0
 ## Optional [code]func(from: Vector3, to: Vector3) -> bool[/code] that says whether an explosion at [code]from[/code]
 ## reaches [code]to[/code]; a game assigns its combat trace's [code]line_of_sight[/code] so walls shield drops as they do players.
 var can_see: Callable = Callable()
@@ -123,13 +121,18 @@ func blast(centre: Vector3, radius: float, strength: float) -> int:
 	return n
 
 
-## Drops that are moving right now.
-func active_count() -> int:
-	var n := 0
-	for id: int in _entries:
-		if not bool(_entries[id]["rest"]):
-			n += 1
-	return n
+## Moves a moving drop to [param at], still, and tells clients.
+func _place(id: int, e: Dictionary, body: RigidBody3D, at: Transform3D) -> void:  # perf-lint: allow untyped_array the drop's row is a plain Dictionary
+	body.global_transform = at
+	body.linear_velocity = Vector3.ZERO
+	body.angular_velocity = Vector3.ZERO
+	_revision += 1
+	e["last"] = at.origin
+	e["still"] = 0.0
+	e["moving"] = 0.0
+	if _rows != null: _rows.placed(id, at.origin)
+	if is_authority:
+		_announce_push(id)
 
 
 func _wake(id: int) -> void:
@@ -146,6 +149,7 @@ func _wake(id: int) -> void:
 	e["moving"] = 0.0
 	e["origin"] = body.global_position
 	e["last"] = body.global_position
+	if _rows != null: _rows.woken(id, _clock, body.global_position)
 	_enforce_active(id)
 
 
@@ -168,6 +172,7 @@ func _rest(id: int, e: Dictionary, body: RigidBody3D) -> void:
 	body.linear_velocity = Vector3.ZERO
 	body.angular_velocity = Vector3.ZERO
 	e["rest"] = true
+	if _rows != null: _rows.rested(id)
 	body.freeze = true
 	_revision += 1
 	settled.emit(id, body.global_transform)
@@ -179,6 +184,7 @@ func _rest(id: int, e: Dictionary, body: RigidBody3D) -> void:
 func _rest_grounded(id: int, e: Dictionary, body: RigidBody3D) -> void:
 	_rest(id, e, body)
 	e["ground_in"] = GROUND_TICKS
+	if _rows != null: _rows.ground_in(id, GROUND_TICKS)
 
 
 ## Rests the oldest moving drops until no more than [member GSWeaponDropRules.max_active] are awake,

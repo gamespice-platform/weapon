@@ -102,6 +102,9 @@ var team_only: bool = false
 ## On (the default) and GameSpice Sim's [code]GSSimWeaponReach[/code] loaded: whether any drop lies in a player's reach is
 ## asked natively before the full pickup scan; off, or without GameSpice Sim, a GDScript loop answers. Same answer either way (API 63).
 var native_reach: bool = true
+## On (the default) and GameSpice Sim's [code]GSSimDropClock[/code] loaded: it ages, settles and floor-checks the drops, and the
+## script acts only on the ones it names; off, the GDScript walk does. May change mid-match (API 90).
+var native_tick: bool = true
 
 const _SPECS := [
 	["mp_allow_pickup", "allow_pickup", "bool", "1 lets players pick weapons up off the floor; 0 blocks every pickup"],
@@ -138,6 +141,7 @@ const _SPECS := [
 	["sv_weapon_drop_length", "model_length", "float:-1:20", "Longest side in metres a dropped weapon is drawn and rests at; a longer model is scaled down to it; 0 never scales, -1 uses sv_weapon_drop_radius"],
 	["sv_weapon_drop_swap", "swap", "bool", "1 lets the drop key take the weapon underfoot after dropping"],
 	["sv_weapon_drop_native", "native_reach", "bool", "1 asks GameSpice Sim whether any dropped weapon is in a player's reach (0 asks GDScript; same answer)"],
+	["sv_weapon_drop_native_tick", "native_tick", "bool", "1 lets GameSpice Sim age and settle dropped weapons (0 uses GDScript; same result)"],
 ]
 
 

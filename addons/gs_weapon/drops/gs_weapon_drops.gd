@@ -48,18 +48,6 @@ var _order: int = 0
 var _scan_left: float = 0.0
 var _support_left: float = 0.0
 
-# The reach prefilter ([method any_in_reach]): every drop's position, rebuilt when [method revision] moves, and the
-# GameSpice Sim twin that answers from the same column ([member GSWeaponDropRules.native_reach]).
-const _REACH_CLASS := &"GSSimWeaponReach"
-## Added to the radius the prefilter asks, so float rounding can only let a far drop through to the exact scan, never stop a near one.
-const REACH_PAD := 0.001
-# -1 unknown, 0 absent, 1 present: whether GameSpice Sim registered the class, asked once a process.
-static var _reach_present: int = -1
-var _reach_native: Object = null
-var _reach_points: PackedVector3Array = PackedVector3Array()
-var _reach_rev: int = -1
-var _reach_sent: int = -1
-
 
 func count() -> int:
 	return _entries.size()
@@ -78,6 +66,7 @@ func mirror_settled(drop_id: int, at: Transform3D) -> void:
 	body.freeze = true
 	body.global_transform = at
 	e["rest"] = true
+	if _rows != null: _rows.rested(drop_id)
 	_revision += 1
 
 
@@ -94,6 +83,7 @@ func mirror_pushed(drop_id: int, at: Transform3D, velocity: Vector3, spin: Vecto
 	e["rest"] = false
 	e["origin"] = at.origin
 	e["last"] = at.origin
+	if _rows != null: _rows.pushed(drop_id, at.origin)
 	_revision += 1
 
 
@@ -120,57 +110,6 @@ func remove(drop_id: int) -> bool:
 		return false
 	_remove(drop_id, 0)
 	return true
-
-
-## A number that only grows, and changes whenever a drop is added, removed, moved or has its ammunition changed:
-## equal reads saw the same [method snapshot] ids, poses, states, rest flags and teams ([code]life[/code] aside).
-## While any drop moves it changes every physics frame and [method tick], so a reader can cache what it builds on it.
-func revision() -> int:
-	var frame := Engine.get_physics_frames()
-	if frame != _revision_frame:
-		_revision_frame = frame
-		if active_count() > 0:
-			_revision += 1
-	return _revision
-
-
-## Whether any drop lies within [param radius] of [param position], ignoring the pickup delay, teams and slots: false
-## means [method take_for] and [method prompt_for] would find nothing there, so they stop before the full scan (most
-## players, most ticks). Asks GameSpice Sim when [member GSWeaponDropRules.native_reach] is on and it is loaded (API 63).
-func any_in_reach(position: Vector3, radius: float) -> bool:
-	var n := _entries.size()
-	if n == 0:
-		return false
-	var rev := revision()
-	if rev != _reach_rev or _reach_points.size() != n:
-		_reach_rev = rev
-		_reach_sent = -1
-		_reach_points.resize(n)
-		var i := 0
-		for id: int in _entries:
-			_reach_points[i] = (_entries[id]["body"] as Node3D).global_position
-			i += 1
-	var reach := radius + REACH_PAD
-	if rules.native_reach and _reach_twin() != null:
-		if _reach_sent != _reach_rev:
-			_reach_sent = _reach_rev
-			_reach_native.call(&"set_points", _reach_points)  # perf-lint: allow dynamic_call optional gs-sim class, no static type without the library
-		return bool(_reach_native.call(&"any_within", position, reach))  # perf-lint: allow dynamic_call optional gs-sim class, no static type without the library
-	var reach2 := reach * reach
-	for p: Vector3 in _reach_points:
-		if p.distance_squared_to(position) <= reach2:
-			return true
-	return false
-
-
-func _reach_twin() -> Object:
-	if _reach_native != null:
-		return _reach_native
-	if _reach_present < 0:
-		_reach_present = 1 if ClassDB.class_exists(_REACH_CLASS) else 0
-	if _reach_present == 1:
-		_reach_native = ClassDB.instantiate(_REACH_CLASS)
-	return _reach_native
 
 
 ## Drops the weapon [param arsenal] holds, thrown along [param aim] at the class's force, then lets
@@ -308,15 +247,13 @@ func _nearest(arsenal: Object, position: Vector3, direction: Vector3, radius: fl
 	var best_score := INF
 	for id: int in _entries:
 		var e: Dictionary = _entries[id]
-		if float(e["delay"]) > 0.0:
-			continue
 		if rules.team_only and taker_team != 0 and int(e["team"]) != 0 and int(e["team"]) != taker_team:
 			continue
 		# The reach first: every test here only skips, so their order leaves the answer as it was, and a drop out of reach
 		# (most of them, for most players) no longer pays the catalogue and slot lookups (auto pickup asks per player a tick).
 		var offset := (e["body"] as Node3D).global_position - position
 		var d := offset.length()
-		if d > radius:
+		if d > radius or _delay_of(id) > 0.0:
 			continue
 		if arsenal != null:
 			var def: Object = arsenal.get(&"catalogue").call(&"get_def", StringName(e["state"]["id"]))
@@ -423,7 +360,7 @@ func _replace_same(arsenal: Object, best: int, def: Object, taker_id: int) -> in
 		state["fm"] = held_fm
 	else:
 		state.erase("fm")
-	_entries[best]["touched"] = _clock
+	_touch(best)
 	_revision += 1
 	_contents_revision += 1
 	ammo_changed.emit(best, state)
@@ -448,7 +385,7 @@ func _unload(arsenal: Object, best: int, def: Object, taker_id: int) -> int:
 	var from_reserve := mini(added, reserve)
 	state["reserve"] = reserve - from_reserve
 	state["magazine"] = mag - (added - from_reserve)
-	_entries[best]["touched"] = _clock
+	_touch(best)
 	_revision += 1
 	_contents_revision += 1
 	ammo_changed.emit(best, state)
@@ -469,8 +406,56 @@ func tick(delta: float) -> void:
 		# Fail loudly, never clamp: a negative limit is a caller bug, and the drops stay as they were.
 		GSLog.error(CHANNEL, "drop rules invalid; tick skipped", {"problems": "; ".join(bad)})
 		return
+	if rules.native_tick != _rows_asked:
+		_switch_rows(rules.native_tick)
+	if _rows != null:
+		_act_on(_rows.tick(delta, _clock, rules.sleep_time, rules.settle_max_sec, rules.rescue, is_authority, collision_mask))
+	else:
+		_walk(delta)
+	# A moving drop's pose changes in the physics step after this tick.
+	if active_count() > 0:
+		_revision += 1
+	if is_authority:
+		_support_left -= delta
+		if _support_left <= 0.0:
+			_support_left = SUPPORT_EVERY
+			var _woke := check_support()
+		_scan_left = minf(_scan_left, rules.scan_interval) - delta
+		if _scan_left <= 0.0:
+			_scan_left = rules.scan_interval
+			scan()
+
+
+## What the native walk left to the script, in drop order.
+func _act_on(acts: PackedInt64Array) -> void:
+	for i in range(0, acts.size(), 2):
+		var id := acts[i]
+		if not _entries.has(id):
+			continue
+		var e: Dictionary = _entries[id]  # perf-lint: allow untyped_array the drop's row is a plain Dictionary
+		var body: RigidBody3D = e["body"]
+		match acts[i + 1]:
+			_ACT_RESCUE:
+				e["last"] = _rows.last_of(id)
+				var _moved := _rescue(id, e, body)
+			_ACT_SETTLE:
+				if rules.lie_flat and _topple(e, body):
+					_rows.nudged(id)
+				else:
+					_rest(id, e, body)
+			_ACT_GROUND:
+				_rest_grounded(id, e, body)
+			_ACT_LAND:
+				e.erase("ground_in")
+				_ground(id, e, body)
+			_ACT_LOST:
+				_remove(id, 0)
+
+
+## The walk [code]GSSimDropClock.tick[/code] mirrors, for a build without it.
+func _walk(delta: float) -> void:
 	for id: int in _entries.keys():
-		var e: Dictionary = _entries[id]
+		var e: Dictionary = _entries[id]  # perf-lint: allow untyped_array the drop's row is a plain Dictionary
 		e["delay"] = maxf(float(e["delay"]) - delta, 0.0)
 		e["age"] = float(e["age"]) + delta
 		var body: RigidBody3D = e["body"]
@@ -503,18 +488,6 @@ func tick(delta: float) -> void:
 			if int(e["ground_in"]) <= 0:
 				e.erase("ground_in")
 				_ground(id, e, body)
-	# A moving drop's pose changes in the physics step after this tick.
-	if active_count() > 0:
-		_revision += 1
-	if is_authority:
-		_support_left -= delta
-		if _support_left <= 0.0:
-			_support_left = SUPPORT_EVERY
-			var _woke := check_support()
-		_scan_left = minf(_scan_left, rules.scan_interval) - delta
-		if _scan_left <= 0.0:
-			_scan_left = rules.scan_interval
-			scan()
 
 
 ## Puts a moving drop back on the floor its centre passed down through since the last tick (the solver tunnels a few in a
@@ -569,37 +542,6 @@ func _rescue_lost(id: int, e: Dictionary, body: RigidBody3D) -> bool:
 	return true
 
 
-## Moves a moving drop to [param at], still, and tells clients.
-func _place(id: int, e: Dictionary, body: RigidBody3D, at: Transform3D) -> void:
-	body.global_transform = at
-	body.linear_velocity = Vector3.ZERO
-	body.angular_velocity = Vector3.ZERO
-	_revision += 1
-	e["last"] = at.origin
-	e["still"] = 0.0
-	e["moving"] = 0.0
-	if is_authority:
-		_announce_push(id)
-
-
-## Nudges a drop propped on end or edge (its long axis steeper than about 20 degrees) so it falls over before it sleeps.
-## Returns true when it nudged; gives up after a few tries so a drop wedged in a corner still sleeps.
-func _topple(e: Dictionary, body: RigidBody3D) -> bool:
-	if int(e.get("topples", 0)) >= 4:
-		return false
-	var size: Vector3 = e["size"]
-	var axis := 0 if size.x >= size.y and size.x >= size.z else (1 if size.y >= size.z else 2)
-	var long_world: Vector3 = body.global_transform.basis[axis].normalized()
-	if absf(long_world.y) < 0.35:
-		return false
-	e["topples"] = int(e.get("topples", 0)) + 1
-	var away := Vector3(long_world.x, 0.0, long_world.z)
-	away = away.normalized() if away.length() > 0.01 else Vector3.RIGHT
-	body.apply_torque_impulse(Vector3.UP.cross(away) * body.mass * 0.6)
-	body.sleeping = false
-	return true
-
-
 ## Authority: wakes every resting drop whose support is gone or moved, so it falls onto what is there now. [method tick]
 ## runs it every [constant SUPPORT_EVERY] (a game removing level geometry may call it at once); a drop losing its support
 ## [member GSWeaponDropRules.refall_max] times is put down on the floor under it instead. Returns how many it woke.
@@ -624,6 +566,7 @@ func check_support() -> int:
 		GSLog.debug(CHANNEL, "drop lost what it rested on; falls again", {"id": id, "times": times})
 		if rules.refall_max > 0 and times > rules.refall_max:
 			e["ground_in"] = 1
+			if _rows != null: _rows.ground_in(id, 1)
 			continue
 		_wake(id)
 		body.sleeping = false
@@ -665,6 +608,7 @@ func _physics_process(delta: float) -> void:
 ## Everything lying, for a joiner: [code]{id, state, at, rest}[/code] each.
 func snapshot() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	_sync_times()
 	for id: int in _entries:
 		var e: Dictionary = _entries[id]
 		out.append({"id": id, "state": e["state"], "at": (e["body"] as Node3D).global_transform, "rest": e["rest"], "team": e["team"], "life": maxf(float(e["life"]) - float(e["age"]), 0.0) if float(e["life"]) > 0.0 else 0.0})
@@ -724,6 +668,7 @@ func _make(id: int, state: Dictionary, at: Transform3D, velocity: Vector3, owner
 		"still": 0.0, "rest": false, "size": size, "owner": owner_id, "order": _order, "team": team, "touched": _clock,
 		"origin": at.origin, "last": at.origin}
 	if _rays != null: _rays.add(id, body, _centre(body), _half_extents(body))
+	if _rows != null: _add_row(_rows, id)
 	_revision += 1
 	_contents_revision += 1
 	GSLog.debug(CHANNEL, "weapon dropped", {"id": id, "weapon": String(state.get("id", &""))})
@@ -743,11 +688,9 @@ func scan() -> int:
 	if not is_authority:
 		return 0
 	var gone := 0
-	for id: int in _entries.keys():
-		var e: Dictionary = _entries[id]
-		if float(e["life"]) > 0.0 and float(e["age"]) >= float(e["life"]):
-			_remove(id, 0)
-			gone += 1
+	for id: int in _expired():
+		_remove(id, 0)
+		gone += 1
 	return gone + _enforce_cap(rules.max_count)
 
 
@@ -772,6 +715,8 @@ func _victim(keep: int) -> int:
 		return 0
 	if rules.evict == GSWeaponDropRules.EVICT_RANDOM:
 		return int(ids[rng.randi() % ids.size()])
+	if rules.evict != GSWeaponDropRules.EVICT_OLDEST:
+		_sync_times()
 	var best := 0
 	var key := INF
 	for id: int in ids:
@@ -789,6 +734,7 @@ func _remove(id: int, taker_id: int, tell: bool = true) -> void:
 		return
 	_entries.erase(id)
 	if _rays != null: _rays.remove(id)
+	if _rows != null: _rows.remove(id)
 	_pinned.erase(id)
 	_rids_dirty = true
 	_revision += 1

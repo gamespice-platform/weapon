@@ -171,8 +171,10 @@ func _test_settle_rules() -> void:
 		await get_tree().physics_frame
 	_check(not bool(server._entries[b]["rest"]), "settle_max_sec 0 never forces a rest (10 s past the default limit)")
 	server.rules.settle_max_sec = -1.0
+	server._sync_times()
 	var moved: float = float(server._entries[b]["age"])
 	server.tick(0.1)
+	server._sync_times()
 	_check(float(server._entries[b]["age"]) == moved, "an invalid rule stops the tick instead of being clamped")
 	server.rules.settle_max_sec = 4.0
 	var crate := _static_box(Vector3(2, 1, 2), Vector3(420, 0.5, 0))

@@ -358,3 +358,21 @@ func positions_of(ids: PackedInt64Array) -> PackedVector3Array:
 			return PackedVector3Array()
 		out[i] = ((e as Dictionary)["body"] as Node3D).global_transform.origin
 	return out
+
+
+## Nudges a drop propped on end or edge (its long axis steeper than about 20 degrees) so it falls over before it sleeps.
+## Returns true when it nudged; gives up after a few tries so a drop wedged in a corner still sleeps.
+func _topple(e: Dictionary, body: RigidBody3D) -> bool:  # perf-lint: allow untyped_array the drop's row is a plain Dictionary
+	if int(e.get("topples", 0)) >= 4:
+		return false
+	var size: Vector3 = e["size"]
+	var axis := 0 if size.x >= size.y and size.x >= size.z else (1 if size.y >= size.z else 2)
+	var long_world: Vector3 = body.global_transform.basis[axis].normalized()
+	if absf(long_world.y) < 0.35:
+		return false
+	e["topples"] = int(e.get("topples", 0)) + 1
+	var away := Vector3(long_world.x, 0.0, long_world.z)
+	away = away.normalized() if away.length() > 0.01 else Vector3.RIGHT
+	body.apply_torque_impulse(Vector3.UP.cross(away) * body.mass * 0.6)
+	body.sleeping = false
+	return true
