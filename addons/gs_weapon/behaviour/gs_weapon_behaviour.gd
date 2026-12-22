@@ -73,6 +73,8 @@ var _loan: Object = null
 var _loan_slot: int = -1
 var _loan_serial: int = 0
 var _loan_twin: Object = null
+## Ticks gs-sim ran on the last loan (API 5 of its table), until [method GSWeaponArsenal.idle_recall] takes them.
+var _loan_ran: int = 0
 
 
 # --- Called by the arsenal --------------------------------------------------
@@ -89,6 +91,7 @@ func setup(p_def: GSWeaponDef, p_arsenal: Object = null) -> void:
 ## [member GSWeaponArsenal.reuse_behaviours] a respawn's re-give reuses a renewed behaviour instead of building one.
 func renew() -> bool:
 	_loan = null
+	_loan_ran = 0
 	if not _renew():
 		return false
 	def = null
@@ -260,6 +263,7 @@ func lend(table: Object, slot: int, twin: Object, rest_ok: bool, rate: int) -> b
 	_loan_slot = slot
 	_loan_serial = serial
 	_loan_twin = twin
+	_loan_ran = 0
 	_loan = table
 	return true
 
@@ -275,6 +279,8 @@ func _recall() -> void:
 	if took.is_empty():
 		GSLog.warn("weapon.spread", "the native table no longer holds a lent spread state; keeping the state it was lent with.")
 		return
+	if took.size() > 2:
+		_loan_ran = int(took[2])
 	if took[0] != -1.0:
 		idle_native_took(took[0])
 	if took[1] == 1.0:

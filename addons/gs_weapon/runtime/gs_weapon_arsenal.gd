@@ -417,6 +417,7 @@ func _lend_spread(table: Object, row: int, cooling: bool) -> bool:
 		_held_ticks = 0
 	_lent = behaviour
 	_lent_cooling = cooling
+	_lent_clock = cooling and _clock_lendable()
 	_lent_epoch = _Epoch.value
 	_lent_revision = _revision_box[0]
 	return true
@@ -494,9 +495,36 @@ func cooling_batch_add(entries: Array, k: int, tick: int) -> GSWeaponOutcome:
 func cooling_lent_tick(tick: int) -> GSWeaponOutcome:
 	if _reloading and _reload_done_tick >= 0 and tick >= _reload_done_tick:
 		return null
-	_cooling_tick = tick
-	_cooled(tick)
+	if _lent_clock:
+		_expire_buffer(tick)
+	else:
+		_cooling_tick = tick
+		_cooled(tick)
 	return _cooling_out(tick)
+
+
+## API 86. The first tick [method cooling_lent_tick] has something to do on the loan now out (a reload due, a fire buffer
+## to drop, a dry click past the cadence): until then, and while [method lane_push] finds nothing changed, a host skips
+## the call and gs-sim's count is the whole tick. [param tick] itself when the script still counts.
+func cooling_clock(tick: int) -> int:
+	if not _lent_clock:
+		return tick
+	var mode := current().fire_mode()
+	var due := _next_use_tick if mode == GSWeaponDef.Fire.AUTO or mode == GSWeaponDef.Fire.HOLD else 0x7fffffff
+	if _reloading and _reload_done_tick >= 0:
+		due = mini(due, _reload_done_tick)
+	return mini(due, _buffer_until + 1) if _buffer_until >= 0 else due
+
+
+## API 86. [method cooling_batch_declined] for a loan's tick [param tick] that the table declined: takes the loan back and
+## runs the tick, whichever side was counting.
+func cooling_lent_declined(tick: int) -> void:
+	idle_recall()
+	# Only a tick the script counted ([method cooling_lent_tick]) is in the count already.
+	if _cooling_tick == tick:
+		_held_ticks -= 1
+	_cooling_posed_tick(current(), tick)
+	_held_ticks += 1
 
 
 ## The script step for an entry [method cooling_batch_add] joined and the batch declined (a decline changed nothing):
@@ -523,6 +551,10 @@ func _cooling_posed_tick(slot: GSWeaponSlot, tick: int) -> void:
 ## [method _advance_use]'s writes for a held trigger inside the cadence.
 func _cooled(tick: int) -> void:
 	_held_ticks += 1
+	_expire_buffer(tick)
+
+
+func _expire_buffer(tick: int) -> void:
 	if _buffer_until >= 0 and tick > _buffer_until:
 		_buffer_until = -1
 

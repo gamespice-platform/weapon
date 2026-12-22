@@ -57,6 +57,8 @@ func _behaviour_for(id: StringName) -> GSResult:
 
 
 func _keep_behaviours() -> void:
+	# A renewed behaviour forgets its loan, and with it the held ticks gs-sim counted.
+	idle_recall()
 	for held: GSWeaponSlot in _slots.values():
 		_keep_behaviour(held)
 	for behind: Array in _shelf.values():

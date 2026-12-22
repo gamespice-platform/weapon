@@ -144,6 +144,14 @@ var _still_derived: bool = false
 var _lent: GSWeaponBehaviour = null
 ## Whether that loan is [method GSWeaponArsenal.cooling_lend]'s.
 var _lent_cooling := false
+## Whether gs-sim counts that loan's held ticks, so the script does not.
+var _lent_clock := false
+## API 86. Whether a [method GSWeaponArsenal.cooling_lend] loan hands gs-sim the held-trigger count too (its table's
+## API 5); false counts in script on every [method GSWeaponArsenal.cooling_lent_tick]. Read when a loan starts.
+static var clock_loans: bool = true
+## Whether the loaded gs-sim counts ([constant CLOCK_TABLE_API]): -1 not asked yet.
+static var _table_counts: int = -1
+const CLOCK_TABLE_API := 5
 var _lent_epoch: int = -1
 var _lent_revision: int = -1
 
@@ -260,7 +268,16 @@ var _charge_started: int = -1:
 var _charge_announced: bool = false
 
 ## Ticks the use button has been held, for a HOLD weapon.
-var _held_ticks: int = 0
+## While a cooling loan counts them ([member clock_loans]) any read or write takes the loan back first.
+var _held_ticks: int = 0:
+	get:
+		if _lent_clock:
+			idle_recall()
+		return _held_ticks
+	set(value):
+		if _lent_clock:
+			idle_recall()
+		_held_ticks = value
 
 ## Uses so far, so two uses on one tick scatter differently.
 var _use_index: int = 0
@@ -423,9 +440,23 @@ func _shelf_drop(slot: int, id: StringName) -> void:
 ## Takes a lent spread state back into its behaviour ([method GSWeaponArsenal.idle_lend]); nothing when none is out.
 func idle_recall() -> void:
 	var lent := _lent
+	var counted := _lent_clock
 	_lent = null
-	if lent != null and lent._loan != null:
+	_lent_clock = false
+	if lent == null:
+		return
+	if lent._loan != null:
 		lent._recall()
+	if counted:
+		_held_ticks += lent._loan_ran
+		lent._loan_ran = 0
+
+
+static func _clock_lendable() -> bool:
+	if _table_counts < 0:
+		var api := ClassDB.class_get_integer_constant(&"GSSimPlayerState", &"API") if ClassDB.class_exists(&"GSSimPlayerState") else 0
+		_table_counts = 1 if api >= CLOCK_TABLE_API else 0
+	return clock_loans and _table_counts == 1
 
 
 ## Writes [constant LANE_WAIT_UNTIL] from the two timers.

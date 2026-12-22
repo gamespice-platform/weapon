@@ -137,5 +137,6 @@ extends RefCounted
 ## 83: [method GSWeaponArsenal.cooling_lend], [method GSWeaponArsenal.cooling_lent] and [method GSWeaponArsenal.cooling_lent_tick]: a cooling weapon lends its spread state as an idle one does. Additive. OLDEST stays 1.
 ## 84: [member GSWeaponArsenal.clock_waits]: [method GSWeaponArsenal.lane_for] and [method GSWeaponArsenal.is_idle_for] (with its new tick) answer idle for a reload or switch not yet due, through [constant GSWeaponArsenal.LANE_WAIT_UNTIL] in [member GSWeaponArsenal.lane_row]. Additive. OLDEST stays 1.
 ## 85: [member GSWeaponHitscan.native_fire] (default on): a use's cones, recoil, pellets and bloom come from one gs-sim call ([code]GSSimWeaponSpread.fire[/code]) in place of four; an older library or false keeps the four. Additive. OLDEST stays 1.
-const LEVEL := 85
+## 86: [method GSWeaponArsenal.cooling_clock] and [method GSWeaponArsenal.cooling_lent_declined]: gs-sim's [code]GSSimPlayerState[/code] (API 5) also counts a cooling loan's held ticks ([member GSWeaponArsenal.clock_loans]), so a host skips [method GSWeaponArsenal.cooling_lent_tick] until something is due. Additive. OLDEST stays 1.
+const LEVEL := 86
 const OLDEST := 1
