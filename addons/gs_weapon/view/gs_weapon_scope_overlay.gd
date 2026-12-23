@@ -269,6 +269,13 @@ func _draw_corners(centre: Vector2, radius: float, colour: Color) -> void:
 		draw_colored_polygon(points, colour)
 
 
+## What [method follow] writes each frame before the style; a style holding one of these is taken every frame.
+const FOLLOWED: PackedStringArray = ["fraction", "lens_scale", "mode", "clear", "lens_zoom"]
+## The hash of the style last taken from a view: a style is copied when it changes, not every frame.
+var _style_hash := {}.hash()
+var _style_every_frame := false
+
+
 ## Takes the scope's look from [param view] for this frame: nothing for a weapon without a scope.
 ## The view model is duck-typed: one without a `scope_mode` or `scope_clear()` (an older
 ## ZeeViewModel) keeps the lens look and no walk-clear.
@@ -279,9 +286,15 @@ func follow(view: Object) -> void:
 	clear = view.scope_clear() if view.has_method(&"scope_clear") else 0.0
 	lens_zoom = view.aim_fov_scale()
 	var style: Dictionary = view.scope_style()
+	var style_hash := style.hash()
+	if style_hash == _style_hash and not _style_every_frame:
+		return
+	_style_hash = style_hash
+	_style_every_frame = false
 	for key: Variant in style:
 		if key is String and key in self:
 			set(key, style[key])
+			_style_every_frame = _style_every_frame or FOLLOWED.has(key)
 
 
 func describe() -> Dictionary:
