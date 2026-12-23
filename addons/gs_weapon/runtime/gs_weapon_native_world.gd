@@ -266,6 +266,8 @@ func _spawn(f: PackedFloat64Array, at: int, thrown: bool) -> GSWeaponSpawn:
 
 func _send(id: int, arsenal: GSWeaponArsenal) -> bool:
 	arsenal.idle_recall()
+	if _holds_itself(arsenal):
+		return false
 	var rules := _rules_of(arsenal)
 	if not _rules.has(id) or _rules[id] != rules:
 		if _rules.has(id):
@@ -298,6 +300,18 @@ func _send(id: int, arsenal: GSWeaponArsenal) -> bool:
 	world.call(&"set_disabled", id, arsenal.disabled)  # perf-lint: allow dynamic_call gs-sim is reached by name
 	_watch(id, arsenal)
 	return true
+
+
+## gs-sim's turn fires a charge on release only: a weapon with a max hold time stays in the script.
+func _holds_itself(arsenal: GSWeaponArsenal) -> bool:
+	for slot: GSWeaponSlot in arsenal._slots.values():
+		if arsenal.max_hold_ticks(slot.def) > 0:
+			return true
+	for shelf: Array in arsenal._shelf.values():
+		for slot: GSWeaponSlot in shelf:
+			if arsenal.max_hold_ticks(slot.def) > 0:
+				return true
+	return false
 
 
 ## From here on one script write to the arsenal reports it stale.

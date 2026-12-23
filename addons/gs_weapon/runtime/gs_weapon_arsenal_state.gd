@@ -312,6 +312,25 @@ func charge_for(def: GSWeaponDef, ticks_held: int) -> float:
 	return def.charge_at(ticks_held, tick_rate)
 
 
+## Ticks after the press at which a held charge fires itself, from [param def]'s [code]charge_max_hold_sec[/code] param
+## (seconds); 0 for no limit, the default. Never short of the draw [member GSWeaponDef.charge_requires_min] asks for.
+func max_hold_ticks(def: GSWeaponDef) -> int:
+	if def == null or not def.is_charged():
+		return 0
+	var seconds := float(def.params.get(&"charge_max_hold_sec", 0.0))
+	if not is_finite(seconds) or seconds <= 0.0:
+		return 0
+	var ticks := maxi(1, ceili(seconds * float(tick_rate)))
+	if def.charge_requires_min:
+		ticks = maxi(ticks, ceili(def.min_charge * float(ticks_for(def, def.charge_ticks)) - 0.001))
+	return ticks
+
+
+## The tick the charge being held began on, or -1: nothing is charging (not pressed, refused, or already gone).
+func charging_since() -> int:
+	return _charge_started
+
+
 func carries(id: StringName) -> bool:
 	for slot: GSWeaponSlot in _slots.values():
 		if slot.id() == id:

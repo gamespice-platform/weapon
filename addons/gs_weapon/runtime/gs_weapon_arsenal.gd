@@ -669,12 +669,20 @@ func _advance_charge(
 		):
 			_charge_announced = true
 			charge_full.emit(_current)
-		return _idle_nothing()
+		var hold := max_hold_ticks(def)
+		if hold <= 0 or _charge_started < 0 or ctx.tick - _charge_started < hold:
+			return _idle_nothing()
+		# Held too long: it lets itself go. The trigger still down does nothing until it is pressed again.
+		return _release_charge(slot, ctx)
 
 	if not was_down or _charge_started < 0:
 		return _idle_nothing()
 
-	# Released.
+	return _release_charge(slot, ctx)
+
+
+func _release_charge(slot: GSWeaponSlot, ctx: GSWeaponContext) -> GSWeaponOutcome:
+	var def := slot.def
 	var charge := charge_for(def, ctx.tick - _charge_started)
 	_charge_started = -1
 	_charge_announced = false
