@@ -145,5 +145,6 @@ extends RefCounted
 ## 91: [member GSWeaponArsenal.native_shots] (default on): gs-sim's [code]GSSimPlayerState[/code] (API 17) works out what a use leaves in the weapon, the tick of the next one and the clocks after a switch, for an arsenal [method GSWeaponArsenal.lane_push] gave a row there. Same rounds, ticks and signals. Additive. OLDEST stays 1.
 ## 92: `runtime/gs_weapon_native_world.gd` seats arsenals in gs-sim's `GSSimWorld` (API 6), which takes their whole weapon turn, and writes the results and signals back; `runtime/gs_weapon_native_defs.gd` turns defs into its rows, with an `extend` callable for a host's own columns. Additive. OLDEST stays 1.
 ## 93: a charged weapon's [code]charge_max_hold_sec[/code] param: held that long, it fires by itself ([method GSWeaponArsenal.max_hold_ticks]); 0, the default, is no limit. The native world leaves such an arsenal to the script; [method GSWeaponArsenal.charging_since]. Additive. OLDEST stays 1.
-const LEVEL := 93
+## 94: a use-key swap puts the old weapon out below the eye with the taker's velocity ([member GSWeaponDrops.velocity_of]) plus a toss along the aim ([member GSWeaponDropRules.swap_toss], [member GSWeaponDropRules.swap_drop_below]). Additive. OLDEST stays 1.
+const LEVEL := 94
 const OLDEST := 1

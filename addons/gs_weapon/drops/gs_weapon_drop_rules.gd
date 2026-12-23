@@ -53,6 +53,10 @@ var auto_pickup: bool = false
 var use_radius: float = 2.2
 ## The drop key also takes the weapon you are standing at, once your own is out of the slot.
 var swap: bool = true
+## How far below the taker's eye the weapon a use-key swap puts down leaves the hands, metres (API 94).
+var swap_drop_below: float = 0.6
+## Speed (m/s) a swapped-out weapon is tossed along the aim, on top of the taker's own velocity (API 94).
+var swap_toss: float = 2.0
 
 ## Seconds the drop key must be held before the weapon is thrown; 0 throws on the press (see [GSWeaponDropKey]).
 var key_hold: float = 0.0
@@ -140,6 +144,8 @@ const _SPECS := [
 	["sv_weapon_drop_bounce", "bounce", "float:0:1", "Bounciness of a dropped weapon"],
 	["sv_weapon_drop_length", "model_length", "float:-1:20", "Longest side in metres a dropped weapon is drawn and rests at; a longer model is scaled down to it; 0 never scales, -1 uses sv_weapon_drop_radius"],
 	["sv_weapon_drop_swap", "swap", "bool", "1 lets the drop key take the weapon underfoot after dropping"],
+	["sv_weapon_drop_swap_below", "swap_drop_below", "float:0:2", "Metres below the eye the weapon swapped out by the use key leaves the hands"],
+	["sv_weapon_drop_swap_toss", "swap_toss", "float:0:20", "Speed along the aim of the weapon swapped out by the use key, added to the taker's own velocity"],
 	["sv_weapon_drop_native", "native_reach", "bool", "1 asks GameSpice Sim whether any dropped weapon is in a player's reach (0 asks GDScript; same answer)"],
 	["sv_weapon_drop_native_tick", "native_tick", "bool", "1 lets GameSpice Sim age and settle dropped weapons (0 uses GDScript; same result)"],
 ]

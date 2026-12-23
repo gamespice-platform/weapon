@@ -43,6 +43,10 @@ var keep_slots: Array[int] = []
 ## with its dropper's team and reads the taker's; unset means no teams.
 var team_of: Callable = Callable()
 
+## [code]velocity_of.call(player_id) -> Vector3[/code]: how fast the player is moving, which the weapon a
+## use-key swap puts down carries on with; unset means standing still.
+var velocity_of: Callable = Callable()
+
 var _next_id: int = 1
 var _order: int = 0
 var _scan_left: float = 0.0
@@ -143,11 +147,15 @@ func drop_dead(arsenal: Object, origin: Vector3, velocity: Vector3, owner_id: in
 
 
 ## Puts a weapon in the world. [param r] is the rules in force (class overrides applied).
-func spawn(state: Dictionary, origin: Vector3, velocity: Vector3, owner_id: int, r: GSWeaponDropRules = null) -> int:
+## [param face] points the barrel; zero faces it along [param velocity].
+func spawn(state: Dictionary, origin: Vector3, velocity: Vector3, owner_id: int, r: GSWeaponDropRules = null,
+		face: Vector3 = Vector3.ZERO) -> int:
 	r = r if r != null else rules
 	var id := _next_id
 	_next_id += 1
 	var facing := velocity.normalized() if velocity.length() > 0.1 else Vector3.FORWARD
+	if face.length() > 0.001:
+		facing = face.normalized()
 	if r.lie_flat:
 		# Its long axis starts horizontal, rolled onto its side, so a throw straight up lands flat, not on end.
 		facing = Vector3(facing.x, 0.0, facing.z)
@@ -191,7 +199,7 @@ func use(arsenal: Object, position: Vector3, direction: Vector3, taker_id: int, 
 	if not is_authority or arsenal == null:
 		return 0
 	var r := rules.resolve(source)
-	return _take(arsenal, _nearest(arsenal, position, direction, r.use_radius, _team(taker_id)), taker_id, r, held, true, position)
+	return _take(arsenal, _nearest(arsenal, position, direction, r.use_radius, _team(taker_id)), taker_id, r, held, true, position, direction)
 
 
 ## What a "press use" prompt shows for the drop [param position] looks at: {id, weapon, magazine,
@@ -278,8 +286,10 @@ func drop_team(drop_id: int) -> int:
 
 ## Takes drop [param best] into [param arsenal]. A free slot takes it with its ammunition and attachments as
 ## it lay. The same weapon twice unloads its ammunition into the reserve (the overflow stays), or with
-## [param held] trades fittings. A different weapon already in the slot is swapped out onto the floor at [param taker_at], where the taker stands, not where the taken weapon lay.
-func _take(arsenal: Object, best: int, taker_id: int, r: GSWeaponDropRules = null, held: bool = false, keyed: bool = false, taker_at: Vector3 = Vector3.INF) -> int:
+## [param held] trades fittings. A different weapon already in the slot is swapped out from the taker's hands, below their eye at [param taker_at] (not where the taken weapon lay),
+## carrying their velocity plus a toss along [param aim], so moving and looking place it.
+func _take(arsenal: Object, best: int, taker_id: int, r: GSWeaponDropRules = null, held: bool = false, keyed: bool = false, taker_at: Vector3 = Vector3.INF,
+		aim: Vector3 = Vector3.ZERO) -> int:
 	if best == 0:
 		return 0
 	var e: Dictionary = _entries[best]
@@ -309,11 +319,22 @@ func _take(arsenal: Object, best: int, taker_id: int, r: GSWeaponDropRules = nul
 	arsenal.call(&"apply_dropped", state)
 	if was_current:
 		arsenal.call(&"bring_to_hand", def.get(&"slot"))
-	var where: Vector3 = (e["body"] as Node3D).global_position if not taker_at.is_finite() else taker_at
+	var lay: Vector3 = (e["body"] as Node3D).global_position
 	_remove(best, taker_id)
 	if not swapped.is_empty():
-		var _back := spawn(swapped, where, Vector3.UP * 1.5, taker_id, r)
+		_put_out(swapped, lay, taker_at, aim, taker_id, r)
 	return best
+
+
+## The weapon a swap took out of the slot, back in the world (see [method _take]).
+func _put_out(state: Dictionary, lay: Vector3, taker_at: Vector3, aim: Vector3, taker_id: int, r: GSWeaponDropRules) -> void: # perf-lint: allow untyped_array a drop's state is spawn()'s own shape
+	r = r if r != null else rules
+	if not taker_at.is_finite():
+		var _lain := spawn(state, lay, Vector3.UP * 1.5, taker_id, r)
+		return
+	var dir := aim.normalized() if aim.length() > 0.001 else Vector3.ZERO
+	var moving: Vector3 = velocity_of.call(taker_id) if velocity_of.is_valid() else Vector3.ZERO # perf-lint: allow dynamic_call once per use-key swap
+	var _back := spawn(state, taker_at + Vector3.DOWN * r.swap_drop_below, moving + dir * r.swap_toss, taker_id, r, dir)
 
 
 ## Holding the use key over the weapon already in hand replaces it with the drop's: magazine, fitting and fire

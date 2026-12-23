@@ -2,7 +2,7 @@ extends "res://examples/drop_selftest_bench.gd"
 
 ## Dropped weapons: rules, throw, empty-slot pickup, expiry, cap. Headless.
 
-const CHECKS := 246
+const CHECKS := 248
 
 
 func _ready() -> void:
@@ -74,7 +74,7 @@ func _test_rules() -> void:
 	_check(r.set_cvar("sv_weapon_drop_scan", "0") and r.scan_interval == 0.0, "sv_weapon_drop_scan 0 scans every tick")
 	_check(not r.set_cvar("sv_weapon_drop_time", "soon"), "a non-number is refused")
 	_check(not r.set_cvar("sv_other", "1"), "another cvar is not ours")
-	_check(r.cvar_specs().size() == 35, "thirty-five cvars are described")
+	_check(r.cvar_specs().size() == 37, "thirty-seven cvars are described")
 	_done()
 
 
@@ -503,6 +503,16 @@ func _test_e_key_rules() -> void:
 	_check(drops.use(b, taker_at, Vector3.FORWARD, 2) == d4 and b.carries(&"rifle") and not b.carries(&"pistol"), "different weapon, tap: replaces")
 	_check(drops.count() == 1, "and the old one drops")
 	_check(absf(((drops.snapshot()[0]["at"]) as Transform3D).origin.x - taker_at.x) < 0.01, "at the taker's position, not where the taken gun lay")
+	var out: Dictionary = drops.snapshot()[0]
+	_check(absf(((out["at"]) as Transform3D).origin.y - (taker_at.y - drops.rules.swap_drop_below)) < 0.01, "from the hands, below the eye")
+	var thrown: Array[Vector3] = []
+	var _heard := drops.dropped.connect(func(_i: int, _s: Dictionary, _t: Transform3D, v: Vector3, _o: int) -> void: thrown.append(v))
+	drops.velocity_of = func(_pid: int) -> Vector3: return Vector3(0.0, 0.0, 5.0)
+	var toss := drops.rules.swap_toss
+	drops.tick(1.0)
+	var _again := drops.use(b, ((out["at"]) as Transform3D).origin, Vector3.FORWARD, 2)
+	_check(thrown.size() == 1 and thrown[0].is_equal_approx(Vector3(0.0, 0.0, 5.0 - toss)), "backing away, the swapped gun carries the taker's velocity plus the toss along the aim")
+	drops.velocity_of = Callable()
 	# Reload state survives: a reload begun before the swap is cancelled, the new gun is not stuck reloading.
 	_check(not b.is_reloading(), "no reload state is left behind by a swap")
 	# Server and client agree: a mirror sees the same prompt.
