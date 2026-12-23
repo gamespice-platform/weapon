@@ -140,9 +140,7 @@ func refresh() -> void:
 	for id: int in ids:
 		var arsenal := _arsenals[id]
 		if not is_instance_valid(arsenal):
-			_arsenals.erase(id)
-			_boxes.erase(id)
-			_rules.erase(id)
+			unseat(id)
 		elif not _send(id, arsenal):
 			_say_once("gs-sim refused an arsenal (player %d): the script takes its turns" % id)  # perf-lint: allow string_build only when a script wrote to an arsenal or a def, not per tick
 			unseat(id)
@@ -353,7 +351,8 @@ func _clocks(a: GSWeaponArsenal) -> PackedFloat64Array:
 	return row
 
 
-## Sends the weapons met since the last time; the numbers already given stay.
+## Sends the weapons met since the last time; the numbers already given stay. The first ones replace whatever the world
+## held: a host keeps one world and opens a new one of these on it for every roster, and the numbers start at 0 again.
 func _send_defs(arsenal: GSWeaponArsenal) -> bool:
 	if _sent.size() == defs.defs.size():
 		return true
@@ -361,14 +360,28 @@ func _send_defs(arsenal: GSWeaponArsenal) -> bool:
 	for i in range(_sent.size(), defs.defs.size()):
 		fresh.append(defs.row_of(defs.defs[i], arsenal))
 	_send_types()
-	var first: int = world.call(&"append_weapons", fresh)  # perf-lint: allow dynamic_call gs-sim is reached by name
-	if first != _sent.size():
-		_say_once("gs-sim did not take %d weapon rows (first number %d, %d expected)" % [fresh.size(), first, _sent.size()])  # perf-lint: allow string_build only when a script wrote to an arsenal or a def, not per tick
+	if not _take_rows(fresh):
 		return false
 	for row in fresh:
 		_stamps.append(_stamp(defs.defs[_sent.size()]))
 		_sent.append(row)
 	return true
+
+
+## Whether the world numbered [param fresh] as [member defs] did. Its table is as it was when not.
+func _take_rows(fresh: Array[Dictionary]) -> bool:
+	if _sent.is_empty():
+		if world.call(&"set_weapons", fresh):  # perf-lint: allow dynamic_call gs-sim is reached by name
+			return true
+		_say_once("gs-sim did not take the first %d weapon rows" % fresh.size())  # perf-lint: allow string_build only when a script wrote to an arsenal or a def, not per tick
+		return false
+	# No rows adds nothing and answers the next number.
+	var none: Array[Dictionary] = []  # perf-lint: allow alloc only when a script wrote to an arsenal or a def, not per tick
+	var next: int = world.call(&"append_weapons", none)  # perf-lint: allow dynamic_call gs-sim is reached by name
+	if next == _sent.size() and int(world.call(&"append_weapons", fresh)) == next:  # perf-lint: allow dynamic_call gs-sim is reached by name
+		return true
+	_say_once("gs-sim did not take %d weapon rows (next number %d, %d expected)" % [fresh.size(), next, _sent.size()])  # perf-lint: allow string_build only when a script wrote to an arsenal or a def, not per tick
+	return false
 
 
 func _send_types() -> void:
@@ -387,10 +400,12 @@ func _stamp(def: GSWeaponDef) -> int:
 ## A tuning field moved somewhere. Only a weapon whose own numbers did is worked out again, and only a row that came
 ## out different is sent: aiming on a client in this process scales a field and puts it back every tick.
 func _resend_tuned() -> void:
-	if _arsenals.is_empty():
-		return
-	var arsenal: GSWeaponArsenal = _arsenals.values()[0]
-	if not is_instance_valid(arsenal):
+	var arsenal: GSWeaponArsenal = null
+	for id: int in _arsenals:
+		if is_instance_valid(_arsenals[id]):
+			arsenal = _arsenals[id]
+			break
+	if arsenal == null:
 		return
 	if not _same_rules(arsenal):
 		_send_spread(arsenal)

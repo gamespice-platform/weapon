@@ -54,12 +54,13 @@ Also requires **GameSpice Profile** (`GSProfileSet`, `GSProfile`, `GSProfileRunt
 | `drops/` | `GSWeaponDrops` (server: thrown and death-dropped weapons as physics bodies, oldest-first cap, timed expiry, `take_for` into an empty slot; `check_support` every 0.5 s wakes a resting drop whose support (a prop, a mover, a body) went away; a drop with no floor within `RESCUE_DEPTH` is marked `floorless` and skipped until woken (re-sweeping 40 m each pass cost 300 ms ticks); API 39: its randomness (roll, spin, blast tumble, random eviction) is its own `rng`, never the global stream: `seed_rng(match_seed)` makes a sim repeat, unseeded it is randomised per layer; client: `mirror_*` copies) and `GSWeaponDropKey` (API 20: the drop key; `sv_weapon_drop_key_hold` seconds, default 0 = throws on the press, above 0 a tap throws nothing and the throw comes after the hold; `client_progress` for a ring) and `GSWeaponDropRules` (API 40: `settle_max_sec` (sv_weapon_drop_settle_max, default 4.0, 0 never forces a rest) and `refall_max` (sv_weapon_drop_refall_max, default 4, 0 unlimited); out-of-range is refused or reported by `problems()`, never clamped; `sv_weapon_drop*` cvars plus `mp_allow_pickup` and `mp_pickup_team_only` (drops carry the dropper's team via `team_of`; a slot already holding another weapon swaps it out), `resolve(class_def)` for per-class `drop_*` overrides, `follow_cvars`); suite `examples/drop_selftest.tscn` API 90: `rules.native_tick` (on, `sv_weapon_drop_native_tick`): gs-sim's `GSSimDropClock` owns the times and walks the drops (`gs_weapon_drops_clock.gd`); `_entries` times are stale then, read them after `_sync_times()`. `_walk` is the script twin |
 | `grenade/` | API 71: the thrown-grenade stack moved here from Zombie Zone's copy: `GSGrenade` (flight, fuse, cook, sticky), `GSGrenadeBlast`, `GSGrenadeRules` (`sv_grenade*` cvars), `GSUtilityZones` (frag blast, fire pulses, smoke, flash; `Fx` enum, `effect` signal) and `GSBlindLedger`; a game's grenade wrapper maps the events to damage and fx; proven in `examples/selftest/sections_grenade.gd` |
 | `examples/weapon_selftest.tscn` | the suite; `fixtures/lightning_rod.gd` is the outside weapon it proves the extension point with |
+| `examples/native_world_selftest.tscn` | weapon rows in one `GSSimWorld` that outlives the seats opened on it; skipped without the gs-sim library |
 
 Paths except `examples/` and `fixtures/` are in `addons/gs_weapon/`.
 
 ## Running and testing
 
-The family's two steps ([family CLAUDE.md](../../CLAUDE.md#validating-anything)), then `timeout 180 godot --headless --path . res://examples/weapon_selftest.tscn` and `res://examples/spawner_selftest.tscn`.
+The family's two steps ([family CLAUDE.md](../../CLAUDE.md#validating-anything)), then `timeout 180 godot --headless --path . res://examples/weapon_selftest.tscn`, `res://examples/spawner_selftest.tscn` and `res://examples/native_world_selftest.tscn`.
 
 ## Rules that bite
 
