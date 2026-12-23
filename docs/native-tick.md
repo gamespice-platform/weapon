@@ -16,7 +16,9 @@ A caller that scales the ballistics for a tick and puts it back (aim down sights
 
 `GSWeaponBullets.step` hands the bullets in flight to GameSpice Sim's `GSSimBulletFlight` (API 95): `begin` (sub-steps and tunings), `aim` (the physics world and each hitbox set's bounds, from `GSWeaponBulletWorld`), then `fly`, which flies bullets last first with their world rays and stops at the first that needs the script: a body's bounds or a wall on its line, a lag rewind, or its range or speed spent. The script's `_fly_tick` flies that one from where it was, and the rest go back to `fly`. After a hit or a rewind the world is read again.
 
-A bullet with lag compensation stays in script, because the rewound poses come from a callable that moves nodes for each bullet. So does every bullet when `cast_fn` is not the one given to `use_world`, when the bridge's `_cast` or the bullets' `_fly_tick` is overridden, when the trace has a `ray_observer`, or when its class overrides `ray` or `_world_ray`. A class whose `_world_ray` only narrows the layers can add `batch_mask() -> int`, every layer it ever tests, and keep the native flight.
+A bullet with lag compensation stays in script, because the rewound poses come from a callable that moves nodes for each bullet. So does every bullet when `cast_fn` is not the one given to `use_world`, when the bridge's `_cast` or the bullets' `_fly_tick` is overridden, when the trace has a `ray_observer` and no `watched_bounds()`, or when its class overrides `ray` or `_world_ray`. A class whose `_world_ray` only narrows the layers can add `batch_mask() -> int`, every layer it ever tests, and keep the native flight.
+
+A trace with a `ray_observer` keeps it by adding `watched_bounds() -> Array`, `[centres, radii]` of everything the observer acts on, or an empty array when it does not know the observer. A bullet near one of those spheres is flown by the script, so the observer hears its rays; it does not hear the rays of bullets elsewhere. `GSWeaponDrops.bounds()` is the answer for an observer that pushes lying weapons.
 
 ## The rest tick
 

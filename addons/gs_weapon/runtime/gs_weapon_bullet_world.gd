@@ -6,6 +6,8 @@ extends RefCounted
 
 ## The methods of a trace that decide what a ray meets. A trace class that overrides one keeps its bullets in script,
 ## except that `_world_ray` may differ when the class has `batch_mask() -> int`, every layer its world ray ever tests.
+## A trace with a `ray_observer` needs `watched_bounds() -> Array`: `[centres, radii]` of all that observer acts on,
+## or empty when the trace cannot say. A bullet near one is the script's, and only its rays reach the observer.
 const RAY_HOOKS: PackedStringArray = ["ray"]
 const WORLD_HOOKS: PackedStringArray = ["_world_ray"]
 
@@ -25,7 +27,7 @@ static func of(manager: GSCombatManager) -> GSWeaponBulletWorld:
 ## Hands [param native] (a `GSSimBulletFlight`) the world as it stands now. False when only the script can cast here.
 func aim(native: RefCounted) -> bool:
 	var trace: GSTracePhysics = combat.trace as GSTracePhysics if is_instance_valid(combat) else null
-	if trace == null or trace._world == null or trace.ray_observer.is_valid():
+	if trace == null or trace._world == null:
 		return false
 	if GSNativeHooks.overridden(trace, GSTracePhysics, RAY_HOOKS, "bullet flight (rays)"):
 		return false
@@ -34,7 +36,16 @@ func aim(native: RefCounted) -> bool:
 		mask = trace.call(&"batch_mask")  # perf-lint: allow dynamic_call one call for every bullet, not per bullet
 	elif GSNativeHooks.overridden(trace, GSTracePhysics, WORLD_HOOKS, "bullet flight (world ray)"):
 		return false
+	var watched: Array  # perf-lint: allow untyped_array one pair a tick for every bullet, not per bullet
+	if trace.ray_observer.is_valid():
+		if trace.has_method(&"watched_bounds"):  # perf-lint: allow dynamic_call one call for every bullet, not per bullet
+			watched = trace.call(&"watched_bounds")  # perf-lint: allow dynamic_call one call for every bullet, not per bullet
+		if watched.size() != 2:
+			return false
 	_read_bounds(combat.hitbox_sets())
+	if not watched.is_empty():
+		_centres.append_array(watched[0])
+		_radii.append_array(watched[1])
 	native.call(&"aim", trace._world, mask, trace.exclude_rids, _centres, _radii)  # perf-lint: allow dynamic_call one call for every bullet, not per bullet
 	return true
 

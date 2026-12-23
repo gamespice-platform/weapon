@@ -33,6 +33,19 @@ static func _fresh_rng() -> RandomNumberGenerator:
 	return r
 
 
+## A sphere round each box [method raycast] tests, as `[centres, radii]`: a trace whose `ray_observer` pushes drops returns
+## it from `watched_bounds()` ([GSWeaponBulletWorld]). None while a shot moves nothing.
+func bounds() -> Array:  # perf-lint: allow untyped_array one pair a tick for every bullet, not per bullet
+	var centres := PackedVector3Array()
+	var radii := PackedFloat64Array()
+	if is_authority and rules.shootable:
+		for id: int in _entries:
+			var body: RigidBody3D = _entries[id]["body"]
+			centres.append(body.global_transform * _centre(body))
+			radii.append(_half_extents(body).length())
+	return [centres, radii]  # perf-lint: allow alloc one pair a tick for every bullet, not per bullet
+
+
 ## The drop a segment from [param from] to [param to] crosses first, as {id, point, distance}, or empty.
 ## Boxes are tested in their own frame, so no physics layer is needed and the shot trace stays untouched.
 func raycast(from: Vector3, to: Vector3) -> Dictionary:

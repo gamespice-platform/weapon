@@ -577,6 +577,65 @@ func _test_bullet_native() -> void:
 	_done()
 
 
+## A trace whose observer acts on one small ball, and says so while [member told] is set.
+class WatchedTrace extends GSTracePhysics:
+	const AT := Vector3(0.3, 0.9, -20.0)
+	const RADIUS := 0.5
+	var told := true
+	var heard: Array = []
+
+	func _init() -> void:
+		ray_observer = func(from: Vector3, dir: Vector3, dist: float) -> void:
+			var near := Geometry3D.get_closest_point_to_segment(AT, from, from + dir * dist)
+			if near.distance_to(AT) <= RADIUS:
+				heard.append([from, dir, dist])
+
+	func watched_bounds() -> Array:
+		return [PackedVector3Array([AT]), PackedFloat64Array([RADIUS])] if told else []
+
+
+## An observer hears the same rays near what it watches when the rest fly natively, and all fly in script when it cannot say.
+func _test_bullet_watched() -> void:
+	_section("an observed trace keeps the native flight when it says what it watches")
+	var trace := WatchedTrace.new()
+	trace.bind(get_viewport().find_world_3d())
+	var manager := GSCombatManager.new()
+	manager.register_service = false
+	manager.trace = trace
+	manager.rules = GSDamageRules.new()
+	manager.config = GSCombatConfig.new()
+	add_child(manager)
+	var was := GSWeaponBullets.native_flight
+	var logs: Array[Array] = [[], [], []]
+	var heard: Array[Array] = []
+	var flown: Array[int] = []
+	var counts := ClassDB.class_exists(&"GSSimCalls") and ClassDB.class_exists(&"GSSimBulletFlight")
+	if counts:
+		ClassDB.class_call_static(&"GSSimCalls", &"set_enabled", true)
+	for k in 3:
+		GSWeaponBullets.native_flight = k > 0
+		trace.told = k < 2
+		trace.heard = []
+		var bullets := _native_bullets(manager, logs[k])
+		if counts:
+			ClassDB.class_call_static(&"GSSimCalls", &"take")
+		for t in 60:
+			bullets.step(100.0 + t)
+		var calls: Dictionary = ClassDB.class_call_static(&"GSSimCalls", &"take") if counts else {}
+		flown.append(int(calls.get("GSSimBulletFlight.fly", 0)))
+		heard.append(trace.heard)
+		bullets.get_parent().queue_free()
+	if counts:
+		ClassDB.class_call_static(&"GSSimCalls", &"set_enabled", false)
+	GSWeaponBullets.native_flight = was
+	_check(not heard[0].is_empty() and heard[0] == heard[1], "the observer hears the same rays, to the bit", "%d and %d" % [heard[0].size(), heard[1].size()])
+	_check(logs[0] == logs[1] and logs[0] == logs[2], "the same ends, tracers and rewinds")
+	_check(flown[0] == 0 and (flown[1] > 0 or OS.has_environment("CI")), "gs-sim flew them", str(flown))
+	_check(flown[2] == 0, "and none for an observer the trace cannot answer for", str(flown))
+	manager.queue_free()
+	_done()
+
+
 ## A bridge's bullets with 80 in flight, a few of them lagged, and their signals written to [param log].
 func _native_bullets(manager: GSCombatManager, log: Array) -> GSWeaponBullets:
 	var bridge := GSWeaponBulletBridge.new()
