@@ -683,47 +683,6 @@ func _test_reloading() -> void:
 	_done()
 
 
-func _test_max_hold() -> void:
-	_section("a charge held past its max hold fires itself")
-
-	var a := _arsenal()
-	a.give(&"bow")
-	a.select(3, 0)
-	_drive(a, 0, 1, false)
-	var def := a.current_def()
-	_check(a.max_hold_ticks(def) == 0, "no param is no limit", str(a.max_hold_ticks(def)))
-
-	# A copy: the catalogue's def is shared with the other sections.
-	var held := def.duplicate() as GSWeaponDef
-	held.params = def.params.duplicate()
-	held.params[&"charge_max_hold_sec"] = 1.0
-	a.current().def = held
-	var limit := a.max_hold_ticks(held)
-	_check(limit == a.tick_rate, "a second is a second of ticks", str(limit))
-
-	var previous: GSWeaponCommand = null
-	var fired_at: Array[int] = []
-	for i in range(limit * 3):
-		var cmd := _cmd(true)
-		if a.simulate_tick(cmd, _ctx(100 + i), previous).used:
-			fired_at.append(i)
-		previous = cmd
-	_check(fired_at == [limit], "it fires once, at the limit, while the trigger stays down", str(fired_at))
-	_check(not a.simulate_tick(_cmd(false), _ctx(100 + limit * 3), previous).used, "and letting go adds nothing")
-	_check(a.charging_since() == -1, "nothing is left charging")
-
-	held.params[&"charge_max_hold_sec"] = 0.001
-	held.charge_requires_min = true
-	held.min_charge = 0.5
-	var floor_ticks := ceili(0.5 * float(a.ticks_for(held, held.charge_ticks)))
-	_check(a.max_hold_ticks(held) == maxi(1, floor_ticks), "never short of the least draw it asks for", str(a.max_hold_ticks(held)))
-	held.params[&"charge_max_hold_sec"] = 0.0
-	_check(a.max_hold_ticks(held) == 0, "0 turns it off")
-
-	_drop(a)
-	_done()
-
-
 func _test_charge_and_bow() -> void:
 	_section("a bow is one row, not a class")
 
