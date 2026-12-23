@@ -25,6 +25,8 @@ var _ids_by_shot: Dictionary = {}
 var _exclude: Array[GSHitboxSet] = []
 ## What [method _cast] returns for no hit: shared and read-only.
 const _NO_CAST := {}
+## A subclass with its own cast flies every bullet in script.
+const CAST_HOOKS: PackedStringArray = ["_cast"]
 
 
 ## [param rules] is the shared [GSWeaponBallisticsRules]; call once the manager is set up.
@@ -34,7 +36,10 @@ func setup(manager: GSCombatManager, rules: GSWeaponBallisticsRules, tick_rate: 
 	bullets.name = "Bullets"
 	bullets.rules = rules
 	bullets.tick_rate = tick_rate
-	bullets.cast_fn = _cast
+	if GSNativeHooks.overridden(self, GSWeaponBulletBridge, CAST_HOOKS, "bullet flight (bridge)"):
+		bullets.cast_fn = _cast
+	else:
+		bullets.use_world(GSWeaponBulletWorld.of(manager), _cast)
 	bullets.rewind_fn = _rewind
 	bullets.restore_fn = _restore
 	bullets.hit.connect(_on_hit)

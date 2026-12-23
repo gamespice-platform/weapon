@@ -530,3 +530,71 @@ func _test_ammo_hitzones() -> void:
 	var _unknown: int = fly.call(500, &"mystery")
 	_check(is_equal_approx(health.health, 90.0), "an unknown round id changes nothing", str(health.health))
 	_done()
+
+
+## Two bridges over one physics world and one crowd, one flying natively, must raise the same signals and hold the same rows.
+func _test_bullet_native() -> void:
+	_section("native bullets fly as the script's do")
+	var manager := GSCombatManager.new()
+	manager.register_service = false
+	manager.trace = GSTracePhysics.for_world(get_viewport().find_world_3d())
+	manager.rules = GSDamageRules.new()
+	manager.config = GSCombatConfig.new()
+	add_child(manager)
+	var crowd: Array[Node3D] = []
+	for i in 6:
+		var body := _bridge_target(-15.0 - 9.0 * i)
+		body.position.x = float(i % 3) - 1.0
+		for c in body.get_children():
+			if c is GSHitboxSet:
+				c.register_with(manager, 2 + i)
+		crowd.append(body)
+	var was := GSWeaponBullets.native_flight
+	var logs: Array[Array] = [[], []]
+	var rows: Array[Array] = [[], []]
+	var pair: Array[GSWeaponBullets] = []
+	for k in 2:
+		GSWeaponBullets.native_flight = k == 1
+		var bullets := _native_bullets(manager, logs[k])
+		for t in 60:
+			bullets.step(100.0 + t)
+			rows[k].append([bullets._ids, bullets._pos, bullets._vel, bullets._dist].duplicate(true))
+		pair.append(bullets)
+	GSWeaponBullets.native_flight = was
+	# CI has no gs-sim; anywhere else a missing class is a failure, not script against script.
+	_check(pair[0]._native == null and (pair[1]._native != null or OS.has_environment("CI")), "gs-sim flies one of the two")
+	_check(rows[0] == rows[1], "every bullet is in the same place, to the bit, after every tick")
+	_check(logs[0] == logs[1], "the same hits, ends, tracers and rewinds in the same order", "%d and %d" % [logs[0].size(), logs[1].size()])
+	var kinds := {}
+	for row: Array in logs[0]:
+		kinds[row[0]] = true
+	_check(kinds.size() == 4 and pair[0].count() == 0, "with some of each, and none left flying", str(kinds.keys()))
+	for bullets in pair:
+		bullets.get_parent().queue_free()
+	for body in crowd:
+		body.queue_free()
+	manager.queue_free()
+	_done()
+
+
+## A bridge's bullets with 80 in flight, a few of them lagged, and their signals written to [param log].
+func _native_bullets(manager: GSCombatManager, log: Array) -> GSWeaponBullets:
+	var bridge := GSWeaponBulletBridge.new()
+	add_child(bridge)
+	var rules := GSWeaponBallisticsRules.new()
+	rules.enabled = true
+	bridge.setup(manager, rules, 64)
+	var bullets := bridge.bullets
+	bullets.hit.connect(func(id: int, _o: int, info: Dictionary, d: float, m: float, _b: GSWeaponBallistics) -> void: log.append(["hit", id, info["position"], d, m]))
+	bullets.expired.connect(func(id: int) -> void: log.append(["end", id]))
+	bullets.tracer.connect(func(id: int, from: Vector3, to: Vector3) -> void: log.append(["tracer", id, from, to]))
+	bullets.rewinding.connect(func(owner: int) -> void: log.append(["rewind", owner]))
+	for i in 80:
+		var b := GSWeaponBallistics.new()
+		b.muzzle_velocity = 300.0 + 10.0 * (i % 7)
+		b.drag = 0.0005 * (i % 3)
+		b.max_range = 120.0 + i
+		b.tracer_interval = 1 + i % 2
+		var dir := Vector3(sin(i * 1.7) * 0.12, cos(i * 2.3) * 0.02, -1.0)
+		var _id := bullets.spawn(20 + i % 4, Vector3(0.0, 1.0, 0.0), dir, b, 3.0 if i % 11 == 0 else 0.0)
+	return bullets

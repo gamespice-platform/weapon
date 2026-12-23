@@ -15,6 +15,14 @@ signal rewinding(owner_id: int)
 ## A bullet ended without hitting anything.
 signal expired(id: int)
 
+## GameSpice Sim's flight, optional: it flies the bullets that meet nothing ([method use_world]).
+const NATIVE_CLASS := &"GSSimBulletFlight"
+## A subclass that overrides one of these flies every bullet in script.
+const FLIGHT_HOOKS: PackedStringArray = ["_fly_tick", "_remove"]
+
+## Off: every bullet flies in script, for a side by side check.
+static var native_flight := true
+
 ## `func(from: Vector3, to: Vector3, owner_id: int) -> Dictionary`, empty for clear.
 var cast_fn: Callable = Callable()
 ## `func(tick: float)` and `func()`, as GameSpice Combat's.
@@ -31,9 +39,26 @@ var _pos: PackedVector3Array = []
 var _vel: PackedVector3Array = []
 var _dist: PackedFloat32Array = []
 var _tuning: Array = []
+## Each bullet's row in [member _tunings], the tunings in flight; the list empties when the air does.
+var _kinds: PackedInt32Array = []
+var _tunings: Array[GSWeaponBallistics] = []
 var _tracer: PackedByteArray = []
 var _shots: Dictionary = {}
 var _scaled: Dictionary = {}
+var _world: GSWeaponBulletWorld = null
+## The cast [member _world] answers for: native flies only while [member cast_fn] is still this one.
+var _world_cast: Callable = Callable()
+var _native: RefCounted = null
+var _native_sought := false
+var _rows := PackedFloat64Array()
+
+
+## Casts with [param cast], which must ask the trace and hitbox sets of [param world]. That lets GameSpice Sim fly the
+## bullets that meet nothing, same positions to the bit; a [member cast_fn] set later takes all of them back to script.
+func use_world(world: GSWeaponBulletWorld, cast: Callable) -> void:
+	_world = world
+	_world_cast = cast
+	cast_fn = cast
 
 
 func count() -> int:
@@ -74,6 +99,13 @@ func spawn(owner_id: int, origin: Vector3, dir: Vector3, b: GSWeaponBallistics, 
 	_vel.append(dir.normalized() * eff.muzzle_velocity)
 	_dist.append(0.0)
 	_tuning.append(eff)
+	if _kinds.is_empty():
+		_tunings.clear()
+	var kind := _tunings.find(eff)
+	if kind < 0:
+		kind = _tunings.size()
+		_tunings.append(eff)
+	_kinds.append(kind)
 	var n := int(_shots.get(owner_id, 0)) + 1
 	_shots[owner_id] = n
 	_tracer.append(1 if eff.tracer_interval > 0 and n % eff.tracer_interval == 0 else 0)
@@ -84,10 +116,68 @@ func spawn(owner_id: int, origin: Vector3, dir: Vector3, b: GSWeaponBallistics, 
 func step(now_tick: float) -> void:
 	var subs := maxi(1, roundi(1.0 / (float(tick_rate) * GSWeaponTrajectory.STEP)))
 	var i := _ids.size() - 1
+	if i < 0:
+		return
+	var rewinds := rewind_fn.is_valid() and restore_fn.is_valid()
+	var native := _flight()
+	var aimed := false
 	while i >= 0:
-		if _fly_tick(i, now_tick, subs):
+		var lagged := rewinds and _lags[i] > 0.0
+		if native != null and not lagged:
+			if not aimed:
+				aimed = _aim(native, subs, rewinds)
+			if aimed:
+				i -= _fly_clear(native, i)
+				if i < 0:
+					return
+				lagged = rewinds and _lags[i] > 0.0
+			else:
+				native = null
+		var ended := _fly_tick(i, now_tick, subs)
+		if ended:
 			_remove(i)
+		# A hit's handlers and a rewind may have moved the world the native was aimed at.
+		aimed = aimed and not ended and not lagged
 		i -= 1
+
+
+## GameSpice Sim's flight, or null when the script must fly every bullet.
+func _flight() -> RefCounted:
+	if not native_flight or _world == null or cast_fn != _world_cast:
+		return null
+	if not _native_sought:
+		_native_sought = true
+		if ClassDB.class_exists(NATIVE_CLASS) and not GSNativeHooks.overridden(self, GSWeaponBullets, FLIGHT_HOOKS, "bullet flight"):
+			_native = ClassDB.instantiate(NATIVE_CLASS) as RefCounted
+	return _native
+
+
+## Hands [param native] this tick's steps, the tunings as they read now, and the world.
+func _aim(native: RefCounted, subs: int, rewinds: bool) -> bool:
+	_rows.resize(_tunings.size() * 3)
+	for k in _tunings.size():
+		var b := _tunings[k]
+		_rows[k * 3] = b.bullet_gravity
+		_rows[k * 3 + 1] = b.drag
+		_rows[k * 3 + 2] = b.max_range
+	native.call(&"begin", subs, GSWeaponTrajectory.STEP, rewinds, _rows)  # perf-lint: allow dynamic_call one call for every bullet, not per bullet
+	return _world.aim(native)
+
+
+## Flies bullet [param last] and those below it in one call, up to the first the script must fly. Returns how many flew.
+func _fly_clear(native: RefCounted, last: int) -> int:
+	var flown: Array = native.call(&"fly", last, _pos, _vel, _dist, _lags, _kinds)  # perf-lint: allow all one call for a run of bullets, returning columns of mixed types
+	if flown.is_empty():
+		return 0
+	var n: int = flown[0]
+	var before := _pos
+	_pos = flown[1]
+	_vel = flown[2]
+	_dist = flown[3]
+	for i in range(last, last - n, -1):
+		if _tracer[i] == 1:
+			tracer.emit(_ids[i], before[i], _pos[i])  # perf-lint: allow emit_in_loop the signal is per tracer, as in _fly_tick
+	return n
 
 
 func _fly_tick(i: int, now_tick: float, subs: int) -> bool:
@@ -136,6 +226,7 @@ func _remove(i: int) -> void:
 	_vel.remove_at(i)
 	_dist.remove_at(i)
 	_tuning.remove_at(i)
+	_kinds.remove_at(i)
 	_tracer.remove_at(i)
 
 

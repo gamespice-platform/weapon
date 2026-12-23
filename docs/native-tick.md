@@ -12,6 +12,12 @@ Details of `GSWeaponHitscan`'s native tick (API 42 and later): the rows it trade
 
 A caller that scales the ballistics for a tick and puts it back (aim down sights does, every aimed tick) writes the same numbers again and again. When only a field write happened, the twin already holds a row that compares equal, so it keeps it and the native call and its row parse are skipped. Equal under `==` means at most the sign of a zero term differs, which no sum of spread terms can show.
 
+## Simulated bullets
+
+`GSWeaponBullets.step` hands the bullets in flight to GameSpice Sim's `GSSimBulletFlight` (API 95): `begin` (sub-steps and tunings), `aim` (the physics world and each hitbox set's bounds, from `GSWeaponBulletWorld`), then `fly`, which flies bullets last first with their world rays and stops at the first that needs the script: a body's bounds or a wall on its line, a lag rewind, or its range or speed spent. The script's `_fly_tick` flies that one from where it was, and the rest go back to `fly`. After a hit or a rewind the world is read again.
+
+A bullet with lag compensation stays in script, because the rewound poses come from a callable that moves nodes for each bullet. So does every bullet when `cast_fn` is not the one given to `use_world`, when the bridge's `_cast` or the bullets' `_fly_tick` is overridden, when the trace has a `ray_observer`, or when its class overrides `ray` or `_world_ray`. A class whose `_world_ray` only narrows the layers can add `batch_mask() -> int`, every layer it ever tests, and keep the native flight.
+
 ## The rest tick
 
 `GSWeaponHitscan.rest_tick` skips the tick when there is nothing to recover (no bloom shedding, no motion settling, no spread factor moving) and the carrier is settled: a `tick` with the settled posture would change only the ticks since the last use, which `rest_tick` counts itself. A cone kept for a crosshair skips too when the steady skip holds its fixed point for the settled posture, since that tick would only show the kept cone. Anything else takes the normal tick.
