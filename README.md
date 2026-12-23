@@ -102,7 +102,7 @@ All are duck-typed; none of those addons is imported.
 
 ```gdscript
 var ctx := GSWeaponPlayerBridge.context_for(player, tick, index)
-var outcome := arsenal.use(ctx)
+var outcome := arsenal.simulate_tick(command, ctx, previous_command)
 ```
 
 ## Attachments
