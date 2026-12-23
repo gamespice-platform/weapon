@@ -107,8 +107,7 @@ func unseat(id: int) -> void:
 		var box := arsenal._revision_box
 		var before := _boxes[id]
 		box[1] = false
-		box[2] = before[1]
-		box[3] = before[2]
+		arsenal._table_is(before[1], before[2])
 		arsenal._lane_dirty = true
 	if _rules.has(id):
 		world.call(&"remove_player", id)  # perf-lint: allow dynamic_call gs-sim is reached by name
@@ -318,8 +317,7 @@ func _holds_itself(arsenal: GSWeaponArsenal) -> bool:
 func _watch(id: int, arsenal: GSWeaponArsenal) -> void:
 	var box := arsenal._revision_box
 	arsenal._lane_dirty = false
-	box[2] = self
-	box[3] = id
+	arsenal._table_is(self, id)
 	box[1] = true
 
 

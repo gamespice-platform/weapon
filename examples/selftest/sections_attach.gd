@@ -456,7 +456,7 @@ func _test_native_shots() -> void:
 	var table: Object = ClassDB.instantiate(&"GSSimPlayerState") if ClassDB.class_exists(&"GSSimPlayerState") else null
 	if table == null or not table.has_method(&"spend_use"):
 		print("  (no GSSimPlayerState API 17 loaded: the script spends)")
-		for i in 2:
+		for i in 4:
 			_check(true, "skip: GSSimPlayerState spend_use not loaded")
 		_done()
 		return
@@ -506,4 +506,19 @@ func _test_native_shots() -> void:
 		if bad == "" and logs[0] != logs[1]:
 			bad = "trial %d: gs-sim and script differ" % trial
 	_check(bad == "" and shots > 0, "gs-sim's uses and switches are the script's (%d uses)" % shots, bad)
+	# A native world takes over the box a player table held: it works out no single use, so the script does until the
+	# table is back.
+	var seats: RefCounted = (load("res://addons/gs_weapon/runtime/gs_weapon_native_world.gd") as GDScript).new()
+	var b := _arsenal(_catalogue())
+	b.give(&"pistol")
+	b.select(b.current_slot(), 0)
+	b.lane_push(table, row, true)
+	seats._arsenals[1] = b
+	seats._boxes[1] = b._revision_box.slice(1)
+	seats._watch(1, b)
+	_check(not b._spends and not b._feeds, "an arsenal seated in the native world asks it for no single use or reload")
+	seats.world = RefCounted.new()
+	seats.unseat(1)
+	_check(b._spends and b._revision_box[2] == table, "and asks the player table again once unseated")
+	_drop(b)
 	_done()
