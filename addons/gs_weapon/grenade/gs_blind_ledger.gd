@@ -25,6 +25,8 @@ func blind(victim: int, seconds: float, strength: float = 1.0) -> float:
 ## Once per host tick; forgets whoever has come back.
 func tick(delta: float) -> void:
 	_now += delta
+	if _ends.is_empty():
+		return
 	for victim: int in _ends.keys():
 		if float(_ends[victim]) <= _now:
 			var _gone := _ends.erase(victim)

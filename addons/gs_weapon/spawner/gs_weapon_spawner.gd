@@ -36,6 +36,8 @@ var _draws: Dictionary = {}
 var _root: GSRandomStream = GSRandomStream.new(0, &"weapon_spawner")
 var _next_instance: int = 1
 var _now: float = 0.0
+## No slot is due before this: [method tick] returns at once until then.
+var _due: float = -INF
 var _warned: Dictionary = {}
 
 
@@ -102,6 +104,7 @@ func begin_round(now: float, p_round: int) -> void:
 		_remove(inst, &"")
 	_draws.clear()
 	_slots.clear()
+	_due = -INF
 	for sid in _order:
 		var site: GSWeaponSpawnSite = _sites[sid]
 		var slots: Array = []
@@ -115,6 +118,9 @@ func begin_round(now: float, p_round: int) -> void:
 ## Spawns what is due and expires what has lain too long. Call every server tick with the game clock.
 func tick(now: float) -> void:
 	_now = now
+	if now < _due:
+		return
+	_due = INF
 	for sid in _order:
 		var site: GSWeaponSpawnSite = _sites[sid]
 		for slot: Dictionary in _slots.get(sid, []):
@@ -124,6 +130,14 @@ func tick(now: float) -> void:
 					_schedule(site, slot)
 			elif float(slot["ready"]) >= 0.0 and now >= float(slot["ready"]):
 				_try_spawn(site, slot)
+			_note_due(slot)
+
+
+## Lowers the next wake-up to when [param slot] next wants something; a slot at rest wants nothing.
+func _note_due(slot: Dictionary) -> void:  # perf-lint: allow untyped_array a slot row of _slots
+	var at: float = slot["until"] if int(slot["inst"]) != 0 else slot["ready"]
+	if at > 0.0 or (at == 0.0 and int(slot["inst"]) == 0):
+		_due = minf(_due, at)
 
 
 ## The item [param instance] was used up by [param taker]: frees its slot and starts the respawn timer. Fails (CODE_STATE) for an instance already gone, so two players using one pickup in a tick cannot both win. Value: `{item, kind, site, data}`.
@@ -236,6 +250,7 @@ func _schedule(site: GSWeaponSpawnSite, slot: Dictionary) -> void:
 	var n: int = _draws.get(site.id, 0)
 	var jitter := _stream(site.id).unit_at(2 * n + 1) * site.respawn_jitter
 	slot["ready"] = _now + site.respawn_seconds * config.respawn_scale() * (1.0 + jitter)
+	_note_due(slot)
 
 
 func _try_spawn(site: GSWeaponSpawnSite, slot: Dictionary) -> void:

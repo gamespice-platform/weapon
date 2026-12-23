@@ -78,7 +78,6 @@ addons/gs_weapon/drops/gs_weapon_drop_rules.gd::follow_cvars::dynamic_call	2
 addons/gs_weapon/drops/gs_weapon_drop_rules.gd::problems::string_build	2
 addons/gs_weapon/drops/gs_weapon_drops.gd::_ammo_fits::dynamic_call	4
 addons/gs_weapon/drops/gs_weapon_drops.gd::_ammo_fits::untyped_array	2
-addons/gs_weapon/drops/gs_weapon_drops.gd::_ground::alloc	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::_ground::untyped_array	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::_make::alloc	4
 addons/gs_weapon/drops/gs_weapon_drops.gd::_make::string_build	1
@@ -102,7 +101,6 @@ addons/gs_weapon/drops/gs_weapon_drops.gd::_team::dynamic_call	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::_unload::dynamic_call	2
 addons/gs_weapon/drops/gs_weapon_drops.gd::_unload::untyped_array	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::_victim::untyped_array	2
-addons/gs_weapon/drops/gs_weapon_drops.gd::check_support::alloc	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::check_support::untyped_array	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::describe::untyped_array	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::drop_dead::dynamic_call	1
