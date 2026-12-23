@@ -1,5 +1,6 @@
 ## The rows [GSWeaponHitscan] trades with gs-sim's [code]GSSimWeaponSpread[/code] (never named: ClassDB), and the idle
 ## gate's verify mode. Preloaded by path (no class_name), so a pack that loads gs_weapon by path parses it too.
+## The hitscan is taken as [Object], never typed: naming its class here closes a parser cycle Godot 4.7 never frees.
 extends RefCounted
 
 
@@ -67,8 +68,8 @@ static func posture_into(ctx: GSWeaponContext, row: PackedFloat64Array) -> Packe
 
 ## Idle gate 2 on [param h]: what the arsenal handed in must be what idle_row reads, and a gate that [param held] must
 ## leave [code]_native_ready[/code] nothing to send. A miss counts in [member GSWeaponBehaviour.idle_gate_misses].
-static func verify_gate(h: GSWeaponHitscan, held: bool, rules: GSWeaponSpreadRules, cone: bool, rate: int) -> void:
-	var read_rules := h._rules_object()
+static func verify_gate(h: Object, held: bool, rules: GSWeaponSpreadRules, cone: bool, rate: int) -> void:
+	var read_rules: Object = h._rules_object()
 	var read_cone := read_rules != null and bool(h.arsenal.get(&"crosshair_cone"))
 	var miss := ""
 	if read_rules != rules or read_cone != cone or h.running_tick_rate() != rate:
@@ -77,7 +78,7 @@ static func verify_gate(h: GSWeaponHitscan, held: bool, rules: GSWeaponSpreadRul
 		]
 	elif held:
 		var before := _cache(h)
-		var b := h._ballistics()
+		var b: GSWeaponBallistics = h._ballistics()
 		if b == null or not h._native_ready(b, read_rules, read_cone):
 			miss = "the gate held but the native rows are not ready"
 		elif _cache(h) != before:
@@ -90,8 +91,8 @@ static func verify_gate(h: GSWeaponHitscan, held: bool, rules: GSWeaponSpreadRul
 ## The field agreements [method GSWeaponHitscan._tick_gate_holds] relies on, decided once at the end of a successful
 ## [method GSWeaponHitscan._native_ready]. They hold until the definition's _gate_revision, the hitscan's class
 ## recompute count or the ballistics' accuracy_revision moves, and a write to any of those fields moves one of them.
-static func seal_gate(h: GSWeaponHitscan, b: GSWeaponBallistics) -> void:
-	var d := h.def
+static func seal_gate(h: Object, b: GSWeaponBallistics) -> void:
+	var d: Object = h.def
 	h._gate_ok = (
 		d.tuning == b and h._native_rate == h._native_frame_rate and h._class_key_set and b.accuracy_class == h._class_key
 		and d.id == h._class_id and h._class == h._native_class and d.use_interval_ticks == h._native_interval
@@ -101,7 +102,7 @@ static func seal_gate(h: GSWeaponHitscan, b: GSWeaponBallistics) -> void:
 	h._gate_class_gen = h._class_gen
 
 
-static func _cache(h: GSWeaponHitscan) -> Array:
+static func _cache(h: Object) -> Array:
 	return [
 		h._native_b, h._native_b_rev, h._native_def, h._native_rate, h._native_interval, h._native_authored,
 		h._native_class, h._native_framed, h._native_rules, h._native_rules_rev, h._native_cone, h._native_frame_rate,
