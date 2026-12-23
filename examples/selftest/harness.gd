@@ -34,6 +34,13 @@ func _check(condition: bool, what: String, detail: String = "") -> bool:
 	return condition
 
 
+## Only a build server may run without the library, and never when GS_SIM_REQUIRE_NATIVE=1 or --require-native asks.
+func _waived(native_class: StringName) -> bool:
+	if OS.get_environment("GS_SIM_REQUIRE_NATIVE") == "1" or "--require-native" in OS.get_cmdline_user_args():
+		return false
+	return OS.has_environment("CI") and not ClassDB.class_exists(native_class)
+
+
 func _close(got: float, want: float, what: String, epsilon: float = 0.01) -> bool:
 	return _check(absf(got - want) <= epsilon, what, "got %.4f, want %.4f" % [got, want])
 

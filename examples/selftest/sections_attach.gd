@@ -402,7 +402,7 @@ func _test_native_reload() -> void:
 	if table == null or not table.has_method(&"write_feed"):
 		print("  (no GSSimPlayerState API 10 loaded: the script reload only)")
 		# CI has no gs-sim; anywhere else a missing class is a failure, not a skip.
-		if not OS.has_environment("CI"):
+		if not _waived(&"GSSimPlayerState"):
 			_check(false, "gs-sim has GSSimPlayerState with write_feed")
 		else:
 			for i in 2:
@@ -457,7 +457,7 @@ func _test_native_shots() -> void:
 	if table == null or not table.has_method(&"spend_use"):
 		print("  (no GSSimPlayerState API 17 loaded: the script spends)")
 		for i in 4:
-			_check(true, "skip: GSSimPlayerState spend_use not loaded")
+			_check(_waived(&"GSSimPlayerState"), "skip: GSSimPlayerState spend_use not loaded")
 		_done()
 		return
 	var row: int = table.call(&"add", 1)

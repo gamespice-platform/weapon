@@ -189,7 +189,7 @@ func _test_tracer_native() -> void:
 		pair.append(tr)
 	GSWeaponTracers.native_tracers = was
 	# CI has no gs-sim; anywhere else a missing class is a failure, not script against script.
-	_check(pair[0]._native == null and (pair[1]._native != null or OS.has_environment("CI")), "gs-sim draws one of the two")
+	_check(pair[0]._native == null and (pair[1]._native != null or _waived(&"GSSimTracers")), "gs-sim draws one of the two")
 	var apart := ""
 	for step in 24:
 		for tr in pair:
@@ -561,8 +561,7 @@ func _test_bullet_native() -> void:
 			rows[k].append([bullets._ids, bullets._pos, bullets._vel, bullets._dist].duplicate(true))
 		pair.append(bullets)
 	GSWeaponBullets.native_flight = was
-	# CI has no gs-sim; anywhere else a missing class is a failure, not script against script.
-	_check(pair[0]._native == null and (pair[1]._native != null or OS.has_environment("CI")), "gs-sim flies one of the two")
+	_check(pair[0].native_flown == 0 and (pair[1].native_flown > 0 or _waived(GSWeaponBullets.NATIVE_CLASS)), "gs-sim flies one of the two", "%d bullet ticks" % pair[1].native_flown)
 	_check(rows[0] == rows[1], "every bullet is in the same place, to the bit, after every tick")
 	_check(logs[0] == logs[1], "the same hits, ends, tracers and rewinds in the same order", "%d and %d" % [logs[0].size(), logs[1].size()])
 	var kinds := {}

@@ -1,8 +1,8 @@
-extends "res://examples/drop_selftest_bench.gd"
+extends "res://examples/drop_selftest_native.gd"
 
 ## Dropped weapons: rules, throw, empty-slot pickup, expiry, cap. Headless.
 
-const CHECKS := 248
+const CHECKS := 254
 
 
 func _ready() -> void:
@@ -38,6 +38,7 @@ func _run() -> void:
 	_test_reach()
 	_test_remove_pin()
 	await _test_prompt_above_hud()
+	await _test_native_parity()
 	await _test_bench()
 	print("")
 	print("%d sections entered, %d finished, %d passed, %d failed" % [_sections_entered, _sections_finished, _passed, _failed])

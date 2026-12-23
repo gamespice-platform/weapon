@@ -50,6 +50,8 @@ var _world: GSWeaponBulletWorld = null
 var _world_cast: Callable = Callable()
 var _native: RefCounted = null
 var _native_sought := false
+## How many bullet ticks GameSpice Sim flew, for a suite to prove the library ran.
+var native_flown: int = 0
 var _rows := PackedFloat64Array()
 
 
@@ -170,6 +172,7 @@ func _fly_clear(native: RefCounted, last: int) -> int:
 	if flown.is_empty():
 		return 0
 	var n: int = flown[0]
+	native_flown += n
 	var before := _pos
 	_pos = flown[1]
 	_vel = flown[2]
