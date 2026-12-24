@@ -246,7 +246,9 @@ func _build(weapon: StringName, at: Transform3D) -> Array:
 		if draws and shrink != 1.0:
 			look.scale *= shrink
 		if not draws:
-			body.remove_child(look)
+			# Never drawn, so the renderer first reads its materials as it frees it, after the meshes let go of them
+			# ("material" is null): with no mesh it reads none.
+			look.propagate_call(&"set_mesh", [null])
 			look.free()
 	var factor := _fit_scale(size)
 	size *= factor

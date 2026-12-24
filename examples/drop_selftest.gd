@@ -2,7 +2,7 @@ extends "res://examples/drop_selftest_native.gd"
 
 ## Dropped weapons: rules, throw, empty-slot pickup, expiry, cap. Headless.
 
-const CHECKS := 258
+const CHECKS := 259
 
 
 func _ready() -> void:

@@ -77,6 +77,7 @@ func _test_model_length() -> void:
 	_check(dflt.rules.set_cvar("sv_weapon_drop_radius", "2.0") and absf(dflt.rules.model_length_m() - 2.0) < 0.001, "and follows sv_weapon_drop_radius")
 	_check(dflt.rules.set_cvar("sv_weapon_drop_length", "0") and dflt.rules.model_length_m() == 0.0, "0 stays unlimited")
 	_done()
+	_test_undrawn_look()
 
 
 func _test_prompt_above_hud() -> void:
@@ -112,4 +113,35 @@ func _test_prompt_above_hud() -> void:
 	_check(absf(label.pixel_size / tan(deg_to_rad(cam.fov) * 0.5) - on_screen) < on_screen * 0.01, "a zoom does not make the text larger")
 	view.free()
 	cam.free()
+	_done()
+
+
+class _EngineErrors extends Logger:
+	var seen := PackedStringArray()
+
+	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String, _notify: bool, _type: int, _traces: Array[ScriptBacktrace]) -> void:
+		seen.append(code + rationale)
+
+
+## A server builds a look only to measure it. Freed undrawn with materials of its own, it made the renderer read freed
+## ones ("Parameter material is null").
+func _test_undrawn_look() -> void:
+	_section("a server frees a look it never drew without an engine error")
+	var built := [0]
+	var drops := _drops()
+	var box := BoxMesh.new()  # Outlives the look, as a loaded model's meshes do.
+	drops.look_of = func(_id: StringName) -> Node3D:
+		built[0] += 1
+		# One mesh alone: freeing any other instance first would have the renderer read this one in time.
+		var mesh := MeshInstance3D.new()
+		mesh.mesh = box
+		mesh.set_surface_override_material(0, StandardMaterial3D.new())
+		return mesh
+	var errors := _EngineErrors.new()
+	OS.add_logger(errors)
+	var _a := drops.spawn({"id": &"rifle", "magazine": 1, "reserve": 0}, Vector3(0, 2, 0), Vector3.ZERO, 1)
+	RenderingServer.force_sync()
+	OS.remove_logger(errors)
+	_check(built[0] == 1 and errors.seen.is_empty(), "no engine error", "%d built, %s" % [built[0], errors.seen])
+	_drop(drops)
 	_done()
