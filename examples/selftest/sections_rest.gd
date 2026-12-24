@@ -417,7 +417,7 @@ func _rest_batch_tick(a: GSWeaponArsenal) -> GSWeaponOutcome:
 	var still := a.idle_still.is_valid() and bool(a.idle_still.call())
 	var row := _idle_row_of(a)
 	var entries: Array = []
-	# A batch never runs under phase timers (they count per call); the stream keeps them on for its rest-skip count.
+	# Off for the join, so the batch's own clocks stay out of the stream's rest-skip count.
 	var timers := GSWeaponArsenal.phase_timers
 	GSWeaponArsenal.phase_timers = false
 	var out := a.idle_batch_add(entries, 0)

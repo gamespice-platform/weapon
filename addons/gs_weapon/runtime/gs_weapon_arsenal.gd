@@ -186,6 +186,7 @@ func select_last(tick: int) -> bool:
 
 ## Microseconds per part of [method simulate_tick] and [method idle_tick], summed while [member phase_timers] is on (a
 ## profiler's sub-spans); [member phase_calls] counts full ticks, idle ticks and idle ticks the rest skip ended.
+## They only read clocks: a tick joined to a native batch or lent to a table still is, and its host times that call.
 const PHASES: Array[StringName] = [&"pre", &"behaviour", &"use", &"idle_rest", &"idle_tick"]
 static var phase_us := PackedInt64Array([0, 0, 0, 0, 0])
 static var phase_calls := PackedInt64Array([0, 0, 0])
@@ -357,10 +358,10 @@ func idle_tick_row(row: PackedFloat64Array, still: bool) -> GSWeaponOutcome:
 ## [method idle_tick_row] joined to a native batch (API 57): appends this arsenal's entry
 ## [code][twin, state, behaviour, k, rest_ok][/code] to [param entries] for gs-sim's [code]GSSimWeaponIdleBatch.run[/code]
 ## (posture row [param k] of the rows it is handed, the still flag at the row's [code][9][/code]) and returns the idle
-## outcome, or null (nothing appended) when the behaviour has no twin that provably holds, phase timers are on or no
+## outcome, or null (nothing appended) when the behaviour has no twin that provably holds or no
 ## [member idle_posture] is set: then call [method idle_tick_row]. An entry the batch declines must run [method idle_tick].
 func idle_batch_add(entries: Array, k: int) -> GSWeaponOutcome:
-	if phase_timers or not idle_posture.is_valid():
+	if not idle_posture.is_valid():
 		return null
 	var slot: GSWeaponSlot = _slots.get(_current, null)
 	if slot == null:
@@ -401,7 +402,7 @@ func cooling_lend(table: Object, row: int) -> bool:
 
 func _lend_spread(table: Object, row: int, cooling: bool) -> bool:
 	idle_recall()
-	if phase_timers or not idle_posture.is_valid():
+	if not idle_posture.is_valid():
 		return false
 	var slot: GSWeaponSlot = _slots.get(_current, null)
 	if slot == null:
@@ -436,7 +437,7 @@ func cooling_lent() -> bool:
 
 func _loan_holds() -> bool:
 	return _lent != null and _lent._loan != null and _lent_epoch == _Epoch.value and _lent_revision == _revision_box[0] \
-			and not phase_timers and GSWeaponBehaviour.idle_gate == 1
+			and GSWeaponBehaviour.idle_gate == 1
 
 
 ## The end of a cooling tick: past the cadence only a dry held AUTO or HOLD trigger cools ([method cooling_row_for]),
@@ -468,10 +469,10 @@ func cooling_tick_row(tick: int, row: PackedFloat64Array) -> GSWeaponOutcome:
 
 ## [method cooling_tick_row] joined to a native batch, as [method idle_batch_add] is for an idle tick: appends
 ## [code][twin, state, behaviour, k, false][/code] and does the rest of the tick, or returns null (nothing done) when the
-## behaviour has no provable twin, phase timers are on or a reload finishes this tick: then call [method cooling_tick_row].
+## behaviour has no provable twin or a reload finishes this tick: then call [method cooling_tick_row].
 ## An entry the batch declines must run [method cooling_batch_declined].
 func cooling_batch_add(entries: Array, k: int, tick: int) -> GSWeaponOutcome:
-	if phase_timers or (_reloading and _reload_done_tick >= 0 and tick >= _reload_done_tick):
+	if _reloading and _reload_done_tick >= 0 and tick >= _reload_done_tick:
 		return null
 	var behaviour := (_slots.get(_current, null) as GSWeaponSlot).behaviour
 	var twin := behaviour.idle_native(spread_rules, crosshair_cone, tick_rate)
