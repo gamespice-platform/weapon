@@ -726,10 +726,10 @@ func _draw_stuck(k: Knife, model: Node3D, delta: float) -> void:
 	var c := _model_box.get_center()
 	model.transform = Transform3D(Basis.IDENTITY, Vector3(-c.x, -c.y, -_model_box.position.z - EMBED))
 	if k.holder.get_child_count() < 2:
-		k.holder.add_child(_wound())
+		k.holder.add_child(KnifePose.wound())
 	if not k.bled:
 		k.bled = true
-		_bleed(k)
+		KnifePose.bleed(blood, k.at, k.facing)
 	if k.riding:
 		var rider = _rider(k.victim)
 		if rider != null:
@@ -745,53 +745,13 @@ func _draw_stuck(k: Knife, model: Node3D, delta: float) -> void:
 	k.holder.global_transform = Transform3D(KnifePose.basis_along(k.facing), k.at)
 	if k.seek > 0.0:
 		k.seek -= delta
-		k.part = _nearest_part(k.at)
+		k.part = KnifePose.nearest_part(ragdolls, k.at, PART_REACH)
 		if k.part != null:
 			k.part_local = k.part.global_transform.affine_inverse() * k.holder.global_transform
 			k.seek = 0.0
 			return
 	if k.seek <= 0.0:
 		_settle(k)
-
-
-func _nearest_part(at: Vector3) -> Node3D:
-	if ragdolls == null or not is_instance_valid(ragdolls) or not ragdolls.has_method(&"live"):
-		return null
-	var best: Node3D = null
-	var best_d := PART_REACH
-	for doll in ragdolls.call(&"live"):
-		if doll == null or not is_instance_valid(doll) or not doll.has_method(&"part_nodes"):
-			continue
-		for part in doll.call(&"part_nodes"):
-			if part is Node3D and is_instance_valid(part):
-				var d: float = (part as Node3D).global_position.distance_to(at)
-				if d < best_d:
-					best_d = d
-					best = part
-	return best
-
-
-func _bleed(k: Knife) -> void:
-	if blood == null or not is_instance_valid(blood):
-		return
-	if blood.has_method(&"splat_behind"):
-		var _behind: Variant = blood.call(&"splat_behind", k.at - k.facing * 0.5, k.at, 3.0, 0.8)
-	if blood.has_method(&"splat_below"):
-		var _pool: Variant = blood.call(&"splat_below", k.at, 3.0, 0.2, 0.7)
-
-
-func _wound() -> MeshInstance3D:
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.055
-	mesh.height = 0.11
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.32, 0.01, 0.01)
-	mat.roughness = 0.25
-	mesh.material = mat
-	var wound := MeshInstance3D.new()
-	wound.mesh = mesh
-	wound.scale = Vector3(1.0, 1.0, 0.35)
-	return wound
 
 
 func _make_holder() -> Node3D:
