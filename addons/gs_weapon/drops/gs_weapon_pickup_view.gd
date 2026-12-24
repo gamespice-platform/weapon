@@ -34,13 +34,17 @@ var lift: float = 0.45
 var text_scale: float = 1.6:
 	set(value):
 		text_scale = maxf(value, 0.1)
-		if _label != null:
-			_label.pixel_size = BASE_PIXEL_SIZE * text_scale
+		_size_text(null)
 
 ## Lowest screen height, as a fraction of the viewport, the panel's centre may reach. A weapon underfoot projects to the bottom edge, where a game's vitals and ammunition sit; the panel slides up to here at the same depth instead. 1 turns it off.
 var screen_limit_y: float = 0.78
 
+## Highest the panel's centre may reach, as a fraction of the viewport from the top: the weapon is looked at, so a panel over it sits on the aim point. It slides down to here at the same depth. 0 turns it off.
+var screen_floor_y: float = 0.62
+
 const BASE_PIXEL_SIZE := 0.0011
+## Half the vertical field of view's tangent (75 degrees) at which [constant BASE_PIXEL_SIZE] is the panel's size; other cameras, an aim-down zoom included, are compensated to the same size on screen.
+const REFERENCE_HALF_TAN := 0.7673
 
 var _label: Label3D
 var _circle: MeshInstance3D
@@ -89,6 +93,7 @@ func show_prompt(info: Dictionary, fill: float = 0.0) -> void:
 	global_position = _clear_of_hud((info["at"] as Vector3) + Vector3.UP * lift)
 	if _label == null:
 		return
+	_size_text(get_viewport().get_camera_3d() if is_inside_tree() else null)
 	if info != _info:
 		_info = info
 		_label.text = text_for(info)
@@ -99,14 +104,27 @@ func show_prompt(info: Dictionary, fill: float = 0.0) -> void:
 		_face_camera()
 
 
-## [param world] moved up the screen, at its own depth, when it would draw below [member screen_limit_y].
+## The panel's text keeps one size on screen whatever [param cam]'s field of view is.
+func _size_text(cam: Camera3D) -> void:
+	if _label == null:
+		return
+	var zoom := 1.0
+	if cam != null:
+		zoom = 1.0 / (absf(cam.get_camera_projection().y.y) * REFERENCE_HALF_TAN)
+	_label.pixel_size = BASE_PIXEL_SIZE * text_scale * zoom
+
+
+## [param world] moved on the screen, at its own depth, into the band [member screen_floor_y]..[member screen_limit_y].
 func _clear_of_hud(world: Vector3) -> Vector3:
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	if cam == null or screen_limit_y >= 1.0 or cam.is_position_behind(world):
+	if cam == null or cam.is_position_behind(world):
 		return world
-	var limit := cam.get_viewport().get_visible_rect().size.y * screen_limit_y
+	var height := cam.get_viewport().get_visible_rect().size.y
 	var at := cam.unproject_position(world)
-	if at.y <= limit:
+	var limit := clampf(at.y, height * screen_floor_y, maxf(height * screen_limit_y, height * screen_floor_y))
+	if screen_limit_y >= 1.0:
+		limit = maxf(at.y, height * screen_floor_y)
+	if is_equal_approx(limit, at.y):
 		return world
 	var depth := -(cam.global_transform.affine_inverse() * world).z
 	return cam.project_position(Vector2(at.x, limit), depth)

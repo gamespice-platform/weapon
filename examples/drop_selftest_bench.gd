@@ -96,9 +96,20 @@ func _test_prompt_above_hud() -> void:
 	var at := cam.unproject_position(view.global_position)
 	_check(at.y <= size.y * view.screen_limit_y + 1.0, "the panel is lifted above the HUD strip")
 	_check(absf(at.x - raw.x) < 1.0, "and keeps its place sideways")
-	var high := {"weapon": &"rifle", "at": Vector3(0.0, 0.5, -3.0), "magazine": 7, "reserve": 40, "mode": "take"}
-	view.show_prompt(high)
-	_check(view.global_position.distance_to(high["at"] + Vector3.UP * view.lift) < 0.001, "a panel already clear stays on its weapon")
+	# A gun already between the crosshair and the HUD strip: its panel is not moved.
+	var clear := {"weapon": &"rifle", "at": Vector3(0.0, -1.2, -3.0), "magazine": 7, "reserve": 40, "mode": "take"}
+	view.show_prompt(clear)
+	_check(view.global_position.distance_to(clear["at"] + Vector3.UP * view.lift) < 0.001, "a panel already clear stays on its weapon")
+	# A gun looked straight at: the panel goes under the aim point, not over it.
+	var aimed := {"weapon": &"rifle", "at": Vector3(0.0, -0.45, -3.0), "magazine": 7, "reserve": 40, "mode": "take"}
+	view.show_prompt(aimed)
+	_check(cam.unproject_position(view.global_position).y >= size.y * 0.6, "the panel stays under the aim point")
+	# A zoomed camera (aiming down a scope) draws the text no larger.
+	var label := view.get_child(0) as Label3D
+	var on_screen := label.pixel_size / tan(deg_to_rad(cam.fov) * 0.5)
+	cam.fov = 20.0
+	view.show_prompt(clear)
+	_check(absf(label.pixel_size / tan(deg_to_rad(cam.fov) * 0.5) - on_screen) < on_screen * 0.01, "a zoom does not make the text larger")
 	view.free()
 	cam.free()
 	_done()
