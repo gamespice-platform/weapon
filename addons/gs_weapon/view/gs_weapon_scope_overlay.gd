@@ -109,7 +109,7 @@ func _process(_delta: float) -> void:
 
 func _sync_lens() -> void:
 	if not lens_active():
-		if _port != null:
+		if _port != null and _port.render_target_update_mode != SubViewport.UPDATE_DISABLED:
 			_port.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		return
 	if _port == null:
@@ -274,18 +274,28 @@ const FOLLOWED: PackedStringArray = ["fraction", "lens_scale", "mode", "clear", 
 ## The hash of the style last taken from a view: a style is copied when it changes, not every frame.
 var _style_hash := {}.hash()
 var _style_every_frame := false
+## The view and the style object of the last full [method follow]. While the scope stays down and both are the same objects
+## only [member mode] is taken: nothing is drawn, and the first frame of the next aim-in takes everything again.
+var _rest_view := 0
+var _rest_style: Dictionary = {}
 
 
 ## Takes the scope's look from [param view] for this frame: nothing for a weapon without a scope.
 ## The view model is duck-typed: one without a `scope_mode` or `scope_clear()` (an older
 ## ZeeViewModel) keeps the lens look and no walk-clear.
 func follow(view: Object) -> void:
-	fraction = view.scope_fraction()
+	var shown: float = view.scope_fraction()
+	var style: Dictionary = view.scope_style()
+	if shown <= 0.0 and fraction <= 0.0 and not _style_every_frame and _rest_view == view.get_instance_id() and is_same(style, _rest_style):
+		mode = view.scope_mode if "scope_mode" in view else mode
+		return
+	_rest_view = view.get_instance_id()
+	_rest_style = style
+	fraction = shown
 	lens_scale = view.scope_lens_scale()
 	mode = view.scope_mode if "scope_mode" in view else mode
 	clear = view.scope_clear() if view.has_method(&"scope_clear") else 0.0
 	lens_zoom = view.aim_fov_scale()
-	var style: Dictionary = view.scope_style()
 	var style_hash := style.hash()
 	if style_hash == _style_hash and not _style_every_frame:
 		return
