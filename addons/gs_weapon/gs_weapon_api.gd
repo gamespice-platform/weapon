@@ -149,5 +149,6 @@ extends RefCounted
 ## 95: [method GSWeaponBullets.use_world] with a [GSWeaponBulletWorld]: gs-sim's [code]GSSimBulletFlight[/code] flies the simulated bullets that meet nothing, world rays included, in one call a tick; the bridge uses it ([member GSWeaponBullets.native_flight], default on). Same positions, hits and signals. Additive. OLDEST stays 1.
 ## 96: a trace with a [code]ray_observer[/code] keeps the native bullet flight when it has [code]watched_bounds()[/code] ([GSWeaponBulletWorld]); [method GSWeaponDrops.bounds] is that answer for lying weapons. Additive. OLDEST stays 1.
 ## 97: [member GSWeaponPickupView.screen_floor_y] (0.62): the drop prompt stays under the aim point, and its text keeps one size on screen at any field of view (it grew with an aim-down zoom). 1 and 0 for the limit and floor turn both off. Additive. OLDEST stays 1.
-const LEVEL := 97
+## 98: with gs-sim API 51 the native drop rows also find the weapons in reach ([method GSWeaponDrops.take_for], [method GSWeaponDrops.use], [method GSWeaponDrops.prompt_for]) and the boxes [method GSWeaponDrops.bounds] gives the bullets. Same picks. Additive. OLDEST stays 1.
+const LEVEL := 98
 const OLDEST := 1

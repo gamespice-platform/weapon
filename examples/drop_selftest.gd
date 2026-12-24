@@ -2,7 +2,7 @@ extends "res://examples/drop_selftest_native.gd"
 
 ## Dropped weapons: rules, throw, empty-slot pickup, expiry, cap. Headless.
 
-const CHECKS := 254
+const CHECKS := 256
 
 
 func _ready() -> void:
@@ -747,6 +747,7 @@ func _test_reach() -> void:
 	_check(miss == 0 and near > 20 and near < 380, "the script prefilter finds every drop in reach (%d of 400 near, %d missed)" % [near, miss])
 	_check(split == 0, "native (%s) and script agree on all 400 (%d differ)" % ["loaded" if native else "absent, script twice", split])
 	_check(prompt_off == 0, "prompt_for gives what the scan alone gives (%d differ)" % prompt_off)
+	_check_native_picks(drops, rng)
 	var far := points[0] + Vector3(0.0, 0.0, 50.0)
 	drops.mirror_settled(ids[0], Transform3D(Basis(), far))
 	_check(drops.any_in_reach(far, 0.5) and not drops.any_in_reach(points[0], 0.01), "a moved drop is found where it went, not where it was")
@@ -773,7 +774,6 @@ func _test_reach() -> void:
 		print("    take_for, nothing in reach, %s: %.3f us a call" % ["native" if on and native else "script", float(Time.get_ticks_usec() - t0) / 4000.0])
 	_drop(drops)
 	_done()
-
 
 
 func _test_remove_pin() -> void:

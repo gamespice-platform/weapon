@@ -23,6 +23,8 @@ var _rows: Object = null
 var _rows_asked: bool = false
 ## Whether [member _rows] also runs the motion tests of [method GSWeaponDrops.check_support] and the grounding sweep.
 var _rows_sweep: bool = false
+## Whether [member _rows] ranks the drops in reach for [method GSWeaponDrops._nearest] (gs-sim API 51).
+var _rows_rank: bool = false
 static var _rows_present: int = -1
 
 # The reach prefilter ([method any_in_reach]): every drop's position, rebuilt when [method revision] moves, and the
@@ -50,6 +52,7 @@ func active_count() -> int:
 
 
 ## Hands every drop's times to the native rows, or takes them back; [method GSWeaponDrops.tick] calls it when the rule changes.
+# hot-script: runs only when the rule changes, to hand the times over
 func _switch_rows(on: bool) -> void:
 	_rows_asked = on
 	if on and _rows == null and _rows_ready():
@@ -58,6 +61,7 @@ func _switch_rows(on: bool) -> void:
 			_add_row(rows, id)
 		_rows = rows
 		_rows_sweep = rows.has_method(&"unsupported")  # perf-lint: allow dynamic_call only when the switch turns
+		_rows_rank = rows.has_method(&"nearest")  # perf-lint: allow dynamic_call only when the switch turns
 		if _rows_sweep:
 			for id: int in _entries:
 				if _entries[id].has("floorless"):
@@ -67,6 +71,7 @@ func _switch_rows(on: bool) -> void:
 			_take_times(id)
 		_rows = null
 		_rows_sweep = false
+		_rows_rank = false
 
 
 static func _rows_ready() -> bool:
@@ -98,6 +103,23 @@ func _take_times(id: int) -> void:
 	if times[7] >= 0.0:
 		e["ground_in"] = int(times[7])
 	e["last"] = _rows.last_of(id)
+
+
+## [method GSWeaponDrops._nearest] over the drops the native rows found in reach, best first: the first one the taker's
+## team and slots allow. Whether an arsenal knows a weapon is the script's to say, so only those few drops are asked about.
+# hot-script: only the drops in reach get here, GSSimDropClock.nearest walks the rest
+func _first_allowed(arsenal: Object, found: PackedInt64Array, taker_team: int, empty_only: bool) -> int:
+	for id: int in found:
+		var e: Dictionary = _entries[id]  # perf-lint: allow untyped_array the drop's row is a plain Dictionary
+		if rules.team_only and taker_team != 0 and int(e["team"]) != 0 and int(e["team"]) != taker_team:
+			continue
+		if arsenal != null:
+			var weapon := StringName(e["state"]["id"])  # perf-lint: allow alloc only the few drops in reach, on a press
+			var def: Object = arsenal.get(&"catalogue").call(&"get_def", weapon)  # perf-lint: allow dynamic_call an arsenal is duck typed
+			if def == null or (empty_only and arsenal.call(&"has_slot", def.get(&"slot"))):  # perf-lint: allow dynamic_call an arsenal is duck typed
+				continue
+		return id
+	return 0
 
 
 func _delay_of(id: int) -> float:

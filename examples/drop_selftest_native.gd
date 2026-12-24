@@ -78,3 +78,30 @@ func _both_rays(drops: GSWeaponDrops, from: Vector3, to: Vector3) -> Array[Dicti
 	var script := drops.raycast(from, to)
 	drops._rays = rays
 	return [native, script]
+
+
+## [method GSWeaponDrops._nearest] and [method GSWeaponDrops.bounds] with the native rows and without (API 98).
+func _check_native_picks(drops: GSWeaponDrops, rng: RandomNumberGenerator) -> void:
+	drops.is_authority = true
+	drops.rules.shootable = true
+	drops.tick(0.0)
+	var a: Object = _arsenal()
+	var ranked := drops._rows_rank
+	var off := 0
+	var found := 0
+	for k in 400:
+		var at := Vector3(rng.randf_range(-8.0, 8.0), rng.randf_range(0.0, 2.0), rng.randf_range(-8.0, 8.0))
+		var dir := Vector3.ZERO if k % 3 == 0 else Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0))
+		var who: Object = a if k % 2 == 0 else null
+		var got := drops._nearest(who, at, dir, 3.0, 0, k % 4 == 0)
+		drops._rows_rank = false
+		off += 0 if drops._nearest(who, at, dir, 3.0, 0, k % 4 == 0) == got else 1
+		drops._rows_rank = ranked
+		found += 1 if got != 0 else 0
+	_check(off == 0 and found > 50, "native (%s) and script pick the same drop (%d of 400 picks, %d differ)" % ["loaded" if ranked else "absent, script twice", found, off])
+	var bound := drops._rays_bound
+	var boxes := drops.bounds()
+	drops._rays_bound = false
+	_check(var_to_bytes(drops.bounds()) == var_to_bytes(boxes) and (boxes[0] as PackedVector3Array).size() == drops.count(),
+		"native (%s) and script give the same bounds to the bit" % ("loaded" if bound else "absent, script twice"))
+	drops._rays_bound = bound

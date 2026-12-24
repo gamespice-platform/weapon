@@ -248,9 +248,12 @@ func _ammo_fits(arsenal: Object, state: Dictionary, def: Object) -> bool:
 
 ## The best drop within [param radius] of [param position]; with [param arsenal], only one whose slot is empty.
 ## A drop in front of [param direction] beats one behind at the same distance.
+# native-twin: GSSimDropClock.nearest
 func _nearest(arsenal: Object, position: Vector3, direction: Vector3, radius: float, taker_team: int = 0, empty_only: bool = false) -> int:
 	if not rules.allow_pickup:
 		return 0
+	if _rows_rank and _rows.count() == _entries.size():
+		return _first_allowed(arsenal, _rows.nearest(position, direction, radius), taker_team, empty_only)
 	var best := 0
 	var best_score := INF
 	for id: int in _entries:

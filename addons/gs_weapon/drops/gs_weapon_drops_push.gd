@@ -20,6 +20,7 @@ var can_see: Callable = Callable()
 ## gs-sim's boxes for [method raycast], kept by the drops layer as weapons drop and go. Null without the library
 ## (or with one older than the class), and then the script loop runs.
 var _rays: Object = ClassDB.instantiate(&"GSSimDropRays") if ClassDB.class_exists(&"GSSimDropRays") else null
+var _rays_bound: bool = _rays != null and _rays.has_method(&"bounds")
 
 
 ## Seeds [member rng] from a match or sim seed: the same seed and the same calls give the same drops, rolls and evictions.
@@ -35,10 +36,13 @@ static func _fresh_rng() -> RandomNumberGenerator:
 
 ## A sphere round each box [method raycast] tests, as `[centres, radii]`: a trace whose `ray_observer` pushes drops returns
 ## it from `watched_bounds()` ([GSWeaponBulletWorld]). None while a shot moves nothing.
+# native-twin: GSSimDropRays.bounds
 func bounds() -> Array:  # perf-lint: allow untyped_array one pair a tick for every bullet, not per bullet
 	var centres := PackedVector3Array()
 	var radii := PackedFloat64Array()
 	if is_authority and rules.shootable:
+		if _rays_bound and _rays.count() == _entries.size():
+			return _rays.bounds()
 		for id: int in _entries:
 			var body: RigidBody3D = _entries[id]["body"]
 			centres.append(body.global_transform * _centre(body))
