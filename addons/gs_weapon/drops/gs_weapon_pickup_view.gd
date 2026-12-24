@@ -98,12 +98,12 @@ func show_prompt(info: Dictionary, fill: float = 0.0) -> void:
 		_info = info
 		_label.text = text_for(info)
 	_circle.visible = fill > 0.0
-	_circle.position = Vector3(0.0, 0.0, 0.0)
 	if fill > 0.0:
 		_material.set_shader_parameter("progress", fill)
 		_face_camera()
 
 
+# hot-script: one property write on the engine's label while a prompt shows
 ## The panel's text keeps one size on screen whatever [param cam]'s field of view is.
 func _size_text(cam: Camera3D) -> void:
 	if _label == null:
