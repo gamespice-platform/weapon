@@ -66,6 +66,11 @@ class Knife extends RefCounted:
 	var seek: float = 0.0
 	var spun: float = 0.0
 	var bled: bool = false
+	## Client: drawn where it will stay, at this pose, so it is not placed again until one of them changes.
+	var settled: bool = false
+	var drawn_phase: int = Phase.FLY
+	var drawn_at: Vector3 = Vector3.ZERO
+	var drawn_facing: Vector3 = Vector3.ZERO
 	## The speed it left the hand at, and the drop state (fitting) it goes back into an arsenal with.
 	var speed: float = 0.0
 	var state: Dictionary = {}
@@ -109,6 +114,9 @@ var blood: Node = null
 var look_of: Callable = Callable()
 ## Server: a gliding knife's state is re-sent this often, since homing is not extrapolated (0 never).
 var glide_sync_ticks: int = 8
+
+## gs-sim's GSSimKnifeView, which places a flying knife; null without it, and the script does the same.
+static var _view: Object = ClassDB.instantiate(&"GSSimKnifeView") if ClassDB.class_exists(&"GSSimKnifeView") else null
 
 var _knives: Dictionary = {}
 var _next_id: int = 1
@@ -635,7 +643,7 @@ func _rider(id: int):
 
 ## Client: flies the mirrors between events, against the world only; the server's next event corrects it.
 func _physics_process(delta: float) -> void:
-	if is_authority:
+	if is_authority or _knives.is_empty():
 		return
 	for k: Knife in _knives.values():
 		if k.phase != Phase.FLY:
@@ -660,34 +668,60 @@ func bind_view(ragdoll_layer: Node, blood_layer: Node) -> void:
 	blood = blood_layer
 
 
+# hot-script: loops over the few knives out, a flying one placed by GSSimKnifeView
 func _process(delta: float) -> void:
-	if not draws:
+	if not draws or _knives.is_empty():
 		return
-	for k: Knife in _knives.values():
-		_draw(k, delta)
+	for id: int in _knives:
+		var k: Knife = _knives[id]
+		if not _stays(k):
+			_draw(k, delta)
 
 
+## Whether [param k] was drawn at rest at the pose it still has, so there is nothing to place.
+# hot-script: a compare that saves placing a knife at rest
+func _stays(k: Knife) -> bool:
+	return k.settled and k.phase == k.drawn_phase and k.at == k.drawn_at and k.facing == k.drawn_facing \
+			and not k.riding and k.seek <= 0.0
+
+
+# hot-script: once a knife comes to rest
+func _settle(k: Knife) -> void:
+	k.settled = true
+	k.drawn_phase = k.phase
+	k.drawn_at = k.at
+	k.drawn_facing = k.facing
+
+
+# native-twin: GSSimKnifeView.fly
 func _draw(k: Knife, delta: float) -> void:
 	if k.holder == null:
 		k.holder = _make_holder()
+	k.settled = false
 	var model: Node3D = k.holder.get_child(0)
 	if k.phase == Phase.STUCK:
 		_draw_stuck(k, model, delta)
 		return
-	var face := k.facing if k.facing.length() > 0.01 else Vector3.FORWARD
-	k.holder.global_transform = Transform3D(KnifePose.basis_along(face), k.at)
 	var c := _model_box.get_center()
 	if k.phase == Phase.FLY:
-		## Tumbling end over end about its own centre.
 		k.spun += SPIN * delta
+		if _view != null:
+			_view.call(&"fly", k.holder, model, k.at, k.facing, c, k.spun)  # perf-lint: allow dynamic_call gs-sim by name, one call a flying knife
+			return
+	var face := k.facing if k.facing.length() > 0.01 else Vector3.FORWARD
+	k.holder.global_transform = Transform3D(KnifePose.basis_along(face), k.at)
+	if k.phase == Phase.FLY:
+		## Tumbling end over end about its own centre.
 		model.transform = Transform3D(Basis(Vector3.RIGHT, -k.spun), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -c)
 	else:
 		## Flat on its side, a hair over the floor.
 		var lie := Basis(Vector3.FORWARD, PI * 0.5)
 		model.transform = Transform3D(lie, Vector3(0.0, _model_box.size.x * 0.5 + 0.005, 0.0)) * Transform3D(Basis.IDENTITY, -c)
+		_settle(k)
 
 
 ## In the body: the tip [constant EMBED] past the hit point, following the ragdoll part nearest it.
+# hot-script: a stuck knife, not drawn again once it rests
 func _draw_stuck(k: Knife, model: Node3D, delta: float) -> void:
 	var c := _model_box.get_center()
 	model.transform = Transform3D(Basis.IDENTITY, Vector3(-c.x, -c.y, -_model_box.position.z - EMBED))
@@ -715,6 +749,9 @@ func _draw_stuck(k: Knife, model: Node3D, delta: float) -> void:
 		if k.part != null:
 			k.part_local = k.part.global_transform.affine_inverse() * k.holder.global_transform
 			k.seek = 0.0
+			return
+	if k.seek <= 0.0:
+		_settle(k)
 
 
 func _nearest_part(at: Vector3) -> Node3D:
@@ -774,11 +811,13 @@ func _make_holder() -> Node3D:
 	return holder
 
 
+# hot-script: once a knife is gone
 func _drop_view(k: Knife) -> void:
 	if k.holder != null and is_instance_valid(k.holder):
 		k.holder.queue_free()
 	k.holder = null
 	k.part = null
+	k.settled = false
 
 
 ## Everything gone at once, for a map change or a round reset; owners get theirs back on the server.
