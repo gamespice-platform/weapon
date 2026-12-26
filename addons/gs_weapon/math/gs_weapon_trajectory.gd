@@ -17,25 +17,33 @@ static func is_simulated(b: GSWeaponBallistics) -> bool:
 	return b != null and b.muzzle_velocity > 0.0
 
 
-## One sub-step: returns [new_pos, new_vel]. Semi-implicit Euler, drag applied to speed.
-static func step(pos: Vector3, vel: Vector3, b: GSWeaponBallistics, dt: float = STEP) -> Array:
+## One sub-step: returns [new_pos, new_vel]. Semi-implicit Euler, drag applied to the speed through the air, which moves
+## at [param air] m/s (wind). Without drag wind does nothing.
+# native-twin: GSSimBulletFlight.fly
+static func step(pos: Vector3, vel: Vector3, b: GSWeaponBallistics, dt: float = STEP, air: Vector3 = Vector3.ZERO) -> Array:
 	vel += Vector3.DOWN * GRAVITY * b.bullet_gravity * dt
-	var speed := vel.length()
-	if speed > 0.0 and b.drag > 0.0:
-		vel *= maxf(0.0, 1.0 - b.drag * speed * dt)
+	if air != Vector3.ZERO:
+		var through := vel - air
+		var rush := through.length()
+		if rush > 0.0 and b.drag > 0.0:
+			vel = air + through * maxf(0.0, 1.0 - b.drag * rush * dt)
+	else:
+		var speed := vel.length()
+		if speed > 0.0 and b.drag > 0.0:
+			vel *= maxf(0.0, 1.0 - b.drag * speed * dt)
 	return [pos + vel * dt, vel]
 
 
 ## Flies a bullet from [param origin] along [param dir] until it hits, runs out of range or outlives [param max_time].
 ## [param cast] is `func(from, to) -> Dictionary` (empty = clear), called once per sub-step over the whole segment.
-## Returns `{hit, position, time, distance, speed, path_end}`.
-static func fly(origin: Vector3, dir: Vector3, b: GSWeaponBallistics, cast: Callable, max_time: float = 10.0) -> Dictionary:
+## [param air] is the wind (m/s). Returns `{hit, position, time, distance, speed, path_end}`.
+static func fly(origin: Vector3, dir: Vector3, b: GSWeaponBallistics, cast: Callable, max_time: float = 10.0, air: Vector3 = Vector3.ZERO) -> Dictionary:
 	var pos := origin
 	var vel := dir.normalized() * b.muzzle_velocity
 	var t := 0.0
 	var dist := 0.0
 	while t < max_time and dist < b.max_range:
-		var st := step(pos, vel, b)
+		var st := step(pos, vel, b, STEP, air)
 		var next: Vector3 = st[0]
 		var h: Dictionary = cast.call(pos, next) if cast.is_valid() else {}
 		if not h.is_empty():
@@ -50,17 +58,18 @@ static func fly(origin: Vector3, dir: Vector3, b: GSWeaponBallistics, cast: Call
 
 
 ## Vertical drop in metres below the bore line, flight time and remaining speed at horizontal
-## [param range_m] for a bullet fired level.
-static func drop_at(b: GSWeaponBallistics, range_m: float) -> Dictionary:
+## [param range_m] for a bullet fired level. [param air] is the wind as the shooter sees it (+X right, -Z downrange);
+## `drift` is how far right it pushed the bullet, so aim that much to the left.
+static func drop_at(b: GSWeaponBallistics, range_m: float, air: Vector3 = Vector3.ZERO) -> Dictionary:
 	var pos := Vector3.ZERO
 	var vel := Vector3(0.0, 0.0, -b.muzzle_velocity)
 	var t := 0.0
 	while -pos.z < range_m and t < 30.0 and vel.length() > 1.0:
-		var st := step(pos, vel, b)
+		var st := step(pos, vel, b, STEP, air)
 		pos = st[0]
 		vel = st[1]
 		t += STEP
-	return {"drop": -pos.y, "time": t, "speed": vel.length()}
+	return {"drop": -pos.y, "drift": pos.x, "time": t, "speed": vel.length()}
 
 
 ## Damage multiplier at [param dist] metres: 1 up to falloff_start, then linear to falloff_min at max_range.

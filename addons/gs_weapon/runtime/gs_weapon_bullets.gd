@@ -19,6 +19,8 @@ signal expired(id: int)
 const NATIVE_CLASS := &"GSSimBulletFlight"
 ## A subclass that overrides one of these flies every bullet in script.
 const FLIGHT_HOOKS: PackedStringArray = ["_fly_tick", "_remove"]
+## The library's flight that knows wind and rewound bounds; an older one leaves windy and lagged bullets to script.
+const NATIVE_AIR_API := 2
 
 ## Off: every bullet flies in script, for a side by side check.
 static var native_flight := true
@@ -28,6 +30,12 @@ var cast_fn: Callable = Callable()
 ## `func(tick: float)` and `func()`, as GameSpice Combat's.
 var rewind_fn: Callable = Callable()
 var restore_fn: Callable = Callable()
+## `func(oldest_tick: float) -> Array`, optional: `[centres: PackedVector3Array, radii: PackedFloat64Array]` around all
+## [member rewind_fn] may place, in any stance, from [param oldest_tick] to now; empty = cannot say. GameSpice Sim then
+## flies lagged bullets clear of those with no rewind (no [signal rewinding]); near ones fly here, so hits are the same.
+var rewound_bounds_fn: Callable = Callable()
+## The air's velocity in m/s, scaled by the rules' `wind`: drag works against it, so it pushes bullets along.
+var wind := Vector3.ZERO
 var rules: GSWeaponBallisticsRules = null
 var tick_rate: int = 64
 
@@ -50,6 +58,12 @@ var _world: GSWeaponBulletWorld = null
 var _world_cast: Callable = Callable()
 var _native: RefCounted = null
 var _native_sought := false
+var _native_api: int = 0
+## [member wind] as the rules scale it, for this tick.
+var _air := Vector3.ZERO
+## The most lag any bullet in the air was fired with, and the rewound bounds of this tick (empty: script flies them).
+var _most_lag: float = 0.0
+var _rewound: Array = []  # perf-lint: allow untyped_array one pair a tick for every bullet, not per bullet
 ## How many bullet ticks GameSpice Sim flew, for a suite to prove the library ran.
 var native_flown: int = 0
 var _rows := PackedFloat64Array()
@@ -73,6 +87,13 @@ func velocity_of(id: int) -> Vector3:
 	return _vel[i] if i >= 0 else Vector3.ZERO
 
 
+## The scaled tuning bullet [param id] flies with, or null when it is not in flight.
+# hot-script: one lookup when a tracer is made, not per bullet tick
+func tuning_of(id: int) -> GSWeaponBallistics:
+	var i := _ids.find(id)
+	return _tunings[_kinds[i]] if i >= 0 else null
+
+
 ## Drops bullet [param id] without a hit or expiry (a mirror told it ended). True when it was in flight.
 func despawn(id: int) -> bool:
 	var i := _ids.find(id)
@@ -83,6 +104,7 @@ func despawn(id: int) -> bool:
 
 
 ## Starts a bullet; returns its id, or 0 when rules are off, the weapon is hitscan, or the cap is hit.
+# hot-script: once per shot fired, not per tick
 func spawn(owner_id: int, origin: Vector3, dir: Vector3, b: GSWeaponBallistics, lag_ticks: float = 0.0) -> int:
 	if not GSWeaponBallisticsRules.simulates(rules, b) or _ids.size() >= int(rules.max_bullets):
 		return 0
@@ -103,11 +125,13 @@ func spawn(owner_id: int, origin: Vector3, dir: Vector3, b: GSWeaponBallistics, 
 	_tuning.append(eff)
 	if _kinds.is_empty():
 		_tunings.clear()
+		_most_lag = 0.0
 	var kind := _tunings.find(eff)
 	if kind < 0:
 		kind = _tunings.size()
 		_tunings.append(eff)
 	_kinds.append(kind)
+	_most_lag = maxf(_most_lag, _lags[-1])
 	var n := int(_shots.get(owner_id, 0)) + 1
 	_shots[owner_id] = n
 	_tracer.append(1 if eff.tracer_interval > 0 and n % eff.tracer_interval == 0 else 0)
@@ -115,17 +139,23 @@ func spawn(owner_id: int, origin: Vector3, dir: Vector3, b: GSWeaponBallistics, 
 
 
 ## Advances every bullet by one game tick at [param now_tick]. Call from the physics tick on the server.
+# native-twin: GSSimBulletFlight.fly
 func step(now_tick: float) -> void:
 	var subs := maxi(1, roundi(1.0 / (float(tick_rate) * GSWeaponTrajectory.STEP)))
 	var i := _ids.size() - 1
 	if i < 0:
 		return
 	var rewinds := rewind_fn.is_valid() and restore_fn.is_valid()
+	_air = wind * rules.wind if rules != null else wind
 	var native := _flight()
+	if _air != Vector3.ZERO and _native_api < NATIVE_AIR_API:
+		native = null
+	_rewound = _sweep(now_tick) if native != null and rewinds and _most_lag > 0.0 else []
+	var swept := _rewound.size() == 2
 	var aimed := false
 	while i >= 0:
 		var lagged := rewinds and _lags[i] > 0.0
-		if native != null and not lagged:
+		if native != null and (swept or not lagged):
 			if not aimed:
 				aimed = _aim(native, subs, rewinds)
 			if aimed:
@@ -139,11 +169,12 @@ func step(now_tick: float) -> void:
 		if ended:
 			_remove(i)
 		# A hit's handlers and a rewind may have moved the world the native was aimed at.
-		aimed = aimed and not ended and not lagged
+		aimed = aimed and not ended and (swept or not lagged)
 		i -= 1
 
 
 ## GameSpice Sim's flight, or null when the script must fly every bullet.
+# hot-script: looks for the library once, then returns the kept answer
 func _flight() -> RefCounted:
 	if not native_flight or _world == null or cast_fn != _world_cast:
 		return null
@@ -151,10 +182,20 @@ func _flight() -> RefCounted:
 		_native_sought = true
 		if ClassDB.class_exists(NATIVE_CLASS) and not GSNativeHooks.overridden(self, GSWeaponBullets, FLIGHT_HOOKS, "bullet flight"):
 			_native = ClassDB.instantiate(NATIVE_CLASS) as RefCounted
+			_native_api = ClassDB.class_get_integer_constant(NATIVE_CLASS, &"API")
 	return _native
 
 
+## [member rewound_bounds_fn]'s answer for the oldest world a bullet in the air can ask for, or empty.
+# hot-script: one question to the game a tick, for every bullet together
+func _sweep(now_tick: float) -> Array:  # perf-lint: allow untyped_array one pair a tick, not per bullet
+	if _native_api < NATIVE_AIR_API or not rewound_bounds_fn.is_valid():
+		return []  # perf-lint: allow alloc only where nothing gives bounds
+	return rewound_bounds_fn.call(now_tick - _most_lag)  # perf-lint: allow dynamic_call one call a tick for every bullet, not per bullet
+
+
 ## Hands [param native] this tick's steps, the tunings as they read now, and the world.
+# hot-script: one hand-over to GSSimBulletFlight a tick, for every bullet together
 func _aim(native: RefCounted, subs: int, rewinds: bool) -> bool:
 	_rows.resize(_tunings.size() * 3)
 	for k in _tunings.size():
@@ -163,7 +204,13 @@ func _aim(native: RefCounted, subs: int, rewinds: bool) -> bool:
 		_rows[k * 3 + 1] = b.drag
 		_rows[k * 3 + 2] = b.max_range
 	native.call(&"begin", subs, GSWeaponTrajectory.STEP, rewinds, _rows)  # perf-lint: allow dynamic_call one call for every bullet, not per bullet
-	return _world.aim(native)
+	if _air != Vector3.ZERO:
+		native.call(&"wind", _air)  # perf-lint: allow dynamic_call one call for every bullet, not per bullet
+	if not _world.aim(native):
+		return false
+	if _rewound.size() == 2:
+		native.call(&"rewound", _rewound[0], _rewound[1])  # perf-lint: allow dynamic_call one call for every bullet, not per bullet
+	return true
 
 
 ## Flies bullet [param last] and those below it in one call, up to the first the script must fly. Returns how many flew.
@@ -193,7 +240,7 @@ func _fly_tick(i: int, now_tick: float, subs: int) -> bool:
 		rewound = true
 	var done := false
 	for _s in subs:
-		var st := GSWeaponTrajectory.step(_pos[i], _vel[i], b)
+		var st := GSWeaponTrajectory.step(_pos[i], _vel[i], b, GSWeaponTrajectory.STEP, _air)
 		var next: Vector3 = st[0]
 		var h: Dictionary = cast_fn.call(_pos[i], next, _owners[i]) if cast_fn.is_valid() else {}
 		if not h.is_empty():

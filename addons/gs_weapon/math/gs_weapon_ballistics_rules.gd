@@ -11,6 +11,7 @@ const FIELD_SPECS := {
 	&"drop": [1.0, 0.0, 10.0, "Multiplier on bullet drop"],
 	&"drag": [1.0, 0.0, 10.0, "Multiplier on drag"],
 	&"reach": [1.0, 0.1, 10.0, "Multiplier on every weapon's max range"],
+	&"wind": [1.0, 0.0, 1000000.0, "How strongly wind moves bullets; 0 = none"],
 	&"max_bullets": [512.0, 1.0, 4096.0, "Most bullets in flight at once"],
 }
 
@@ -19,6 +20,8 @@ var velocity: float = 1.0
 var drop: float = 1.0
 var drag: float = 1.0
 var reach: float = 1.0
+## Scales [member GSWeaponBullets.wind], which stays calm until a game sets it.
+var wind: float = 1.0
 var max_bullets: float = 512.0
 
 

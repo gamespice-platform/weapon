@@ -1,4 +1,4 @@
-extends "sections_ballistics.gd"
+extends "sections_bullets.gd"
 
 ## The per-weapon accuracy model: class presets, posture ladder, bloom that builds under sustained fire,
 ## settling, flinch, the global scales, profile overrides, recoil posture and client/server agreement.

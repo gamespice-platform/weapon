@@ -233,6 +233,12 @@ var accuracy_revision := PackedInt64Array([0])
 ## Every Nth bullet is a tracer. 0 = none.
 @export_range(0, 100, 1) var tracer_interval: int = 0
 
+## This gun's tracer ribbon width in metres, so a heavy round reads bigger. 0 = [member GSWeaponTracers.width].
+@export_range(0.0, 1.0, 0.005, "or_greater") var tracer_width: float = 0.0
+
+## This gun's tracer streak length in metres. 0 = [member GSWeaponTracers.streak_length].
+@export_range(0.0, 50.0, 0.1, "or_greater") var tracer_length: float = 0.0
+
 ## Bullet mass in kilograms, for knockback.
 @export_range(0.0, 10.0, 0.0001) var bullet_mass: float = 0.004
 

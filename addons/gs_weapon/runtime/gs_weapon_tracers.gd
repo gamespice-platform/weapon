@@ -41,6 +41,9 @@ var _from := PackedVector3Array()
 var _to := PackedVector3Array()
 var _age := PackedFloat32Array()
 var _life := PackedFloat32Array()
+## Each segment's own width and streak length, 0 for the tracers' ([member GSWeaponBallistics.tracer_width]).
+var _wide := PackedFloat64Array()
+var _long := PackedFloat64Array()
 var _mesh := ImmediateMesh.new()
 ## True while the mesh holds a surface; an idle frame then skips the clear and the GL buffer churn behind it.
 var _drawn := false
@@ -50,7 +53,8 @@ var _flying := false
 
 
 func _init() -> void:
-	if native_tracers and ClassDB.class_exists(NATIVE_CLASS):
+	# A library from before gs-sim API 131 has no size per segment: the script draws then.
+	if native_tracers and ClassDB.class_exists(NATIVE_CLASS) and ClassDB.class_has_method(NATIVE_CLASS, &"add_sized"):
 		_native = ClassDB.instantiate(NATIVE_CLASS) as RefCounted
 		_native.call(&"attach", _mesh)
 		_push_style()
@@ -73,21 +77,34 @@ func _ready() -> void:
 	material_override = m
 
 
-## Connect to a [GSWeaponBullets].
+## Connect to a [GSWeaponBullets]. Each bullet draws at its own gun's `tracer_width` and `tracer_length`.
 func follow(bullets: GSWeaponBullets) -> void:
-	bullets.tracer.connect(add)
+	bullets.tracer.connect(add.bind(bullets))  # perf-lint: allow dynamic_call wired once, not per frame
 
 
-## One tracer segment from [param from] to [param to].
-func add(_id: int, from: Vector3, to: Vector3) -> void:
+## One tracer segment from [param from] to [param to]. [param bullets], when given, is where bullet [param id] flies.
+func add(id: int, from: Vector3, to: Vector3, bullets: GSWeaponBullets = null) -> void:
+	var tuning := bullets.tuning_of(id) if bullets != null else null
+	if tuning != null:
+		add_sized(from, to, tuning.tracer_width, tuning.tracer_length)
+	else:
+		add_sized(from, to, 0.0, 0.0)
+
+
+## One tracer segment [param wide] metres across with a streak of [param long] metres; 0 = [member width] and
+## [member streak_length].
+# native-twin: GSSimTracers.add_sized
+func add_sized(from: Vector3, to: Vector3, wide: float, long: float) -> void:
 	if _native != null:
-		_native.call(&"add", from, to, lifetime(from.distance_to(to)), max_segments)  # perf-lint: allow dynamic_call optional native class
+		_native.call(&"add_sized", from, to, lifetime(from.distance_to(to)), max_segments, wide, long)  # perf-lint: allow dynamic_call optional native class
 		_flying = true
 		return
 	_from.append(from)
 	_to.append(to)
 	_age.append(0.0)
 	_life.append(lifetime(from.distance_to(to)))
+	_wide.append(wide)
+	_long.append(long)
 	if max_segments > 0 and _from.size() > max_segments:
 		_drop(0)
 
@@ -100,13 +117,15 @@ func lifetime(dist: float) -> float:
 	return maxf(dist / speed, min_seconds)
 
 
-## The drawn part of a segment [param dist] long at [param age] seconds, as fractions [tail, head] of
-## the way from its start; the whole of it with no speed or when shorter than the streak.
-func span_at(dist: float, age: float) -> Vector2:
-	if speed <= 0.0 or dist <= streak_length:
+## The drawn part of a segment [param dist] long at [param age] seconds, as fractions [tail, head] of the way from its
+## start; all of it with no speed or when shorter than the streak, [param long] metres (0 = [member streak_length]).
+# native-twin: GSSimTracers.step
+func span_at(dist: float, age: float, long: float = 0.0) -> Vector2:
+	var streak := long if long > 0.0 else streak_length
+	if speed <= 0.0 or dist <= streak:
 		return Vector2(0.0, 1.0)
-	var head := minf(streak_length + age * speed, dist)
-	return Vector2((head - streak_length) / dist, head / dist)
+	var head := minf(streak + age * speed, dist)
+	return Vector2((head - streak) / dist, head / dist)
 
 
 func count() -> int:
@@ -115,11 +134,14 @@ func count() -> int:
 	return _from.size()
 
 
+# native-twin: GSSimTracers.step
 func _drop(i: int) -> void:
 	_from.remove_at(i)
 	_to.remove_at(i)
 	_age.remove_at(i)
 	_life.remove_at(i)
+	_wide.remove_at(i)
+	_long.remove_at(i)
 
 
 func _process(delta: float) -> void:
@@ -148,13 +170,13 @@ func _process(delta: float) -> void:
 	for k in _from.size():
 		var from := _from[k]
 		var to := _to[k]
-		var span := span_at(from.distance_to(to), _age[k])
+		var span := span_at(from.distance_to(to), _age[k], _long[k])
 		var a := from.lerp(to, span.x)
 		var b := from.lerp(to, span.y)
 		var side := (b - a).cross(eye - (a + b) * 0.5)
 		if side.length_squared() < 0.000001:
 			continue
-		side = side.normalized() * width * 0.5
+		side = side.normalized() * (_wide[k] if _wide[k] > 0.0 else width) * 0.5
 		# A moving streak fades from head to tail; the still line fades out over its life.
 		var head_alpha := 1.0
 		var tail_alpha := 0.0

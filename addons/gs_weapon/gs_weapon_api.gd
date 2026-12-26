@@ -150,5 +150,6 @@ extends RefCounted
 ## 96: a trace with a [code]ray_observer[/code] keeps the native bullet flight when it has [code]watched_bounds()[/code] ([GSWeaponBulletWorld]); [method GSWeaponDrops.bounds] is that answer for lying weapons. Additive. OLDEST stays 1.
 ## 97: [member GSWeaponPickupView.screen_floor_y] (0.62): the drop prompt stays under the aim point, and its text keeps one size on screen at any field of view (it grew with an aim-down zoom). 1 and 0 for the limit and floor turn both off. Additive. OLDEST stays 1.
 ## 98: with gs-sim API 51 the native drop rows also find the weapons in reach ([method GSWeaponDrops.take_for], [method GSWeaponDrops.use], [method GSWeaponDrops.prompt_for]) and the boxes [method GSWeaponDrops.bounds] gives the bullets. Same picks. Additive. OLDEST stays 1.
-const LEVEL := 98
+## 99: [member GSWeaponBullets.wind] pushes simulated bullets through their drag, scaled by the ballistics rules' [code]wind[/code] (calm by default); [method GSWeaponTrajectory.step], [method GSWeaponTrajectory.fly] and [method GSWeaponTrajectory.drop_at] take the air. [member GSWeaponBallistics.tracer_width] and [member GSWeaponBallistics.tracer_length] size a gun's tracer (0 = the tracers'). With [member GSWeaponBullets.rewound_bounds_fn] and gs-sim API 131 lagged bullets clear of every rewound body fly natively too; same hits. Additive. OLDEST stays 1.
+const LEVEL := 99
 const OLDEST := 1
