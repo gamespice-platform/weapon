@@ -80,8 +80,8 @@ addons/gs_weapon/grenade/gs_utility_zones.gd::victim::unported_gdscript	1
 addons/gs_weapon/input/gs_weapon_wheel.gd::target::unported_gdscript	14
 addons/gs_weapon/math/gs_weapon_trajectory.gd::step::unported_gdscript	11
 addons/gs_weapon/runtime/gs_weapon_bullets.gd::spawn::unported_gdscript	12
-addons/gs_weapon/runtime/gs_weapon_native_world.gd::open::unported_gdscript	9
-addons/gs_weapon/runtime/gs_weapon_native_world.gd::read_back::unported_gdscript	11
+addons/gs_weapon/runtime/gs_weapon_native_world.gd::open::unported_gdscript	5
+addons/gs_weapon/runtime/gs_weapon_native_world.gd::read_back::unported_gdscript	7
 addons/gs_weapon/thrown/gs_weapon_knife_pose.gd::bleed::unported_gdscript	6
 addons/gs_weapon/thrown/gs_weapon_knife_pose.gd::wound::unported_gdscript	11
 addons/gs_weapon/thrown/gs_weapon_knives.gd::_drop_view::unported_gdscript	5

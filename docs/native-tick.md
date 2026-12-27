@@ -28,4 +28,4 @@ A trace with a `ray_observer` keeps the clear flight by adding `watched_bounds()
 
 ## A turn's results
 
-After `GSSimWorld.turns`, `gs_weapon_native_world.gd` writes magazines, pools and clocks into the arsenals. With gs-sim API 133 `GSSimWorld.write_back` does it for every player in one call, through the same setters and with the same `rig_in`. A player whose turn moved, added or dropped a weapon is returned and written by the script. `native_back = false` keeps the script for everybody.
+After `GSSimWorld.turns`, `write_back` puts magazines, pools and clocks into every arsenal in one call, through the arsenals' own setters and with the host's `rig_in`. When a turn moved, added or dropped a weapon it first asks `gs_weapon_native_world.gd` to lay the weapons out (`_rebuild`). `GSSimWorld.raise_events` then emits the arsenals' signals in the order things happened. Both need gs-sim API 201; with an older one `open` returns false and the arsenals' own script takes the turns.

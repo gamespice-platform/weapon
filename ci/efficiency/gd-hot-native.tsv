@@ -440,11 +440,9 @@ addons/gs_weapon/runtime/gs_weapon_native_defs.gd::type_of::hot_gdscript	6
 addons/gs_weapon/runtime/gs_weapon_native_defs.gd::type_rows::hot_gdscript	9
 addons/gs_weapon/runtime/gs_weapon_native_world.gd::_clocks::hot_gdscript	7
 addons/gs_weapon/runtime/gs_weapon_native_world.gd::_held_into::hot_gdscript	8
-addons/gs_weapon/runtime/gs_weapon_native_world.gd::_held_same::hot_gdscript	23
 addons/gs_weapon/runtime/gs_weapon_native_world.gd::_holds_itself::hot_gdscript	8
 addons/gs_weapon/runtime/gs_weapon_native_world.gd::_outcome::hot_gdscript	32
-addons/gs_weapon/runtime/gs_weapon_native_world.gd::_piece_from::hot_gdscript	15
-addons/gs_weapon/runtime/gs_weapon_native_world.gd::_rebuild::hot_gdscript	31
+addons/gs_weapon/runtime/gs_weapon_native_world.gd::_rebuild::hot_gdscript	30
 addons/gs_weapon/runtime/gs_weapon_native_world.gd::_resend_tuned::hot_gdscript	22
 addons/gs_weapon/runtime/gs_weapon_native_world.gd::_rules_of::hot_gdscript	8
 addons/gs_weapon/runtime/gs_weapon_native_world.gd::_same_rules::hot_gdscript	2
@@ -455,14 +453,11 @@ addons/gs_weapon/runtime/gs_weapon_native_world.gd::_send_spread::hot_gdscript	5
 addons/gs_weapon/runtime/gs_weapon_native_world.gd::_send_types::hot_gdscript	5
 addons/gs_weapon/runtime/gs_weapon_native_world.gd::_spawn::hot_gdscript	18
 addons/gs_weapon/runtime/gs_weapon_native_world.gd::_stamp::hot_gdscript	2
-addons/gs_weapon/runtime/gs_weapon_native_world.gd::_take::hot_gdscript	23
-addons/gs_weapon/runtime/gs_weapon_native_world.gd::_take_clocks::hot_gdscript	18
 addons/gs_weapon/runtime/gs_weapon_native_world.gd::_take_rows::hot_gdscript	11
 addons/gs_weapon/runtime/gs_weapon_native_world.gd::_watch::hot_gdscript	4
 addons/gs_weapon/runtime/gs_weapon_native_world.gd::has::hot_gdscript	1
 addons/gs_weapon/runtime/gs_weapon_native_world.gd::lane_stale::hot_gdscript	2
 addons/gs_weapon/runtime/gs_weapon_native_world.gd::outcomes::hot_gdscript	18
-addons/gs_weapon/runtime/gs_weapon_native_world.gd::raise_events::hot_gdscript	16
 addons/gs_weapon/runtime/gs_weapon_native_world.gd::refresh::hot_gdscript	14
 addons/gs_weapon/runtime/gs_weapon_native_world.gd::seat::hot_gdscript	17
 addons/gs_weapon/runtime/gs_weapon_native_world.gd::unseat::hot_gdscript	15

@@ -1,5 +1,5 @@
-## Arsenals whose turns gs-sim's `GSSimWorld` (API 6) takes: seats them there, reads back what a turn left in them, and
-## raises the same signals. One of these per world.
+## Arsenals whose turns gs-sim's `GSSimWorld` takes: seats them there and sends script writes over. The world writes a
+## turn into them and emits their signals itself (gs-sim API 201). One of these per world.
 ##
 ## A script write to a seated arsenal (a pickup, a spawn loadout, an admin's give) marks it stale through its revision
 ## box, once, and [method refresh] sends it over again before the next turn. So a settled player costs nothing here.
@@ -12,11 +12,9 @@ const _Rows := preload("res://addons/gs_weapon/behaviour/gs_weapon_hitscan_nativ
 const _Round := preload("res://addons/gs_weapon/behaviour/gs_weapon_hitscan_round.gd")
 const _Epoch := preload("res://addons/gs_weapon/core/gs_weapon_tuning_epoch.gd")
 
-const WORLD_API := 6
 const CHANNEL := &"weapon"
 const HELD := 14
 const FIRED := 44
-const EVENT := 5
 ## The clocks an arsenal keeps itself; the ones after them belong to its rig.
 const OWN_CLOCKS := 14
 const CLOCKS := 23
@@ -25,8 +23,6 @@ const STATE_KEYS: Array[StringName] = [
 	&"since_use", &"bloom", &"motion", &"spread_factor", &"spread_now", &"recoil_n", &"recoil_tick", &"recoil_ax",
 	&"recoil_ay",
 ]
-## The state keys the script keeps as whole numbers.
-const STATE_INTS: Array[StringName] = [&"since_use", &"recoil_n", &"recoil_tick"]
 const KINDS: Array[StringName] = [
 	GSWeaponOutcome.KIND_NONE, GSWeaponOutcome.KIND_SHOT, GSWeaponOutcome.KIND_SWING, GSWeaponOutcome.KIND_BEAM,
 	GSWeaponOutcome.KIND_SPAWN, GSWeaponOutcome.KIND_THROW,
@@ -43,9 +39,6 @@ var seated: Callable = Callable()
 ## OWN_CLOCKS] on) filled in on the way over, and `(id: int, clocks: PackedFloat64Array)` handed back after a turn.
 var rig_out: Callable = Callable()
 var rig_in: Callable = Callable()
-## Whether the world itself writes a turn into the arsenals ([code]GSSimWorld.write_back[/code], gs-sim API 133). Off, or
-## with an older gs-sim, [method read_back] does.
-var native_back := true
 
 var _arsenals: Dictionary[int, GSWeaponArsenal] = {}
 var _rules: Dictionary[int, Dictionary] = {}
@@ -55,8 +48,6 @@ var _stale: Dictionary[int, bool] = {}
 var _sent: Array[Dictionary] = []
 var _stamps := PackedInt64Array()
 var _types_sent := -1
-## Whether the world writes a turn into the arsenals itself (gs-sim API 133).
-var _writes_back := false
 var _epoch := -1
 var _spread := PackedFloat64Array()
 var _cone := false
@@ -67,14 +58,10 @@ var _told: Dictionary[String, bool] = {}
 ## Takes [param p_world], a `GSSimWorld`. False when it is older than this file.
 # hot-script: once per world opened, not per tick
 func open(p_world: Object) -> bool:
-	var api: Variant = p_world.get(&"API") if p_world != null else null  # perf-lint: allow dynamic_call only when a script wrote to an arsenal or a def, not per tick
-	if api == null and p_world != null:
-		api = ClassDB.class_get_integer_constant(p_world.get_class(), &"API")
-	if api == null or int(api) < WORLD_API:
-		_say_once("native weapon turns need GSSimWorld API %d, this gs-sim has %s: the script keeps them" % [WORLD_API, api])  # perf-lint: allow string_build only when a script wrote to an arsenal or a def, not per tick
+	if p_world == null or not p_world.has_method(&"raise_events"):  # perf-lint: allow dynamic_call once per world; an older gs-sim has no raise_events
+		_say_once("native weapon turns need the GameSpice Sim library, API 201 or newer: the script keeps them")
 		return false
 	world = p_world
-	_writes_back = world.has_method(&"write_back")  # perf-lint: allow dynamic_call once per world; an older gs-sim has no write_back
 	return true
 
 
@@ -153,42 +140,24 @@ func refresh() -> void:
 			unseat(id)
 
 
-## Writes back what `GSSimWorld.turns` changed. Signals come after, with [method raise_events], so a listener that
-## writes to an arsenal finds it whole and marks it stale.
+## Has the world write what its turns changed into the arsenals. Signals come after, with [method raise_events], so a
+## listener that writes to an arsenal finds it whole and marks it stale.
 # native-twin: GSSimWorld.write_back
 func read_back() -> void:
-	var ids: PackedInt64Array
-	if _writes_back and native_back:
-		ids = world.call(&"write_back", _arsenals, defs.defs, defs.pools, self, rig_in)  # perf-lint: allow dynamic_call gs-sim is reached by name
-	else:
-		ids = world.call(&"changed")  # perf-lint: allow dynamic_call gs-sim is reached by name
-	for id in ids:
-		if _arsenals.has(id):
-			_take(id, _arsenals[id])
+	var left: PackedInt64Array = world.call(&"write_back", _arsenals, defs.defs, defs.pools, self, rig_in)  # perf-lint: allow dynamic_call gs-sim is reached by name
+	for id in left:
+		_say_once("a native turn left player %d with a weapon the catalogue cannot make: the script's weapons stand" % id)  # perf-lint: allow string_build only for a turn that failed
+		lane_stale(id)
 	# A weapon with its own script is simulated there after the turn, and its state is not watched.
-	var left: PackedInt64Array = world.call(&"scripted")  # perf-lint: allow dynamic_call gs-sim is reached by name
-	for i in range(0, left.size(), 2):
-		lane_stale(left[i])
+	var scripted: PackedInt64Array = world.call(&"scripted")  # perf-lint: allow dynamic_call gs-sim is reached by name
+	for i in range(0, scripted.size(), 2):
+		lane_stale(scripted[i])
 
 
 ## Raises the signals the arsenals would have raised during the turn, in the order things happened.
+# native-twin: GSSimWorld.raise_events
 func raise_events() -> void:
-	var rows: PackedFloat64Array = world.call(&"events")  # perf-lint: allow dynamic_call gs-sim is reached by name
-	for at in range(0, rows.size(), EVENT):
-		var arsenal: GSWeaponArsenal = _arsenals.get(int(rows[at]))
-		if arsenal == null:
-			continue
-		var a := int(rows[at + 2])
-		var b := int(rows[at + 3])
-		match int(rows[at + 1]):
-			0: arsenal.dry_used.emit(a)  # perf-lint: allow emit_in_loop one signal per thing that happened; most ticks none
-			1: arsenal.reload_started.emit(a)  # perf-lint: allow emit_in_loop one signal per thing that happened; most ticks none
-			2: arsenal.reload_finished.emit(a, b)  # perf-lint: allow emit_in_loop one signal per thing that happened; most ticks none
-			3: arsenal.charge_full.emit(a)  # perf-lint: allow emit_in_loop one signal per thing that happened; most ticks none
-			4: arsenal.switched.emit(a, b)  # perf-lint: allow emit_in_loop one signal per thing that happened; most ticks none
-			5: arsenal.fire_mode_changed.emit(a, b)  # perf-lint: allow emit_in_loop one signal per thing that happened; most ticks none
-			6: arsenal.ammo_changed.emit(defs.pools[a], b)  # perf-lint: allow emit_in_loop one signal per thing that happened; most ticks none
-			7: arsenal.carried_changed.emit()  # perf-lint: allow emit_in_loop one signal per thing that happened; most ticks none
+	world.call(&"raise_events", _arsenals, defs.pools)  # perf-lint: allow dynamic_call gs-sim is reached by name
 
 
 ## What was fired in the last turns as the outcomes [method GSWeaponArsenal.simulate] returns, `into[id]`, and the row
@@ -451,80 +420,8 @@ func _send_spread(arsenal: GSWeaponArsenal) -> void:
 
 # --- Back ------------------------------------------------------------------------------------------------------------
 
-func _take(id: int, arsenal: GSWeaponArsenal) -> void:
-	if not is_instance_valid(arsenal):
-		return
-	var held: PackedFloat64Array = world.call(&"held", id)  # perf-lint: allow dynamic_call gs-sim is reached by name
-	var pools: PackedInt64Array = world.call(&"pools", id)  # perf-lint: allow dynamic_call gs-sim is reached by name
-	var clocks: PackedFloat64Array = world.call(&"clocks", id)  # perf-lint: allow dynamic_call gs-sim is reached by name
-	if clocks.size() < CLOCKS:
-		return
-	arsenal._revision_box[1] = false
-	if not _held_same(held, arsenal) and not _rebuild(held, arsenal):
-		_say_once("a native turn left player %d with a weapon the catalogue cannot make: the script's weapons stand" % id)  # perf-lint: allow string_build only for an arsenal a turn changed
-		_stale[id] = true
-		return
-	for i in pools.size() >> 1:
-		if i >= defs.pools.size():
-			break
-		if arsenal._ammo.cap(defs.pools[i]) != pools[i * 2 + 1]:
-			arsenal._ammo.set_cap(defs.pools[i], pools[i * 2 + 1])
-		if arsenal._ammo.count(defs.pools[i]) != pools[i * 2]:
-			arsenal._ammo.set_count(defs.pools[i], pools[i * 2])
-	_take_clocks(clocks, arsenal)
-	if rig_in.is_valid():
-		rig_in.call(id, clocks)  # perf-lint: allow dynamic_call only for an arsenal a turn changed
-	_watch(id, arsenal)
-
-
-func _take_clocks(c: PackedFloat64Array, a: GSWeaponArsenal) -> void:
-	a._next_use_tick = int(c[2])
-	a._use_index = int(c[3])
-	a._switch_to = int(c[4])
-	a._holstering = c[6] != 0.0
-	a._charge_announced = c[11] != 0.0
-	a._previous = int(c[1])
-	a._burst_left = int(c[9])
-	a._charge_started = int(c[10])
-	a._held_ticks = int(c[12])
-	a._buffer_until = int(c[13])
-	if a._switch_done_tick != int(c[5]):
-		a._switch_done_tick = int(c[5])
-	if a._reload_done_tick != int(c[8]):
-		a._reload_done_tick = int(c[8])
-	if a._reloading != (c[7] != 0.0):
-		a._reloading = c[7] != 0.0
-	if a._current != int(c[0]):
-		a._current = int(c[0])
-
-
-## Writes the rows into the weapons already there. False when a turn moved, added or dropped one.
-func _held_same(rows: PackedFloat64Array, arsenal: GSWeaponArsenal) -> bool:
-	var pieces: Array[GSWeaponSlot] = []  # perf-lint: allow alloc only for an arsenal a turn changed
-	var shelved: Dictionary[int, int] = {}  # perf-lint: allow alloc only for an arsenal a turn changed
-	var total := arsenal._slots.size()
-	for list: Array in arsenal._shelf.values():
-		total += list.size()
-	if total * HELD != rows.size():
-		return false
-	for at in range(0, rows.size(), HELD):
-		var number := int(rows[at])
-		var slot: GSWeaponSlot = null
-		if rows[at + 1] == 0.0:
-			slot = arsenal._slots.get(number)
-		else:
-			var list: Array = arsenal._shelf.get(number, [])  # perf-lint: allow all only for an arsenal a turn changed
-			var nth: int = shelved.get(number, 0)
-			shelved[number] = nth + 1
-			slot = list[nth] if nth < list.size() else null
-		if slot == null or defs.index_by_def.get(slot.def, -1) != int(rows[at + 2]):
-			return false
-		pieces.append(slot)
-	for i in pieces.size():
-		_piece_from(rows, i * HELD, pieces[i])
-	return true
-
-
+## The world's write_back asks for this when a turn moved, added or dropped a weapon: lays the weapons of
+## [param arsenal] out as [param rows] ([constant HELD] each) say; false when the catalogue cannot make one. The world fills in their numbers.
 func _rebuild(rows: PackedFloat64Array, arsenal: GSWeaponArsenal) -> bool:
 	var spare: Array[GSWeaponSlot] = []  # perf-lint: allow alloc only when a turn moved a weapon
 	spare.assign(arsenal._slots.values())
@@ -547,7 +444,6 @@ func _rebuild(rows: PackedFloat64Array, arsenal: GSWeaponArsenal) -> bool:
 				return false
 			piece = GSWeaponSlot.make(def, made.value)
 			piece.revision_box = arsenal._revision_box
-		_piece_from(rows, at, piece)
 		var number := int(rows[at])
 		if rows[at + 1] == 0.0:
 			slots[number] = piece
@@ -557,24 +453,6 @@ func _rebuild(rows: PackedFloat64Array, arsenal: GSWeaponArsenal) -> bool:
 	arsenal._shelf = shelf
 	arsenal._bump_revision()
 	return true
-
-
-func _piece_from(rows: PackedFloat64Array, at: int, slot: GSWeaponSlot) -> void:
-	if slot.magazine != int(rows[at + 3]):
-		slot.magazine = int(rows[at + 3])
-	if slot.fire_mode_index != int(rows[at + 4]):
-		slot.fire_mode_index = int(rows[at + 4])
-	if slot.behaviour == null:
-		return
-	var state: Dictionary = slot.behaviour.state  # perf-lint: allow untyped_array only for an arsenal a turn changed
-	for k in STATE_KEYS.size():
-		var value := rows[at + 5 + k]
-		if is_nan(value):
-			state.erase(STATE_KEYS[k])
-		elif STATE_KEYS[k] in STATE_INTS:
-			state[STATE_KEYS[k]] = int(value)
-		else:
-			state[STATE_KEYS[k]] = value
 
 
 func _say_once(text: String) -> void:
