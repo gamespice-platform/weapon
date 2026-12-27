@@ -41,7 +41,7 @@ var tick_rate: int = 64
 
 var _next_id: int = 1
 var _ids: PackedInt32Array = []
-var _owners: PackedInt32Array = []
+var _owners: PackedInt64Array = []
 var _lags: PackedFloat32Array = []
 var _pos: PackedVector3Array = []
 var _vel: PackedVector3Array = []

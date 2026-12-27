@@ -128,6 +128,15 @@ func _test_bullets() -> void:
 	for t in range(0, 40):
 		bullets.step(300.0 + t)
 	_check(expired.n >= 1 and bullets.count() == 0, "past max range it expires")
+	var big := (1 << 40) + 7
+	var seen := {"cast": 0, "hit": 0}
+	bullets.cast_fn = func(_f: Vector3, to: Vector3, o: int) -> Dictionary:
+		seen.cast = o
+		return {"position": to}
+	bullets.hit.connect(func(_id: int, o: int, _i: Dictionary, _d: float, _m: float, _b: GSWeaponBallistics) -> void: seen.hit = o)
+	bullets.spawn(big, Vector3.ZERO, Vector3(0, 0, -1), b)
+	bullets.step(400.0)
+	_check(seen.cast == big and seen.hit == big, "a 64-bit owner id is not truncated", str(seen))
 	var many := 0
 	rules.set_cvar("sv_ballistics_velocity", "1")
 	for i in 400:
