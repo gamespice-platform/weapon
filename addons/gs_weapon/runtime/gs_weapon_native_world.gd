@@ -439,7 +439,7 @@ func _rebuild(rows: PackedFloat64Array, arsenal: GSWeaponArsenal) -> bool:
 		if piece != null:
 			spare.erase(piece)
 		else:
-			var made: GSResult = arsenal.catalogue.instantiate(def.id, arsenal)
+			var made: GSResult = arsenal.catalogue.instantiate(def.id, arsenal, def)
 			if not made.ok:
 				return false
 			piece = GSWeaponSlot.make(def, made.value)

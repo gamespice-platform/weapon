@@ -314,12 +314,13 @@ func _apply_fitting(s: GSWeaponSlot, fitting: GSWeaponFitting) -> GSResult:
 	var res := attachments.apply(base, fitting)
 	if not res.ok:
 		return res
+	# Only another behaviour is built anew: the same one keeps its state, so a refit does not cool a hot gun.
+	if s.def.behaviour_path != (res.value as GSWeaponDef).behaviour_path:
+		s.behaviour = catalogue.instantiate(s.id(), self, res.value).value_or(s.behaviour)
 	s.def = res.value
-	if s.behaviour != null:
-		s.behaviour.def = s.def  ## The behaviour fires with the fitted numbers, not the ones it was set up with.
+	s.behaviour.def = s.def
 	s.fitting = null if fitting.is_empty() else fitting.duplicate_fitting()
-	if s.def.uses_magazine():
-		s.magazine = mini(s.magazine, s.def.magazine)
+	s.magazine = mini(s.magazine, s.def.magazine)
 	carried_changed.emit()
 	return GSResult.success(s)
 

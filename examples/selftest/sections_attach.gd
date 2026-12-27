@@ -10,6 +10,7 @@ func _test_attach() -> void:
 	_test_attach_parity()
 	_test_attach_loadout()
 	_test_attach_menu()
+	_test_attach_behaviour()
 
 
 ## The shared catalogue plus a slot-limited long scope that blocks the side rail and a laser for that rail.
@@ -198,6 +199,33 @@ func _test_attach_request() -> void:
 	_check(a.fitting_at(1).is_empty(), "and nothing was fitted by a refusal")
 	_check((parsed.value as GSWeaponAttachRequest).apply(a, owned).ok and a.fitting_at(1).key() == "side=laser", "an owned one is fitted")
 	_check(GSWeaponAttachRequest.make(1, &"side").apply(a, none_owned).ok and a.fitting_at(1).is_empty(), "taking off needs no item")
+	_drop(a)
+	_done()
+
+
+class Thrower extends GSWeaponAttachment:
+	func apply_to(def: GSWeaponDef) -> GSResult:
+		def.behaviour_path = "res://addons/gs_weapon/behaviour/gs_weapon_projectile.gd"
+		return super.apply_to(def)
+
+
+## An attachment that names another behaviour gets it built; any other leaves the gun its own, with the state it holds.
+func _test_attach_behaviour() -> void:
+	_section("attachments and the behaviour")
+	var cat := GSWeaponCatalogue.new()
+	cat.add(_attach_rifle())
+	var a := _arsenal(cat)
+	a.give(&"rifle")
+	a.attachments = _attach_rules_catalogue()
+	var thrower := Thrower.new()
+	thrower.id = &"thrower"
+	thrower.mount = &"side"
+	a.attachments.add(thrower)
+	var s := a.weapons_in(1)[0]
+	var own := s.behaviour
+	_check(GSWeaponAttachRequest.make(1, &"side", &"laser").apply(a).ok and s.behaviour == own and own.def == s.def, "numbers alone keep the behaviour")
+	_check(GSWeaponAttachRequest.make(1, &"side", &"thrower").apply(a).ok and s.behaviour is GSWeaponProjectile and s.behaviour.def == s.def, "another behaviour is built with the fitted definition")
+	_check(GSWeaponAttachRequest.make(1, &"side").apply(a).ok and s.behaviour is GSWeaponHitscan, "taking it off brings the gun's own back")
 	_drop(a)
 	_done()
 
