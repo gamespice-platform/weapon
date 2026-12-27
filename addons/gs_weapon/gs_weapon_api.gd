@@ -160,11 +160,11 @@ extends RefCounted
 ## 103: [GSWeaponKnives] flies, bounces, hands over and draws its knives in gs-sim's [code]GSSimKnives[/code] only (gs-sim API 199);
 ## the script twin is gone, with GSWeaponKnifePose's `basis_along` and `nearest_part`. Without the library an error says so and
 ## [method GSWeaponKnives.throw] returns 0. No pack or game named what went, so OLDEST stays 1.
-## 104: [GSWeaponBullets] keeps and flies its bullets in gs-sim's [code]GSSimBullets[/code] only (gs-sim API 203); the script flight and
+## 104: [GSWeaponBullets] keeps and flies its bullets in gs-sim's [code]GSSimBullets[/code] only (gs-sim API 205); the script flight and
 ## its [code]native_flight[/code] switch are gone. Without the library a warning says so and simulated weapons stay hitscan. Only a
 ## tool set what went, by name, so OLDEST stays 1.
-## 105: gs-sim's `GSSimWorld` writes every turn back and emits the arsenals' signals itself (gs-sim API 203); the script write-back of
+## 105: gs-sim's `GSSimWorld` writes every turn back and emits the arsenals' signals itself (gs-sim API 205); the script write-back of
 ## `runtime/gs_weapon_native_world.gd` and its `native_back` switch are gone. An older gs-sim leaves the turns to the arsenal's
-## script. [method GSWeaponDrops.positions_of] is native too, so the drops need API 203. No pack or game named what went, so OLDEST stays 1.
+## script. [method GSWeaponDrops.positions_of] is native too, so the drops need API 205. No pack or game named what went, so OLDEST stays 1.
 const LEVEL := 105
 const OLDEST := 1

@@ -20,7 +20,7 @@ var enabled: bool = false:
 		enabled = value
 		if value and not can_fly and not _told:
 			_told = true
-			push_warning("GameSpice Weapon: simulated bullets need the GameSpice Sim library, API 203 or newer; shots stay hitscan.")
+			push_warning("GameSpice Weapon: simulated bullets need the GameSpice Sim library, API 205 or newer; shots stay hitscan.")
 var velocity: float = 1.0
 var drop: float = 1.0
 var drag: float = 1.0
@@ -29,7 +29,7 @@ var reach: float = 1.0
 var wind: float = 1.0
 var max_bullets: float = 512.0
 
-## Whether GameSpice Sim's bullets are loaded (gs-sim API 203).
+## Whether GameSpice Sim's bullets are loaded (gs-sim API 205).
 static var can_fly: bool = ClassDB.class_exists(&"GSSimBullets")
 static var _told := false
 
