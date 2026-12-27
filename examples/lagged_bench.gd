@@ -2,7 +2,7 @@ extends "selftest/sections_ballistics.gd"
 
 ## Micro-benchmark of an online server's bullets: 64 in the air among 64 walking bodies, every one fired with lag, so
 ## each asks for the rewound world. Prints microseconds per tick for a server that gives no `rewound_bounds_fn` (every
-## bullet in script), one that does, and one with no lag at all. The rewind here only moves bodies; a game's costs more.
+## bullet cast), one that does, and one with no lag at all. The rewind here only moves bodies; a game's costs more.
 ## Run: godot --headless --path . res://examples/lagged_bench.tscn -- --ticks=600
 
 const BODIES := 64
@@ -22,7 +22,7 @@ func _run() -> void:
 			ticks = int(arg.substr(8))
 	# Twice over, so an order effect shows.
 	for _round in 2:
-		for mode: String in ["lagged, script", "lagged, bounds", "no lag"]:
+		for mode: String in ["lagged, cast", "lagged, bounds", "no lag"]:
 			await _measure(mode, ticks)
 	get_tree().quit(0)
 

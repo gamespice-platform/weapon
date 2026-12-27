@@ -1,8 +1,8 @@
 extends "sections_ballistics.gd"
 
-## Bullets flown by GameSpice Sim against the same ones in script.
+## Bullets GameSpice Sim flies clear against the same ones cast by the game. Without the library none fly at all.
 
-## Tracer sizes, wind, the rewound bounds and a client's mirrors, each flown by script and by GameSpice Sim.
+## Tracer sizes, wind, the rewound bounds and a client's mirrors, each cast every tick and flown clear.
 func _test_bullet_air() -> void:
 	_test_bullet_wind()
 	_test_bullet_rewound()
@@ -10,9 +10,13 @@ func _test_bullet_air() -> void:
 	_test_tracer_size()
 
 
-## Two bridges over one physics world and one crowd, one flying natively, must raise the same signals and hold the same rows.
+## Two bridges over one physics world and one crowd, one of them casting every bullet, must raise the same signals and hold the same rows.
 func _test_bullet_native() -> void:
-	_section("native bullets fly as the script's do")
+	_section("bullets flown clear fly as the cast ones do")
+	if _waived(GSWeaponBullets.NATIVE_CLASS):
+		_skipped += 4
+		_done()
+		return
 	var manager := _bullet_manager()
 	var crowd: Array[Node3D] = []
 	for i in 6:
@@ -22,19 +26,18 @@ func _test_bullet_native() -> void:
 			if c is GSHitboxSet:
 				c.register_with(manager, 2 + i)
 		crowd.append(body)
-	var was := GSWeaponBullets.native_flight
 	var logs: Array[Array] = [[], []]
 	var rows: Array[Array] = [[], []]
 	var pair: Array[GSWeaponBullets] = []
 	for k in 2:
-		GSWeaponBullets.native_flight = k == 1
 		var bullets := _native_bullets(manager, logs[k])
+		if k == 0:
+			_cast_always(bullets)
 		for t in 60:
 			bullets.step(100.0 + t)
 			rows[k].append([bullets._ids, bullets._pos, bullets._vel, bullets._dist].duplicate(true))
 		pair.append(bullets)
-	GSWeaponBullets.native_flight = was
-	_check(pair[0].native_flown == 0 and (pair[1].native_flown > 0 or _waived(GSWeaponBullets.NATIVE_CLASS)), "gs-sim flies one of the two", "%d bullet ticks" % pair[1].native_flown)
+	_check(pair[0].native_flown == 0 and pair[1].native_flown > 0, "one of the two flies them clear", "%d bullet ticks" % pair[1].native_flown)
 	_check(rows[0] == rows[1], "every bullet is in the same place, to the bit, after every tick")
 	_check(logs[0] == logs[1], "the same hits, ends, tracers and rewinds in the same order", "%d and %d" % [logs[0].size(), logs[1].size()])
 	var kinds := {}
@@ -66,9 +69,13 @@ class WatchedTrace extends GSTracePhysics:
 		return [PackedVector3Array([AT]), PackedFloat64Array([RADIUS])] if told else []
 
 
-## An observer hears the same rays near what it watches when the rest fly natively, and all fly in script when it cannot say.
+## An observer hears the same rays near what it watches when the rest fly clear, and every bullet is cast when it cannot say.
 func _test_bullet_watched() -> void:
-	_section("an observed trace keeps the native flight when it says what it watches")
+	_section("an observed trace keeps the clear flight when it says what it watches")
+	if _waived(GSWeaponBullets.NATIVE_CLASS):
+		_skipped += 4
+		_done()
+		return
 	var trace := WatchedTrace.new()
 	trace.bind(get_viewport().find_world_3d())
 	var manager := GSCombatManager.new()
@@ -77,40 +84,35 @@ func _test_bullet_watched() -> void:
 	manager.rules = GSDamageRules.new()
 	manager.config = GSCombatConfig.new()
 	add_child(manager)
-	var was := GSWeaponBullets.native_flight
 	var logs: Array[Array] = [[], [], []]
 	var heard: Array[Array] = []
 	var flown: Array[int] = []
-	var counts := ClassDB.class_exists(&"GSSimCalls") and ClassDB.class_exists(&"GSSimBulletFlight")
-	if counts:
-		ClassDB.class_call_static(&"GSSimCalls", &"set_enabled", true)
 	for k in 3:
-		GSWeaponBullets.native_flight = k > 0
 		trace.told = k < 2
 		trace.heard = []
 		var bullets := _native_bullets(manager, logs[k])
-		if counts:
-			ClassDB.class_call_static(&"GSSimCalls", &"take")
+		if k == 0:
+			_cast_always(bullets)
 		for t in 60:
 			bullets.step(100.0 + t)
-		var calls: Dictionary = ClassDB.class_call_static(&"GSSimCalls", &"take") if counts else {}
-		flown.append(int(calls.get("GSSimBulletFlight.fly", 0)))
+		flown.append(bullets.native_flown)
 		heard.append(trace.heard)
 		bullets.get_parent().queue_free()
-	if counts:
-		ClassDB.class_call_static(&"GSSimCalls", &"set_enabled", false)
-	GSWeaponBullets.native_flight = was
 	_check(not heard[0].is_empty() and heard[0] == heard[1], "the observer hears the same rays, to the bit", "%d and %d" % [heard[0].size(), heard[1].size()])
 	_check(logs[0] == logs[1] and logs[0] == logs[2], "the same ends, tracers and rewinds")
-	_check(flown[0] == 0 and (flown[1] > 0 or OS.has_environment("CI")), "gs-sim flew them", str(flown))
+	_check(flown[0] == 0 and flown[1] > 0, "they flew clear", str(flown))
 	_check(flown[2] == 0, "and none for an observer the trace cannot answer for", str(flown))
 	manager.queue_free()
 	_done()
 
 
-## Wind pushes through drag alone, scaled by the rules, and the native flight agrees to the bit.
+## Wind pushes through drag alone, scaled by the rules, and the clear flight agrees to the bit.
 func _test_bullet_wind() -> void:
-	_section("wind pushes bullets, natively too")
+	_section("wind pushes bullets, flown clear too")
+	if _waived(GSWeaponBullets.NATIVE_CLASS):
+		_skipped += 6
+		_done()
+		return
 	var b := GSWeaponBallistics.new()
 	b.muzzle_velocity = 800.0
 	b.drag = 0.001
@@ -121,13 +123,13 @@ func _test_bullet_wind() -> void:
 	b.drag = 0.0
 	_check(GSWeaponTrajectory.drop_at(b, 400.0, side)["drift"] == 0.0, "no drag, no drift")
 	var manager := _bullet_manager()
-	var was := GSWeaponBullets.native_flight
 	var rows: Array[Array] = [[], [], [], []]
 	var logs: Array[Array] = [[], [], [], []]
 	var flown: Array[int] = []
 	for k in 4:
-		GSWeaponBullets.native_flight = k == 1
 		var bullets := _native_bullets(manager, logs[k])
+		if k != 1:
+			_cast_always(bullets)
 		bullets.wind = Vector3(9.0, 0.5, 3.0) if k < 3 else Vector3.ZERO
 		if k == 2:
 			bullets.rules.wind = 0.0
@@ -136,8 +138,7 @@ func _test_bullet_wind() -> void:
 			rows[k].append([bullets._ids, bullets._pos, bullets._vel, bullets._dist].duplicate(true))
 		flown.append(bullets.native_flown)
 		bullets.get_parent().queue_free()
-	GSWeaponBullets.native_flight = was
-	_check(flown[0] == 0 and (flown[1] > 0 or _waived(GSWeaponBullets.NATIVE_CLASS)), "gs-sim flies the windy ones", str(flown))
+	_check(flown[0] == 0 and flown[1] > 0, "the windy ones fly clear", str(flown))
 	_check(rows[0] == rows[1] and logs[0] == logs[1], "in the same places, to the bit")
 	_check(rows[0] != rows[3], "and the wind moved them")
 	_check(rows[2] == rows[3], "rules.wind 0 is calm")
@@ -145,15 +146,17 @@ func _test_bullet_wind() -> void:
 	_done()
 
 
-## Bullets with lag against a crowd that moves: the ones clear of it fly natively, and every hit stays where it was.
+## Bullets with lag against a crowd that moves: the ones clear of it fly uncast, and every hit stays where it was.
 func _test_bullet_rewound() -> void:
-	_section("lagged bullets fly natively where no rewind can put a body")
-	var was := GSWeaponBullets.native_flight
+	_section("lagged bullets fly clear where no rewind can put a body")
+	if _waived(GSWeaponBullets.NATIVE_CLASS):
+		_skipped += 5
+		_done()
+		return
 	var logs: Array[Array] = [[], [], []]
 	var rows: Array[Array] = [[], [], []]
 	var flown: Array[int] = []
 	for k in 3:
-		GSWeaponBullets.native_flight = k > 0
 		var manager := _bullet_manager()
 		var crowd: Array[Node3D] = []
 		for i in 6:
@@ -171,6 +174,8 @@ func _test_bullet_rewound() -> void:
 		manager.rewind_fn = place
 		manager.restore_fn = func() -> void: place.call(now[0])
 		var bullets := _native_bullets(manager, logs[k], 9.0)
+		if k == 0:
+			_cast_always(bullets)
 		if k == 1:
 			bullets.rewound_bounds_fn = func(oldest: float) -> Array:
 				var centres := PackedVector3Array()
@@ -190,20 +195,23 @@ func _test_bullet_rewound() -> void:
 		for body in crowd:
 			body.queue_free()
 		manager.queue_free()
-	GSWeaponBullets.native_flight = was
 	var told := logs[0].filter(func(row: Array) -> bool: return row[0] != "rewind")
 	var hits := told.filter(func(row: Array) -> bool: return row[0] == "hit").size()
 	_check(hits > 3, "the moving crowd is hit", str(hits))
 	_check(rows[0] == rows[1] and told == logs[1].filter(func(row: Array) -> bool: return row[0] != "rewind"), "same places, hits, ends and tracers, to the bit")
 	_check(rows[0] == rows[2] and logs[0] == logs[2], "and without the bounds nothing changes, rewinds included")
-	_check(flown[0] == 0 and flown[2] == 0, "a game that gives no bounds keeps its lagged bullets in script", str(flown))
-	_check(flown[1] > 0 or _waived(GSWeaponBullets.NATIVE_CLASS), "gs-sim flies the clear ones", str(flown))
+	_check(flown[0] == 0 and flown[2] == 0, "a game that gives no bounds has its lagged bullets cast", str(flown))
+	_check(flown[1] > 0, "the clear ones fly uncast", str(flown))
 	_done()
 
 
-## A client's mirror has a world and a cast but no rewind: lag it was given or not, gs-sim flies it.
+## A client's mirror has a world and a cast but no rewind: lag it was given or not, it flies clear.
 func _test_bullet_mirror() -> void:
-	_section("a client's mirror bullets fly natively")
+	_section("a client's mirror bullets fly clear")
+	if _waived(GSWeaponBullets.NATIVE_CLASS):
+		_skipped += 1
+		_done()
+		return
 	var manager := _bullet_manager()
 	var mirror := GSWeaponBullets.new()
 	mirror.rules = GSWeaponBallisticsRules.new()
@@ -218,7 +226,7 @@ func _test_bullet_mirror() -> void:
 	for i in 8:
 		var _id := mirror.spawn(1, Vector3(i, 1.0, 0.0), Vector3.FORWARD, b, 3.0 * (i % 2))
 	mirror.step(1.0)
-	_check(mirror.native_flown == 8 or _waived(GSWeaponBullets.NATIVE_CLASS), "all of them", str(mirror.native_flown))
+	_check(mirror.native_flown == 8, "all of them", str(mirror.native_flown))
 	mirror.queue_free()
 	manager.queue_free()
 	_done()
@@ -232,6 +240,12 @@ func _bullet_manager() -> GSCombatManager:
 	manager.config = GSCombatConfig.new()
 	add_child(manager)
 	return manager
+
+
+## Has every one of [param bullets] cast: a cast that is not the world's own may hit what the world does not know.
+func _cast_always(bullets: GSWeaponBullets) -> void:
+	var cast := bullets.cast_fn
+	bullets.cast_fn = func(from: Vector3, to: Vector3, owner: int) -> Dictionary: return cast.call(from, to, owner)
 
 
 ## A bridge's bullets with 80 in flight, a few of them lagged (all of them by up to [param lag] when given), and their

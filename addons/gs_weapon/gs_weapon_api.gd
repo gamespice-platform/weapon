@@ -160,5 +160,8 @@ extends RefCounted
 ## 103: [GSWeaponKnives] flies, bounces, hands over and draws its knives in gs-sim's [code]GSSimKnives[/code] only (gs-sim API 199);
 ## the script twin is gone, with GSWeaponKnifePose's `basis_along` and `nearest_part`. Without the library an error says so and
 ## [method GSWeaponKnives.throw] returns 0. No pack or game named what went, so OLDEST stays 1.
-const LEVEL := 103
+## 104: [GSWeaponBullets] keeps and flies its bullets in gs-sim's [code]GSSimBullets[/code] only (gs-sim API 201); the script flight and
+## its [code]native_flight[/code] switch are gone. Without the library a warning says so and simulated weapons stay hitscan. Only a
+## tool set what went, by name, so OLDEST stays 1.
+const LEVEL := 104
 const OLDEST := 1

@@ -73,6 +73,10 @@ func _test_ballistics() -> void:
 
 func _test_bullets() -> void:
 	_section("ballistic bullets and rules")
+	if _waived(GSWeaponBullets.NATIVE_CLASS):
+		_skipped += 19
+		_done()
+		return
 	var rules := GSWeaponBallisticsRules.new()
 	_check(not rules.enabled, "ballistics default OFF")
 	var b := GSWeaponBallistics.new()
@@ -200,6 +204,10 @@ func _test_tracer_streak() -> void:
 ## A followed bullet's own tracer size, and a plain gun's as before.
 func _test_tracer_size() -> void:
 	_section("a tracer takes its gun's width and length")
+	if _waived(GSWeaponBullets.NATIVE_CLASS):
+		_skipped += 9
+		_done()
+		return
 	var rules := GSWeaponBallisticsRules.new()
 	rules.enabled = true
 	var bullets := GSWeaponBullets.new()
@@ -265,7 +273,7 @@ func _test_hitscan_unchanged() -> void:
 	on.enabled = true
 	_check(_shot_text(on, 0.0) == base, "rules on, no velocity: identical shot")
 	var fast := _shot_text(on, 800.0)
-	_check(fast[1] and not base[1], "rules on and a velocity: the shot is deferred to a bullet")
+	_check((fast[1] or _waived(GSWeaponBullets.NATIVE_CLASS)) and not base[1], "rules on and a velocity: the shot is deferred to a bullet")
 	_check(fast[0] == base[0], "and is otherwise the same shot")
 	var recoil := GSWeaponRecoilRules.new()
 	_check(recoil is GSWeaponCvarRules and recoil.cvar_name(&"enabled") == "sv_recoil" and recoil.cvar_name(&"scale") == "sv_recoil_scale", "recoil rules keep their cvar names on the shared base")
@@ -338,6 +346,10 @@ func _bridge_lag(manager: GSCombatManager, bridge: GSWeaponBulletBridge, victim:
 
 func _test_bullet_bridge() -> void:
 	_section("bullet bridge against a real combat manager")
+	if _waived(GSWeaponBullets.NATIVE_CLASS):
+		_skipped += 13
+		_done()
+		return
 	var manager := GSCombatManager.new()
 	manager.register_service = false
 	manager.trace = GSTraceFlat.with_floor(0.0)
@@ -420,7 +432,7 @@ func _ammo_loaded_round() -> void:
 	((a.catalogue.get_def(&"rifle") as GSWeaponDef).tuning as GSWeaponBallistics).muzzle_velocity = 800.0
 	var o := a.simulate_tick(_cmd(true), _ctx(10), null)
 	var fired: GSShot = o.shots[0]
-	_check(fired.deferred and fired.get_meta(&"ammo", &"") == &"ap", "a simulated shot carries the loaded round")
+	_check(_waived(GSWeaponBullets.NATIVE_CLASS) or fired.deferred and fired.get_meta(&"ammo", &"") == &"ap", "a simulated shot carries the loaded round")
 	_drop(a)
 	var off := _arsenal()
 	off.give(&"rifle")
@@ -510,7 +522,14 @@ func _test_ammo_hitzones() -> void:
 	_ammo_profile_files()
 	_ammo_loaded_round()
 	_ammo_penetration()
+	if _waived(GSWeaponBullets.NATIVE_CLASS):
+		_skipped += 6
+	else:
+		_ammo_flights(types)
+	_done()
 
+
+func _ammo_flights(types: GSWeaponAmmoTypes) -> void:
 	var manager := GSCombatManager.new()
 	manager.register_service = false
 	manager.trace = GSTraceFlat.with_floor(0.0)
@@ -564,4 +583,4 @@ func _test_ammo_hitzones() -> void:
 	health.health = 100.0
 	var _unknown: int = fly.call(500, &"mystery")
 	_check(is_equal_approx(health.health, 90.0), "an unknown round id changes nothing", str(health.health))
-	_done()
+
