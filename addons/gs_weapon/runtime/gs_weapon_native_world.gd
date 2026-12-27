@@ -43,7 +43,7 @@ var seated: Callable = Callable()
 ## OWN_CLOCKS] on) filled in on the way over, and `(id: int, clocks: PackedFloat64Array)` handed back after a turn.
 var rig_out: Callable = Callable()
 var rig_in: Callable = Callable()
-## Whether the world itself writes a turn into the arsenals ([code]GSSimWorld.write_back[/code], gs-sim API 132). Off, or
+## Whether the world itself writes a turn into the arsenals ([code]GSSimWorld.write_back[/code], gs-sim API 133). Off, or
 ## with an older gs-sim, [method read_back] does.
 var native_back := true
 
@@ -55,7 +55,7 @@ var _stale: Dictionary[int, bool] = {}
 var _sent: Array[Dictionary] = []
 var _stamps := PackedInt64Array()
 var _types_sent := -1
-## Whether the world writes a turn into the arsenals itself (gs-sim API 132).
+## Whether the world writes a turn into the arsenals itself (gs-sim API 133).
 var _writes_back := false
 var _epoch := -1
 var _spread := PackedFloat64Array()
