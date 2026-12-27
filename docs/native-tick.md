@@ -24,7 +24,7 @@ A trace with a `ray_observer` keeps the clear flight by adding `watched_bounds()
 
 ## The rest tick
 
-`GSWeaponHitscan.rest_tick` skips the tick when there is nothing to recover (no bloom shedding, no motion settling, no spread factor moving) and the carrier is settled: a `tick` with the settled posture would change only the ticks since the last use, which `rest_tick` counts itself. A cone kept for a crosshair skips too when the steady skip holds its fixed point for the settled posture, since that tick would only show the kept cone. Anything else takes the normal tick.
+`GSWeaponHitscan.rest_tick` skips the tick when there is nothing to recover (no bloom shedding, no motion settling, no spread factor moving) and the carrier is settled: a `tick` with the settled posture would change only the ticks since the last use, which `rest_tick` counts itself. A cone kept for a crosshair never rests: gs-sim ticks it. Anything else takes the normal tick.
 
 ## A turn's results
 

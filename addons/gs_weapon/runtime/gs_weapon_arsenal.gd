@@ -310,7 +310,7 @@ func idle_tick() -> GSWeaponOutcome:
 			rested = behaviour.rest_tick(idle_still)
 		elif rest_kind == GSWeaponBehaviour.REST_FREE:
 			rested = true
-		elif rest_kind == GSWeaponBehaviour.REST_IF_STILL or rest_kind == GSWeaponBehaviour.REST_IF_STILL_CONE:
+		elif rest_kind == GSWeaponBehaviour.REST_IF_STILL:
 			# One motion read answers both the stillness and the posture (rest_tick then posture_for read it twice).
 			ctx = _posture_unless_still.call() as GSWeaponContext  # perf-lint: allow dynamic_call Callable.call, not a call by name; replaces idle_still's and idle_posture's on this path
 			posed = ctx != null
@@ -437,7 +437,7 @@ func cooling_lent() -> bool:
 
 func _loan_holds() -> bool:
 	return _lent != null and _lent._loan != null and _lent_epoch == _Epoch.value and _lent_revision == _revision_box[0] \
-			and GSWeaponBehaviour.idle_gate == 1
+			and GSWeaponBehaviour.idle_gate != 0
 
 
 ## The end of a cooling tick: past the cadence only a dry held AUTO or HOLD trigger cools ([method cooling_row_for]),

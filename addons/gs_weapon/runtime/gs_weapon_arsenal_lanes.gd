@@ -26,14 +26,9 @@ func _idle_rest(tick: int) -> bool:
 	if slot == null:
 		return false
 	# With a posture the behaviour need not look for one (GSWeaponBehaviour.idle_gate; 0 asks the plain way).
-	var gate := GSWeaponBehaviour.idle_gate
-	if gate == 0 or not idle_posture.is_valid():
+	if GSWeaponBehaviour.idle_gate == 0 or not idle_posture.is_valid():
 		return not slot.behaviour.tick_needs_context()
-	var needs := slot.behaviour.tick_needs_context_posed()
-	if gate == 2 and needs != slot.behaviour.tick_needs_context():
-		GSWeaponBehaviour.idle_gate_misses += 1
-		push_error("gs-weapon idle gate (%s): tick_needs_context_posed says %s, tick_needs_context the opposite" % [slot.def.id, needs])  # perf-lint: allow string_build verify mode, on a miss only
-	return not needs
+	return not slot.behaviour.tick_needs_context_posed()
 
 
 ## The buttons a cooling tick ([method cooling_row_for]) must not hold: each one would make [method simulate_tick] do
@@ -85,11 +80,6 @@ func cooling_row_for(command: GSWeaponCommand, previous: GSWeaponCommand, tick: 
 const LANE_NONE := 0
 const LANE_IDLE := 1
 const LANE_COOL := 2
-## Whether [method lane_for] asks GameSpice Sim's [code]GSSimWeaponLanes[/code] (API 79): 0 always the script, 1 the native
-## kernel when loaded and [member GSWeaponBehaviour.idle_gate] is 1, 2 both, counting each disagreement in [member lane_misses].
-static var native_lanes: int = 1
-## Disagreements [member native_lanes] 2 found since start: 0 unless [member lane_row] went stale unseen.
-static var lane_misses: int = 0
 const _LANES_CLASS := &"GSSimWeaponLanes"
 static var _lanes_native: Object = null
 static var _lanes_present: int = -1
@@ -105,10 +95,10 @@ static var _posed_by_script: Dictionary = {}  # perf-lint: allow untyped_array S
 
 ## Which lane [param command] takes this tick (API 79): [constant LANE_IDLE] when [method is_idle_for] says so, else
 ## [constant LANE_COOL] when [param cool_ok] and [method cooling_row_for] say so, else [constant LANE_NONE]. The same answer
-## as those two calls, read from [member lane_row] by GameSpice Sim's kernel when it is loaded (see [member native_lanes]).
+## as those two calls, read from [member lane_row] by GameSpice Sim's kernel. The script answers only what the kernel hands back: a behaviour
+## whose scripts override the needs methods or hear the release.
 func lane_for(command: GSWeaponCommand, previous: GSWeaponCommand, tick: int, sprinting: bool, blocks_fire: bool, cool_ok: bool) -> int:
-	var mode := native_lanes
-	if mode == 0 or GSWeaponBehaviour.idle_gate != 1 or not _lanes_ready():
+	if GSWeaponBehaviour.idle_gate == 0 or not _lanes_ready():
 		return _lane_script(command, previous, tick, sprinting, blocks_fire, cool_ok)
 	var rev := int(_revision_box[0])
 	if lane_row[LANE_SLOT_REV] != rev:
@@ -117,12 +107,6 @@ func lane_for(command: GSWeaponCommand, previous: GSWeaponCommand, tick: int, sp
 	var got: int = _lanes_native.lane(lane_row, rev, command.buttons, command.slot, prev_buttons, tick, sprinting, blocks_fire, cool_ok)
 	if got < 0:
 		return _lane_script(command, previous, tick, sprinting, blocks_fire, cool_ok)
-	if mode == 2:
-		var want := _lane_script(command, previous, tick, sprinting, blocks_fire, cool_ok)
-		if want != got:
-			lane_misses += 1
-			push_error("gs-weapon native lanes: kernel says %d, script %d (row %s)" % [got, want, lane_row])  # perf-lint: allow string_build verify mode, on a miss only
-			return want
 	return got
 
 

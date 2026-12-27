@@ -1,16 +1,13 @@
 extends "sections_accuracy.gd"
 
 ## The rest skip of an idle hitscan tick (GSWeaponArsenal.idle_still, GSWeaponBehaviour.rest_tick) must change nothing: the same random
-## command and posture stream through an arsenal with it and one without, full state compared (the first also runs GSWeaponHitscan's steady
-## skip, the second not); the last three modes keep the cone on, as FC does, and add flinches, in-place tuning edits and restored snapshots.
+## command and posture stream through an arsenal with it and one without, full state compared (the
+## second never skips); the last three modes keep the cone on, as FC does, and add flinches, in-place tuning edits and restored snapshots.
 
 const _MODES := ["plain", "rules", "rules_cone_off", "rules_edited", "explicit_still", "rules_hurt", "rules_tuning", "rules_restore"]
 const _CONE_MODES := ["rules", "rules_hurt", "rules_tuning", "rules_restore"]
 
-## On while sections_native runs the streams with GSWeaponHitscan.native_tick on the skipping arsenal (index 0); off,
-## both arsenals take the GDScript tick.
-var _rest_native := false
-## With [member _rest_native]: the first arsenal's idle ticks go through [method GSWeaponArsenal.idle_tick_row].
+## The first arsenal's idle ticks go through [method GSWeaponArsenal.idle_tick_row].
 var _rest_row := false
 ## The rest streams' arsenal 0 joins its idle ticks to gs-sim's GSSimWeaponIdleBatch (API 57) when this holds one.
 var _rest_batch: Object = null
@@ -93,7 +90,6 @@ func _test_idle_rest_skip() -> void:
 	_section("an idle tick at rest is skipped without changing anything")
 
 	var skipped_total := 0
-	var steady_total := 0
 	var all_same := true
 	var spread_same := true
 	var detail := ""
@@ -101,7 +97,6 @@ func _test_idle_rest_skip() -> void:
 	for mode: String in _MODES:
 		var res := _rest_stream(mode)
 		skipped_total += int(res["skipped"])
-		steady_total += int(res["steady"])
 		if not res["same"]:
 			all_same = false
 		if not res["spread_same"]:
@@ -114,7 +109,6 @@ func _test_idle_rest_skip() -> void:
 	_check(all_same, "outcomes, snapshots and behaviour state agree on every tick of every stream", detail)
 	_check(spread_same, "and so does the crosshair cone", detail)
 	_check(skipped_total > 1000, "the skip took over a thousand ticks in all", str(skipped_total))
-	_check(steady_total > 1000, "the steady skip took over a thousand ticks in all", str(steady_total))
 
 	# A settled posture is the only one that skips: a walking carrier is asked about and refused.
 	var cat2 := _catalogue()
@@ -252,7 +246,7 @@ func _rest_stream(mode: String) -> Dictionary:
 	rng.seed = 5150 + _MODES.find(mode)
 	var roll := {"posture": 0, "posture_left": 0, "command_left": 0, "buttons": 0, "slot": 0}
 	var previous: GSWeaponCommand = null
-	var res := {"skipped": 0, "steady": 0, "same": true, "spread_same": true, "detail": ""}
+	var res := {"skipped": 0, "same": true, "spread_same": true, "detail": ""}
 	st["saved"] = [{}, {}]
 	var rifle := cat.get_def(&"rifle").tuning as GSWeaponBallistics
 	if mode in ["rules_hurt", "rules_tuning", "rules_restore"]:
@@ -274,7 +268,6 @@ func _rest_stream(mode: String) -> Dictionary:
 		var states: Array = rows[1]
 		var spreads: Array = rows[2]
 
-		GSWeaponHitscan.steady_skip = true
 		previous = GSWeaponCommand.new()
 		previous.buttons = roll["buttons"]
 		previous.slot = roll["slot"]
@@ -289,18 +282,14 @@ func _rest_stream(mode: String) -> Dictionary:
 			res["detail"] = "%s tick %d spread %s" % [mode, tick, spreads]
 
 	GSWeaponArsenal.phase_timers = timers
-	# A kept cone skips too, through the steady skip's fixed point for the settled posture. The native tick keeps no
-	# fixed point, so a native cone carrier takes every tick.
+	# A cone kept for a crosshair takes every tick: it never rests.
 	if _rest_short_gaps:
 		pass  # This round only counts releases and compares; the usual round made the per-stream checks.
-	elif _rest_native and mode in _CONE_MODES:
-		_check(int(res["skipped"]) == 0, "%s native: a kept cone takes every tick, no rest skip" % mode, str(res["skipped"]))
-		_check(int(res["steady"]) == 0, "%s native: and no steady skip" % mode, str(res["steady"]))
+	elif mode in _CONE_MODES:
+		_check(int(res["skipped"]) == 0, "%s: a kept cone takes every tick, no rest skip" % mode, str(res["skipped"]))
 	elif _rest_batch == null:
 		# A batched rest is one native call with no phase clock to count it; the batch section counts its own entries.
 		_check(int(res["skipped"]) > 300, "%s: the skip ran for much of the stream" % mode, str(res["skipped"]))
-		if mode in _CONE_MODES:
-			_check(int(res["steady"]) > 300, "%s: the steady skip ran for much of the stream" % mode, str(res["steady"]))
 	for node in st["arsenals"] + st["players"] + st["controllers"]:
 		_drop(node)
 	return res
@@ -360,7 +349,7 @@ func _rest_edit(mode: String, tick: int, rng: RandomNumberGenerator, st: Diction
 				3: rifle.spread_hip = rng.randf_range(0.0, 2.0)
 
 
-## One tick of both arsenals; returns [results, states, spreads] and counts skipped and steady ticks into [param res].
+## One tick of both arsenals; returns [results, states, spreads] and counts skipped ticks into [param res].
 func _rest_pair_tick(mode: String, tick: int, st: Dictionary, roll: Dictionary, previous: GSWeaponCommand, res: Dictionary) -> Array:
 	var results: Array = []
 	var states: Array = []
@@ -368,8 +357,6 @@ func _rest_pair_tick(mode: String, tick: int, st: Dictionary, roll: Dictionary, 
 	var saved: Array = st["saved"]
 	for i in range(2):
 		var a: GSWeaponArsenal = st["arsenals"][i]
-		GSWeaponHitscan.steady_skip = i == 0
-		GSWeaponHitscan.native_tick = _rest_native and i == 0
 		if mode == "rules_restore":
 			if tick % 211 == 100:
 				saved[i] = a.snapshot()
@@ -380,7 +367,6 @@ func _rest_pair_tick(mode: String, tick: int, st: Dictionary, roll: Dictionary, 
 		cmd.buttons = roll["buttons"]
 		cmd.slot = roll["slot"]
 		var out: GSWeaponOutcome
-		var was_steady: bool = a.current() != null and a.current().behaviour.get("_steady") == true
 		var hit := _rest_ctx(st["players"][i], tick)
 		hit.hurt_tick = st["hurt"][0]
 		_lane_probe(a, cmd, previous, tick, hit)
@@ -401,8 +387,6 @@ func _rest_pair_tick(mode: String, tick: int, st: Dictionary, roll: Dictionary, 
 			out = _rest_cool_tick(a, tick)
 		else:
 			out = a.simulate_tick(cmd, hit, previous)
-		if i == 0 and was_steady and a.current().behaviour.get("_steady") == true:
-			res["steady"] += 1
 		# A wide idle tick says nothing where the full tick says "Switching.".
 		var said := "" if GSWeaponArsenal.wide_lanes and out.refusal == "Switching." else out.refusal
 		results.append("%s|%s|%s" % [out.used, out.kind, said])

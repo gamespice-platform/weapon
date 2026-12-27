@@ -185,8 +185,6 @@ const REST_NO := 0
 const REST_IF_STILL := 1
 ## Skipped whatever the carrier does; nothing to take.
 const REST_FREE := 2
-## [constant REST_IF_STILL] with the crosshair cone kept, handed back to [method rest_take] so it need not ask again.
-const REST_IF_STILL_CONE := 3
 
 
 ## [method rest_tick] split at its question to the carrier, so the arsenal can ask for the posture and the stillness
@@ -196,7 +194,7 @@ func rest_ready() -> int:
 	return REST_UNSPLIT
 
 
-## The tick [method rest_ready] promised as [param ready] ([constant REST_IF_STILL] or [constant REST_IF_STILL_CONE]),
+## The tick [method rest_ready] promised as [param ready] ([constant REST_IF_STILL]),
 ## the carrier found still.
 func rest_take(_ready: int) -> void:
 	pass
@@ -219,10 +217,8 @@ func idle_row(_row: PackedFloat64Array, _rest: bool) -> int:
 
 ## How an idle arsenal ticks: 1 (default) hands the behaviour its rules, crosshair and rate ([method idle_row_framed],
 ## [method tick_needs_context_posed]) so cached rows that provably hold are reused; 0 takes the plain calls (same bits,
-## an A/B switch); 2 does both and counts each disagreement in [member idle_gate_misses] with an error.
+## an A/B switch).
 static var idle_gate: int = 1
-## Disagreements [member idle_gate] 2 found since start: 0 unless a cached row went stale unseen.
-static var idle_gate_misses: int = 0
 
 
 ## [method idle_row] handed what the arsenal already holds: its [param rules] ([member GSWeaponArsenal.spread_rules]),

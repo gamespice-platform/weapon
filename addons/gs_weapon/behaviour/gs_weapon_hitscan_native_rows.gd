@@ -1,5 +1,5 @@
-## The rows [GSWeaponHitscan] trades with gs-sim's [code]GSSimWeaponSpread[/code] (never named: ClassDB), and the idle
-## gate's verify mode. Preloaded by path (no class_name), so a pack that loads gs_weapon by path parses it too.
+## The rows [GSWeaponHitscan] trades with gs-sim's [code]GSSimWeaponSpread[/code] (never named: ClassDB).
+## Preloaded by path (no class_name), so a pack that loads gs_weapon by path parses it too.
 ## The hitscan is taken as [Object], never typed: naming its class here closes a parser cycle Godot 4.7 never frees.
 extends RefCounted
 
@@ -25,14 +25,6 @@ static func tuning_into(h: Object, b: GSWeaponBallistics, row: PackedFloat64Arra
 	row[13] = b.spread_flinch if b.spread_flinch >= 0.0 else h._pre_flinch
 	row[14] = b.bloom_crouch if b.bloom_crouch >= 0.0 else h._pre_crouch
 	row[15] = b.spread_aim if b.spread_aim >= 0.0 else h._pre_aim
-
-
-## Whether the GameSpice Sim extension is loaded at all (to tell a stale build from no gs-sim).
-static func gs_sim_loaded() -> bool:
-	for path in GDExtensionManager.get_loaded_extensions():
-		if path.get_file() == "gs_sim.gdextension":
-			return true
-	return false
 
 
 ## A tuning row of [code]set_tuning[/code]'s length (16), zeroed.
@@ -66,28 +58,6 @@ static func posture_into(ctx: GSWeaponContext, row: PackedFloat64Array) -> Packe
 	return row
 
 
-## Idle gate 2 on [param h]: what the arsenal handed in must be what idle_row reads, and a gate that [param held] must
-## leave [code]_native_ready[/code] nothing to send. A miss counts in [member GSWeaponBehaviour.idle_gate_misses].
-static func verify_gate(h: Object, held: bool, rules: GSWeaponSpreadRules, cone: bool, rate: int) -> void:
-	var read_rules: Object = h._rules_object()
-	var read_cone := read_rules != null and bool(h.arsenal.get(&"crosshair_cone"))
-	var miss := ""
-	if read_rules != rules or read_cone != cone or h.running_tick_rate() != rate:
-		miss = "the arsenal handed rules %s cone %s rate %d, idle_row reads %s %s %d" % [
-			rules, cone, rate, read_rules, read_cone, h.running_tick_rate()
-		]
-	elif held:
-		var before := _cache(h)
-		var b: GSWeaponBallistics = h._ballistics()
-		if b == null or not h._native_ready(b, read_rules, read_cone):
-			miss = "the gate held but the native rows are not ready"
-		elif _cache(h) != before:
-			miss = "the gate held but _native_ready re-sent a row: %s -> %s" % [before, _cache(h)]
-	if miss != "":
-		GSWeaponBehaviour.idle_gate_misses += 1
-		push_error("gs-weapon idle gate (%s): %s" % [h.def.id if h.def != null else &"", miss])
-
-
 ## The field agreements [method GSWeaponHitscan._tick_gate_holds] relies on, decided once at the end of a successful
 ## [method GSWeaponHitscan._native_ready]. They hold until the definition's _gate_revision, the hitscan's class
 ## recompute count or the ballistics' accuracy_revision moves, and a write to any of those fields moves one of them.
@@ -100,11 +70,3 @@ static func seal_gate(h: Object, b: GSWeaponBallistics) -> void:
 	)
 	h._gate_def_rev = d._gate_revision
 	h._gate_class_gen = h._class_gen
-
-
-static func _cache(h: Object) -> Array:
-	return [
-		h._native_b, h._native_b_rev, h._native_def, h._native_rate, h._native_interval, h._native_authored,
-		h._native_class, h._native_framed, h._native_rules, h._native_rules_rev, h._native_cone, h._native_frame_rate,
-		h._class_key_set, h._class_key, h._class_id, h._class,
-	]

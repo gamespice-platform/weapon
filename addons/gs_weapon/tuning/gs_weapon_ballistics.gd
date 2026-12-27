@@ -319,11 +319,6 @@ func accuracy(key: String, klass: String) -> float:
 	return GSWeaponAccuracyClass.preset(klass, key)
 
 
-## The cone half-angle while moving at a smoothed [param motion] (0 still, 1 at the reference speed).
-func spread_for_motion(motion: float, airborne: bool, crouched: bool) -> float:
-	return spread_for(clampf(motion, 0.0, 1.0) * spread_speed_ref, airborne, crouched)
-
-
 ## The cone half-angle for a carrier in this posture, before bloom.
 func spread_for(speed_now: float, airborne: bool, crouched: bool) -> float:
 	# Moving and airborne never beat standing still: a shotgun authored with a tighter

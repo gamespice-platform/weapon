@@ -42,25 +42,12 @@ var _shown: float = -1.0
 var _shown_stale: bool = false
 var _settled: GSWeaponContext = null
 
-## Off: every context tick computes the cone, for an A/B of the steady skip (see [method _steady_holds]); results agree.
-static var steady_skip: bool = true
 
-## On (the default) and GameSpice Sim's `weapon` module loaded: a context tick runs natively ([code]GSSimWeaponSpread[/code],
-## bit for bit this script's [method _tick], state written in place); off, or without GameSpice Sim, the script below runs.
-## Results agree to the bit, so it is only an A/B switch. Named through [ClassDB] only, so this parses without GameSpice Sim.
-static var native_tick: bool = true
-## The same for a use's recoil and pellets (gs-sim's recoil and scatter, [code]gs_weapon_hitscan_native_shot.gd[/code]).
-static var native_shot: bool = true
-## A use's cones, recoil, pellets and bloom in one gs-sim call ([code]fire[/code]) under [member native_shot]; false
-## makes the four calls it replaces.
-static var native_fire: bool = true
-const _NATIVE_CLASS := &"GSSimWeaponSpread"
+const _NO_POSTURE: PackedFloat64Array = []
 const _Rows := preload("gs_weapon_hitscan_native_rows.gd")
 const _Shot := preload("gs_weapon_hitscan_native_shot.gd")
 const _Renew := preload("gs_weapon_hitscan_renew.gd")
 const _Round := preload("gs_weapon_hitscan_round.gd")
-# -1 unknown, 0 absent, 1 present: whether GameSpice Sim registered the class, asked once a process.
-static var _native_present: int = -1
 
 # One native twin per behaviour, with the numbers it was last given and what they were made from: the ballistics
 # (object and accuracy_revision), the definition's tick fields, the class and the running rate for the tuning row; the
@@ -89,31 +76,7 @@ var _native_sent := _Rows.tuning_row()
 var _native_check := _Rows.tuning_row()
 # How many field writes left the sent row standing (the selftest proves the skip runs).
 var _native_kept: int = 0
-# -1 unknown, 0 no, 1 yes: whether the twin has `idle` (a GameSpice Sim older than it has only `tick`).
-var _native_idle: int = -1
 var _plain := -1  # 1 stock script, 0 subclass, -1 unknown (see _plain_hitscan)
-
-# The last context tick that was a fixed point: everything it read, and the cone it computed.
-var _steady: bool = false
-var _steady_b: GSWeaponBallistics = null
-var _steady_rules: GSWeaponSpreadRules = null
-var _steady_cone: bool = false
-var _steady_airborne: bool = false
-var _steady_crouched: bool = false
-var _steady_aiming: bool = false
-var _steady_sliding: bool = false
-var _steady_sprinting: bool = false
-var _steady_wall: bool = false
-var _steady_motion: float = 0.0
-var _steady_bloom: float = 0.0
-var _steady_write_now: bool = false
-var _steady_shown: float = 0.0
-var _steady_enabled: bool = false
-var _steady_scale: float = 1.0
-var _steady_max: float = 0.0
-var _steady_factor: float = 1.0
-var _steady_class: String = ""
-var _steady_tuning := PackedFloat64Array()
 
 
 func _ballistics() -> GSWeaponBallistics:
@@ -126,95 +89,26 @@ func _tick(ctx: GSWeaponContext) -> void:
 	var b := _ballistics()
 	if b == null:
 		return
-
 	if _shown_stale:
-		# A tick with a context overwrites the cone below; one without keeps it, so settle it before the state moves.
 		if ctx == null:
 			_refresh_shown(b)
 		else:
 			_shown_stale = false
-
-	# Read from the arsenal once a tick: the native check, the steady check, the factor, the cone and the tracking below
-	# all ask for the same rules.
-	var rules_object: GSWeaponSpreadRules = null
-	var cone := false
-	if ctx != null:
-		rules_object = _rules_object()
-		cone = rules_object != null and bool(arsenal.get(&"crosshair_cone"))
-		if native_tick and _native_ready(b, rules_object, cone):
-			# The whole of this tick, counting and shedding included. It keeps no fixed point: the next tick computes again.
-			_steady = false
-			_shown = _native.call(&"tick", state, _native_posture(ctx))
-			return
-
-	var since := mini(int(state.get(_SINCE, _NEVER)) + 1, _NEVER)
-	state[_SINCE] = since
-	var bloom := float(state.get(_BLOOM, 0.0))
-	if b.bloom > 0.0 and bloom > 0.0 and since >= _bloom_delay_of(b):
-		bloom = maxf(0.0, bloom - scaled_per_tick(b.bloom_recovery))
-		state[_BLOOM] = bloom
-
+	var rules_object := _rules_object()
+	if not _native_ready(b, rules_object, rules_object != null and bool(arsenal.get(&"crosshair_cone"))):
+		return
 	if ctx == null:
+		# No posture: gs-sim counts the tick and sheds bloom; the shown cone stays as it was.
+		_native.call(&"tick", state, _NO_POSTURE)  # perf-lint: allow dynamic_call optional native class, one call per tick
 		return
-
-	if steady_skip and _steady and _steady_holds(b, ctx, rules_object, cone):
-		_shown = _steady_shown
-		return
-
-	var target_motion := _motion_of(b, ctx)
-	var had_motion := state.has(_MOTION)
-	var held_motion := float(state.get(_MOTION, 0.0))
-	var motion := target_motion
-	if target_motion < held_motion:
-		var settle := _settle_ticks_of(b)
-		if settle > 0:
-			motion = maxf(target_motion, held_motion - 1.0 / float(settle))
-	# A still carrier leaves no key, so this tick's state equals the idle path's (which never sees a ctx).
-	if motion > 0.0:
-		state[_MOTION] = motion
-	else:
-		state.erase(_MOTION)
-
-	var rules := rules_object if rules_object != null and rules_object.enabled else null
-	var factor_still := true
-	var factor := 1.0
-	if rules != null:
-		var target := rules.target_factor(ctx)
-		var had_factor := state.has(_FACTOR)
-		var held := float(state.get(_FACTOR, 1.0))
-		factor = target if target >= held else maxf(target, held - rules.recovery_per_tick(running_tick_rate()))
-		state[_FACTOR] = factor
-		factor_still = had_factor and factor == held
-
-	# The values just written, not read back: _spread_with's motion max is this motion (never below the target, and
-	# no key only at 0), its factor and bloom the ones stored above.
-	_shown = _spread_at(b, ctx, rules, rules_object, motion, factor, bloom)
-	# Only state the idle path would also have: a still gun without rules keeps the cone out of it.
-	var write_now := cone or held_motion > 0.0 or motion > 0.0
-	var now_still := true
-	if write_now:
-		now_still = state.has(_NOW) and float(state[_NOW]) == _shown
-		state[_NOW] = _shown
-
-	# This tick left the state as it found it (only the ticks since the last use moved): keep what it read, so the next
-	# tick with the same inputs skips the work. A flinch fades with the tick, so a tick inside one is never a fixed point.
-	_steady = false
-	if steady_skip and factor_still and now_still and motion == held_motion and had_motion == (motion > 0.0) and not _flinching(ctx):
-		_steady_keep(b, ctx, rules_object, cone, motion)
+	_shown = _native.call(&"tick", state, _native_posture(ctx))  # perf-lint: allow dynamic_call optional native class, one call per tick
 
 
 ## Whether the native twin can run this context tick, its rows brought up to date first: GameSpice Sim loaded, and the
 ## tuning and frame rows accepted. When each row is re-sent: docs/native-tick.md#when-the-rows-are-re-sent.
 func _native_ready(b: GSWeaponBallistics, rules_object: GSWeaponSpreadRules, cone: bool) -> bool:
 	if _native == null:
-		if _native_present < 0:
-			_native_present = 1 if ClassDB.class_exists(_NATIVE_CLASS) else 0
-			if _native_present == 0 and _Rows.gs_sim_loaded():
-				# GameSpice Sim is there but predates its weapon module (a stale build): every tick falls back to script.
-				GSLog.warn("weapon.hitscan", "gs-sim is loaded without its weapon module, so the hitscan tick runs in GDScript; rebuild or update gs-sim", {"class": _NATIVE_CLASS})
-		if _native_present == 0:
-			return false
-		_native = ClassDB.instantiate(_NATIVE_CLASS)
+		_native = GSNativeHooks.make(&"GSSimWeaponSpread", "weapons have no bloom, cone growth or recoil")
 		if _native == null:
 			return false
 	_gate_ok = false
@@ -274,78 +168,6 @@ func _native_posture(ctx: GSWeaponContext) -> PackedFloat64Array:
 	return _Rows.posture_into(ctx, _native_row)
 
 
-## A context tick with the inputs of the kept fixed point: the same ballistics, rules and tuning, the same posture, a
-## state still at that point (motion, factor, bloom and the shown cone) and no flinch. Its [method _tick] would write the
-## values already there and compute the kept cone, so only the ticks since the last use (counted above) move.
-func _steady_holds(b: GSWeaponBallistics, ctx: GSWeaponContext, rules_object: GSWeaponSpreadRules, cone: bool) -> bool:
-	if b != _steady_b or rules_object != _steady_rules or cone != _steady_cone:
-		return false
-	if ctx.airborne != _steady_airborne or ctx.crouched != _steady_crouched or ctx.aiming != _steady_aiming:
-		return false
-	if ctx.sliding != _steady_sliding or ctx.sprinting != _steady_sprinting or ctx.wall_running != _steady_wall:
-		return false
-	if _motion_of(b, ctx) != _steady_motion or float(state.get(_MOTION, 0.0)) != _steady_motion:
-		return false
-	if state.has(_MOTION) != (_steady_motion > 0.0) or float(state.get(_BLOOM, 0.0)) != _steady_bloom:
-		return false
-	if _steady_write_now and not (state.has(_NOW) and float(state[_NOW]) == _steady_shown):
-		return false
-	if rules_object != null:
-		if rules_object.enabled != _steady_enabled or rules_object.scale != _steady_scale or rules_object.max_spread != _steady_max:
-			return false
-		if _steady_enabled:
-			if not state.has(_FACTOR) or float(state[_FACTOR]) != _steady_factor or rules_object.target_factor(ctx) != _steady_factor:
-				return false
-	if _flinching(ctx) or not _tuning_same(b):
-		return false
-	return _class_of(b) == _steady_class
-
-
-func _steady_keep(b: GSWeaponBallistics, ctx: GSWeaponContext, rules_object: GSWeaponSpreadRules, cone: bool, motion: float) -> void:
-	_steady = true
-	_steady_b = b
-	_steady_rules = rules_object
-	_steady_cone = cone
-	_steady_airborne = ctx.airborne
-	_steady_crouched = ctx.crouched
-	_steady_aiming = ctx.aiming
-	_steady_sliding = ctx.sliding
-	_steady_sprinting = ctx.sprinting
-	_steady_wall = ctx.wall_running
-	_steady_motion = motion
-	_steady_bloom = float(state.get(_BLOOM, 0.0))
-	_steady_write_now = cone or motion > 0.0
-	_steady_shown = _shown
-	_steady_enabled = rules_object != null and rules_object.enabled
-	_steady_scale = rules_object.scale if rules_object != null else 1.0
-	_steady_max = rules_object.max_spread if rules_object != null else 0.0
-	_steady_factor = float(state.get(_FACTOR, 1.0))
-	_steady_class = _class_of(b)
-	_steady_tuning = PackedFloat64Array([
-		b.spread, b.spread_moving, b.spread_speed_ref, b.spread_airborne, b.spread_crouched, b.bloom_max,
-		b.spread_hip, b.spread_slide, b.spread_sprint, b.spread_flinch, b.bloom_crouch, b.spread_aim,
-	])
-
-
-## Every ballistics number the cone reads, against the kept ones: a tuning edited in place (a console, a scaled aim) is seen.
-func _tuning_same(b: GSWeaponBallistics) -> bool:
-	var t := _steady_tuning
-	return (
-		t[0] == b.spread and t[1] == b.spread_moving and t[2] == b.spread_speed_ref and t[3] == b.spread_airborne
-		and t[4] == b.spread_crouched and t[5] == b.bloom_max and t[6] == b.spread_hip and t[7] == b.spread_slide
-		and t[8] == b.spread_sprint and t[9] == b.spread_flinch and t[10] == b.bloom_crouch and t[11] == b.spread_aim
-	)
-
-
-## Whether the flinch term of [method _spread_with] is above zero at this context's tick.
-func _flinching(ctx: GSWeaponContext) -> bool:
-	if ctx.hurt_tick < 0 or ctx.tick < ctx.hurt_tick:
-		return false
-	var running := running_tick_rate()
-	var rate := float(maxi(running, 1)) if running > 0 else 64.0
-	return 1.0 - float(ctx.tick - ctx.hurt_tick) / (GSWeaponAccuracyClass.FLINCH_SEC * rate) > 0.0
-
-
 ## A crosshair gets the cone the last tick computed, so it cannot disagree with the shot.
 func spread_now() -> float:
 	if _loan != null: _recall()
@@ -357,9 +179,11 @@ func spread_now() -> float:
 
 
 ## The cone the skipped rest ticks would have computed: the settled posture over today's state, rules and tuning.
+# native-twin: GSSimWeaponSpread.spread
 func _refresh_shown(b: GSWeaponBallistics) -> void:
 	_shown_stale = false
-	_shown = _spread_for(b, _settled_ctx())
+	if _native_spread_ready(b):
+		_shown = _native.call(&"spread", state, _native_posture(_settled_ctx()))  # perf-lint: allow dynamic_call optional native class, one call per tick
 
 
 ## A carrier that stands still on the ground, unhurt and not aiming: what [member GSWeaponArsenal.idle_still] stands for.
@@ -371,7 +195,7 @@ func _settled_ctx() -> GSWeaponContext:
 
 ## Nothing to recover (no bloom shedding, no motion settling, no spread factor moving) and a settled carrier: the
 ## tick would change only the ticks since the last use, which this counts, so the rest is skipped. A kept crosshair
-## cone skips too while the steady skip holds its fixed point; see docs/native-tick.md#the-rest-tick.
+## cone never rests (gs-sim ticks it); see docs/native-tick.md#the-rest-tick.
 func rest_tick(still: Callable) -> bool:
 	var ready := rest_ready()
 	if ready == REST_FREE:
@@ -383,7 +207,7 @@ func rest_tick(still: Callable) -> bool:
 
 
 ## [method rest_tick] before it asks the carrier (changes nothing): [constant GSWeaponBehaviour.REST_FREE] with no
-## ballistics, [constant GSWeaponBehaviour.REST_NO] with something to recover, else REST_IF_STILL(_CONE).
+## ballistics, [constant GSWeaponBehaviour.REST_NO] with something to recover, else REST_IF_STILL.
 func rest_ready() -> int:
 	var b := _ballistics()
 	if b == null:
@@ -392,10 +216,7 @@ func rest_ready() -> int:
 		return REST_NO
 	var rules_object := _rules_object()
 	if rules_object != null and bool(arsenal.get(&"crosshair_cone")):  # perf-lint: allow dynamic_call moved from rest_tick, once per rest tick
-		# _steady_holds checks the factor too. Asked before the carrier: a crouched or aiming fixed point fails it cheaply.
-		if not (steady_skip and _steady and _steady_holds(b, _settled_ctx(), rules_object, true)):
-			return REST_NO
-		return REST_IF_STILL_CONE
+		return REST_NO
 	if rules_object != null and rules_object.enabled:
 		if not state.has(_FACTOR) or float(state[_FACTOR]) != rules_object.target_factor(_settled_ctx()):
 			return REST_NO
@@ -403,76 +224,43 @@ func rest_ready() -> int:
 
 
 ## The rest tick [method rest_ready] allowed as [param ready], the carrier found still: counts it, keeps the shown cone.
-func rest_take(ready: int) -> void:
+func rest_take(_ready: int) -> void:
 	state[_SINCE] = mini(int(state.get(_SINCE, _NEVER)) + 1, _NEVER)
-	if ready == REST_IF_STILL_CONE:
-		# What _tick's steady path does with the settled posture after counting the tick (no bloom to shed, checked above).
-		_shown_stale = false
-		_shown = _steady_shown
-	else:
-		_shown_stale = true
+	_shown_stale = true
 
 
 ## [method GSWeaponBehaviour.idle_row] on the native twin: [method rest_tick] and [method _tick] with the row's posture,
 ## bit for bit, in one call. Declines (nothing changed) without GameSpice Sim, a refused row, a twin built before
-## `idle`, or a crosshair cone held at a steady fixed point (only the script's rest tick keeps that).
+## `idle`.
 func idle_row(row: PackedFloat64Array, rest: bool) -> int:
-	if not native_tick or _native_idle == 0:
-		return IDLE_ROW_DECLINED
 	var b := _ballistics()
 	if b == null:
 		return IDLE_ROW_DECLINED
 	var rules_object := _rules_object()
 	var cone := rules_object != null and bool(arsenal.get(&"crosshair_cone"))
-	if cone and _steady:
-		return IDLE_ROW_DECLINED
-	if not _native_ready(b, rules_object, cone):
-		return IDLE_ROW_DECLINED
-	if _native_idle < 0:
-		_native_idle = 1 if _native.has_method(&"idle") else 0
-		if _native_idle == 0:
-			return IDLE_ROW_DECLINED
-	return _native_idle_call(row, rest, cone)
+	return _native_idle_call(row, rest, cone) if _native_ready(b, rules_object, cone) else IDLE_ROW_DECLINED
 
 
 ## [method idle_row] with the arsenal's rules, crosshair and rate handed in. When all the native rows were made from is
 ## provably unchanged (def, ballistics and rules at the same revision, tick fields, class key, crosshair, rate),
 ## [method _native_ready] would send nothing, so the native call runs at once; else, or at idle_gate 0, [method idle_row].
 func idle_row_framed(row: PackedFloat64Array, rest: bool, rules: GSWeaponSpreadRules, crosshair: bool, rate: int) -> int:
-	if idle_gate == 0:
-		return idle_row(row, rest)
 	var cone := crosshair and rules != null
-	var held := _idle_gate_holds(rules, cone, rate)
-	if idle_gate == 2:
-		_Rows.verify_gate(self, held, rules, cone, rate)
-	if not held:
+	if idle_gate == 0 or not _tick_gate_holds(rules, cone, rate):
 		return idle_row(row, rest)
-	if cone and _steady:
-		return IDLE_ROW_DECLINED
 	return _native_idle_call(row, rest, cone)
-
-
-func _idle_gate_holds(rules: GSWeaponSpreadRules, cone: bool, rate: int) -> bool:
-	return _native_idle == 1 and _tick_gate_holds(rules, cone, rate)
 
 
 ## [method tick] handed the arsenal's rules, crosshair and rate: while [member GSWeaponBehaviour.idle_gate] is on and the
 ## cached native rows provably hold ([method _tick_gate_holds]), gs-sim's tick runs straight away, with no arsenal reads
-## and no row checks; state, shown cone and steady flag end as [method _tick]'s native path leaves them. Else [method tick].
+## and no row checks; state, and shown cone end as [method _tick]'s native path leaves them. Else [method tick].
 func tick_framed(ctx: GSWeaponContext, rules: GSWeaponSpreadRules, crosshair: bool, rate: int) -> void:
-	if _loan != null: _recall()
-	if ctx == null or not _plain_hitscan():
-		tick(ctx)
-		return
-	var cone := crosshair and rules != null
-	var held := _tick_gate_holds(rules, cone, rate)
-	if idle_gate == 2:
-		_Rows.verify_gate(self, held, rules, cone, rate)
-	if not held:
+	if _loan != null:
+		_recall()
+	if ctx == null or not _plain_hitscan() or not _tick_gate_holds(rules, crosshair and rules != null, rate):
 		tick(ctx)
 		return
 	_shown_stale = false
-	_steady = false
 	_shown = _native.call(&"tick", state, _native_posture(ctx))
 
 
@@ -492,7 +280,7 @@ func _plain_hitscan() -> bool:
 func _tick_gate_holds(rules: GSWeaponSpreadRules, cone: bool, rate: int) -> bool:
 	# _gate_ok holds the per-field agreements from _native_ready; a write to any of those fields moves
 	# def._gate_revision, the ballistics' accuracy_revision or _class_gen, so these few compares say the same.
-	if not _gate_ok or not native_tick or def != _native_def or rate != _native_rate:
+	if not _gate_ok or def != _native_def or rate != _native_rate:
 		return false
 	if def._gate_revision != _gate_def_rev or _native_b.accuracy_revision[0] != _native_b_rev or _class_gen != _gate_class_gen:
 		return false
@@ -502,7 +290,7 @@ func _tick_gate_holds(rules: GSWeaponSpreadRules, cone: bool, rate: int) -> bool
 
 
 func _native_idle_call(row: PackedFloat64Array, rest: bool, cone: bool) -> int:
-	# A cone kept for a crosshair rests only through the steady fixed point, which the native path never keeps.
+	# A cone kept for a crosshair never rests.
 	var shown: float = _native.call(&"idle", state, row, rest and not cone)
 	if shown == -1.0:
 		return IDLE_ROW_DECLINED
@@ -510,18 +298,12 @@ func _native_idle_call(row: PackedFloat64Array, rest: bool, cone: bool) -> int:
 	return IDLE_ROW_RESTED if shown == -2.0 else IDLE_ROW_TICKED
 
 
-## The twin [method idle_row_framed] would call straight away (gate 1 holding, no steady crosshair cone), else null.
+## The twin [method idle_row_framed] would call straight away (the gate holding), else null.
 ## A subclass may override the tick, so only the stock hitscan joins a batch.
 func idle_native(rules: GSWeaponSpreadRules, crosshair: bool, rate: int) -> Object:
-	# _tick_gate_holds inlined (one call less): this runs once per idle player per tick.
-	if idle_gate != 1 or _native_idle != 1 or not _gate_ok or not native_tick or def != _native_def or rate != _native_rate:
+	if idle_gate == 0 or not _tick_gate_holds(rules, crosshair and rules != null, rate):
 		return null
-	if def._gate_revision != _gate_def_rev or _native_b.accuracy_revision[0] != _native_b_rev or _class_gen != _gate_class_gen:
-		return null
-	var cone := crosshair and rules != null
-	if (cone and _steady) or rules != _native_rules or cone != _native_cone or (rules != null and rules.revision[0] != _native_rules_rev):
-		return null
-	return _native if (_plain == 1 if _plain >= 0 else _plain_hitscan()) else null
+	return _native if _plain_hitscan() else null
 
 
 func idle_native_took(shown: float) -> void:
@@ -529,7 +311,6 @@ func idle_native_took(shown: float) -> void:
 		_shown_stale = true
 		return
 	_shown_stale = false
-	_steady = false
 	_shown = shown
 
 
@@ -621,76 +402,13 @@ func _settle_ticks_of(b: GSWeaponBallistics) -> int:
 	return roundi(_pre_settle * float(rate))
 
 
-func _motion_of(b: GSWeaponBallistics, ctx: GSWeaponContext) -> float:
-	return clampf(ctx.speed / maxf(0.001, b.spread_speed_ref), 0.0, 1.0)
-
-
-func _cone_tracked() -> bool:
-	return _rules_object() != null and bool(arsenal.get(&"crosshair_cone"))
-
-
 func _rules_object() -> GSWeaponSpreadRules:
 	return arsenal.get(&"spread_rules") as GSWeaponSpreadRules if arsenal != null else null
 
 
-func _rules() -> GSWeaponSpreadRules:
-	var rules := _rules_object()
-	return rules if rules != null and rules.enabled else null
-
-
-## The cone for this context: posture, settling motion, hip, flinch and the server rules, plus bloom;
-## aiming then tightens the whole, and `sv_spread_scale` scales it.
-func _spread_for(b: GSWeaponBallistics, ctx: GSWeaponContext) -> float:
-	return _spread_with(b, ctx, _rules())
-
-
-## [method _spread_for] under [param rules] (null for none), for a caller that already holds them;
-## [param every] is [method _rules_object], enabled or not.
-func _spread_with(
-	b: GSWeaponBallistics, ctx: GSWeaponContext, rules: GSWeaponSpreadRules, every: GSWeaponSpreadRules = _rules_object()
-) -> float:
-	var motion := maxf(float(state.get(_MOTION, 0.0)), _motion_of(b, ctx))
-	return _spread_at(b, ctx, rules, every, motion, float(state.get(_FACTOR, 1.0)), float(state.get(_BLOOM, 0.0)))
-
-
-## [method _spread_with] with the state's motion, factor and bloom already read (a tick has them from its own writes).
-func _spread_at(
-	b: GSWeaponBallistics, ctx: GSWeaponContext, rules: GSWeaponSpreadRules, every: GSWeaponSpreadRules,
-	motion: float, factor: float, bloom_state: float
-) -> float:
-	# Each term is b.accuracy(key, class) without its by-name lookups (an idle moving carrier computes this every tick):
-	# the field when 0 or more, else the class preset _class_of keeps.
-	_class_of(b)
-	var out := b.spread_for_motion(motion, ctx.airborne, ctx.crouched)
-	if not ctx.aiming:
-		out += b.spread_hip if b.spread_hip >= 0.0 else _pre_hip
-	if ctx.sliding or ctx.wall_running:
-		out *= b.spread_slide if b.spread_slide >= 0.0 else _pre_slide
-	elif ctx.sprinting and not ctx.airborne:
-		out *= b.spread_sprint if b.spread_sprint >= 0.0 else _pre_sprint
-	if ctx.hurt_tick >= 0 and ctx.tick >= ctx.hurt_tick:
-		var running := running_tick_rate()
-		var rate := float(maxi(running, 1)) if running > 0 else 64.0
-		var left := 1.0 - float(ctx.tick - ctx.hurt_tick) / (GSWeaponAccuracyClass.FLINCH_SEC * rate)
-		out += (b.spread_flinch if b.spread_flinch >= 0.0 else _pre_flinch) * clampf(left, 0.0, 1.0)
-	if rules != null:
-		out = rules.apply(out, factor)
-	var bloom := minf(bloom_state, b.bloom_max)
-	if ctx.crouched:
-		bloom *= b.bloom_crouch if b.bloom_crouch >= 0.0 else _pre_crouch
-	out += bloom
-	if ctx.aiming:
-		out *= b.spread_aim if b.spread_aim >= 0.0 else _pre_aim
-	if every != null:
-		out *= every.scale
-		if every.max_spread > 0.0:
-			out = minf(out, every.max_spread)
-	return out
-
-
 ## The weapon's own recoil multiplier for this posture (aim, crouch, moving or airborne).
 func recoil_posture(b: GSWeaponBallistics, ctx: GSWeaponContext) -> float:
-	# b.accuracy(key, class) without its by-name lookups, as _spread_at reads its terms: the field when 0 or more, else
+	# b.accuracy(key, class) without its by-name lookups: the field when 0 or more, else
 	# the class preset _class_of keeps (every shot asks this). The class is accuracy_class()'s, of the weapon's own ballistics.
 	_class_of(_ballistics())
 	var f := 1.0
@@ -703,11 +421,9 @@ func recoil_posture(b: GSWeaponBallistics, ctx: GSWeaponContext) -> float:
 	return f
 
 
-## Whether this use may ask gs-sim for its cones: [member native_tick] and the native rows up to date for the arsenal's
+## Whether this use may ask gs-sim for its cones: the native rows up to date for the arsenal's
 ## rules, crosshair and rate (the gate's cached proof when it holds, else [method _native_ready], which sends what moved).
 func _native_spread_ready(b: GSWeaponBallistics) -> bool:
-	if not native_tick or not _plain_hitscan():
-		return false
 	if arsenal is GSWeaponArsenal:
 		var a := arsenal as GSWeaponArsenal
 		var cone := a.crosshair_cone and a.spread_rules != null
@@ -724,19 +440,9 @@ func _use(ctx: GSWeaponContext) -> GSWeaponOutcome:
 	var max_range := b.max_range if b != null else tune_float(&"max_range", 200.0)
 	var pellets := b.pellets if b != null else tune_int(&"pellets", 1)
 
-	var spread := 0.0
-	# The cones of a use from gs-sim (its spread, the _spread_for twin) when its rows hold: bit-exact, same state read.
-	var native_spread := false
-	var whole := false
-	if b != null:
-		native_spread = _native_spread_ready(b)
-		whole = native_spread and native_shot and native_fire and _Shot.can_fire(_native)
-	# A whole use gets its cone with the rest, below.
-	if b != null and not whole:
-		spread = float(_native.call(&"spread", state, _native_posture(ctx))) if native_spread else _spread_for(b, ctx)
-	elif b == null:
-		spread = tune_float(&"spread", 0.0)
-
+	# The library fires the whole use (cones, recoil, pellets); without it the authored cone alone is left.
+	var whole := b != null and _native_spread_ready(b)
+	var spread := b.spread if b != null else tune_float(&"spread", 0.0)
 	var out := GSWeaponOutcome.of(GSWeaponOutcome.KIND_SHOT)
 
 	var shot := GSShot.make(def.id, ctx.entity, ctx.tick, ctx.index)
@@ -757,13 +463,7 @@ func _use(ctx: GSWeaponContext) -> GSWeaponOutcome:
 		shot.splash_hurts_owner = b.splash_hurts_owner
 
 	var rr := GSWeaponRecoilRules.of(arsenal)
-	if whole and not _Shot.fire(self, out, shot, b, rr, ctx):
-		whole = false
-		shot.spread = _spread_for(b, ctx)
-	if not whole and not (native_spread and native_shot and _Shot.aim(self, out, shot, b, rr)):
-		if b != null and rr != null:
-			var bullet_offset := rr.apply(out, b, state, ctx, def.id, running_tick_rate(), recoil_posture(b, ctx))
-			shot.direction = GSWeaponRecoilRules.offset_direction(shot.direction, bullet_offset)
+	if not whole or not _Shot.fire(self, out, shot, b, rr, ctx):
 		shot.scatter()
 
 	_Round.stamp(shot, arsenal, def.id, b)
@@ -776,14 +476,6 @@ func _use(ctx: GSWeaponContext) -> GSWeaponOutcome:
 			if flat != null:
 				scale *= flat.scale
 			out.recoil = Vector2(b.recoil_pitch, b.recoil_yaw) * scale
-		if not whole:
-			if b.bloom > 0.0:
-				state[_BLOOM] = minf(
-					float(state.get(_BLOOM, 0.0)) + b.bloom, b.bloom_max
-				)
-			state[_SINCE] = 0
-			_shown = float(_native.call(&"spread", state, _native_posture(ctx))) if native_spread else _spread_for(b, ctx)
-			state[_NOW] = _shown
 
 	return out
 

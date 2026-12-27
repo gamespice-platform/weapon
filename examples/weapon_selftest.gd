@@ -13,8 +13,6 @@ func _ready() -> void:
 func _run() -> void:
 	print("gs-weapon self-test")
 	print("")
-	# The sections below prove the GDScript tick (and count its steady skips); _test_native_tick turns the native one on.
-	GSWeaponHitscan.native_tick = false
 	_run_sections()
 
 	print("")
@@ -69,7 +67,6 @@ func _run_sections() -> void:
 	_test_determinism()
 	_test_idle_tick()
 	_test_idle_tick_with_rules()
-	_test_moving_tick_cone()
 	_test_idle_posture_with_rules()
 	_test_idle_rest_skip()
 	_test_reload_shots()
