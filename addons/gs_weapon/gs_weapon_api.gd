@@ -165,6 +165,6 @@ extends RefCounted
 ## tool set what went, by name, so OLDEST stays 1.
 ## 105: gs-sim's `GSSimWorld` writes every turn back and emits the arsenals' signals itself (gs-sim API 201); the script write-back of
 ## `runtime/gs_weapon_native_world.gd` and its `native_back` switch are gone. An older gs-sim leaves the turns to the arsenal's
-## script. No pack or game named what went, so OLDEST stays 1.
+## script. [method GSWeaponDrops.positions_of] is native too, so the drops need API 201. No pack or game named what went, so OLDEST stays 1.
 const LEVEL := 105
 const OLDEST := 1

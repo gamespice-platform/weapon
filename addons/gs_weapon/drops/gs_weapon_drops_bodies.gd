@@ -250,21 +250,6 @@ func contents_revision() -> int:
 	return _contents_revision
 
 
-## Where each drop in [param ids] lies now (the origin of [method snapshot]'s [code]at[/code]), in order, as one packed
-## array. Empty when any id is not lying (repack from [method snapshot]). Safe from a worker thread: it reads
-## [code]global_transform[/code], never [code]global_position[/code], which only the main thread may read.
-func positions_of(ids: PackedInt64Array) -> PackedVector3Array:
-	var out := PackedVector3Array()
-	var n := ids.size()
-	out.resize(n)
-	for i in n:
-		var e: Variant = _entries.get(ids[i])
-		if e == null:
-			return PackedVector3Array()
-		out[i] = ((e as Dictionary)["body"] as Node3D).global_transform.origin
-	return out
-
-
 ## Nudges a drop propped on end or edge (its long axis steeper than about 20 degrees) so it falls over before it sleeps.
 ## Returns true when it nudged; gives up after a few tries so a drop wedged in a corner still sleeps.
 func _topple(e: Dictionary, body: RigidBody3D) -> bool:  # perf-lint: allow untyped_array the drop's row is a plain Dictionary

@@ -17,7 +17,7 @@ const _PUT_MOVE := 2
 ## Seconds this layer has been ticked; stamps `touched`.
 var _clock: float = 0.0
 ## The native rows; null only without the library, which is reported once, and then the drops fall but never settle or expire.
-var _rows: Object = _Native.make(&"GSSimDropClock", &"nearest", 51)
+var _rows: Object = _Native.make(&"GSSimDropClock", &"positions_of", 201)
 ## Added to the radius [method any_in_reach] asks, so float rounding can only let a far drop through to the exact scan, never stop a near one.
 const REACH_PAD := 0.001
 
@@ -75,6 +75,13 @@ func _sync_times() -> void:
 	if _rows != null:
 		for id: int in _entries:
 			_take_times(id)
+
+
+## Where each drop in [param ids] lies now (the origin of [method snapshot]'s [code]at[/code]), in order, as one packed
+## array. Empty when any id is not lying (repack from [method snapshot]). Safe from a worker thread.
+# native-twin: GSSimDropClock.positions_of
+func positions_of(ids: PackedInt64Array) -> PackedVector3Array:
+	return _rows.positions_of(ids) if _rows != null else PackedVector3Array()
 
 
 ## The drops past their lifetime.

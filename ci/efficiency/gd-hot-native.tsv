@@ -201,7 +201,6 @@ addons/gs_weapon/drops/gs_weapon_drops_bodies.gd::_shape::hot_gdscript	6
 addons/gs_weapon/drops/gs_weapon_drops_bodies.gd::_support::hot_gdscript	3
 addons/gs_weapon/drops/gs_weapon_drops_bodies.gd::_topple::hot_gdscript	13
 addons/gs_weapon/drops/gs_weapon_drops_bodies.gd::contents_revision::hot_gdscript	1
-addons/gs_weapon/drops/gs_weapon_drops_bodies.gd::positions_of::hot_gdscript	9
 addons/gs_weapon/drops/gs_weapon_drops_bodies.gd::prewarm::hot_gdscript	3
 addons/gs_weapon/drops/gs_weapon_drops_clock.gd::_add_row::hot_gdscript	4
 addons/gs_weapon/drops/gs_weapon_drops_clock.gd::_delay_of::hot_gdscript	1
