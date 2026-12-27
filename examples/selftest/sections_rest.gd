@@ -35,26 +35,18 @@ var _lane_seen := PackedInt64Array([0, 0, 0, 0])
 var _lane_first_miss := ""
 
 
-## [method GSWeaponArsenal.lane_for] against [method GSWeaponArsenal.is_idle_for] and [method GSWeaponArsenal.cooling_row_for]
-## on this tick, with the cooling lane allowed and refused; counted into [member _lane_seen].
-func _lane_probe(a: GSWeaponArsenal, cmd: GSWeaponCommand, previous: GSWeaponCommand, tick: int, hit: GSWeaponContext) -> void:
-	var want := GSWeaponArsenal.LANE_NONE
-	if a.is_idle_for(cmd, previous) or (GSWeaponArsenal.wide_lanes and a._wide_idle(cmd, previous, tick, true)):
-		want = GSWeaponArsenal.LANE_IDLE
-	elif a.cooling_row_for(cmd, previous, tick, hit.sprinting, hit.sprint_blocks_fire):
-		want = GSWeaponArsenal.LANE_COOL
+## The lane this tick takes, counted into [member _lane_seen]; with the cooling lane refused it must never cool.
+func _lane_probe(a: GSWeaponArsenal, cmd: GSWeaponCommand, previous: GSWeaponCommand, tick: int, hit: GSWeaponContext, cools: bool) -> int:
 	var got := a.lane_for(cmd, previous, tick, hit.sprinting, hit.sprint_blocks_fire, true)
 	var refused := a.lane_for(cmd, previous, tick, hit.sprinting, hit.sprint_blocks_fire, false)
 	_lane_seen[0] += 1
-	if want != GSWeaponArsenal.LANE_NONE:
-		_lane_seen[want] += 1
-	var want_refused := GSWeaponArsenal.LANE_NONE if want == GSWeaponArsenal.LANE_COOL else want
-	if want == GSWeaponArsenal.LANE_IDLE and cmd.buttons != 0:
-		want_refused = GSWeaponArsenal.LANE_NONE
-	if got != want or refused != want_refused:
+	if got != GSWeaponArsenal.LANE_NONE:
+		_lane_seen[got] += 1
+	if refused == GSWeaponArsenal.LANE_COOL or (refused == GSWeaponArsenal.LANE_IDLE and got != refused):
 		_lane_seen[3] += 1
 		if _lane_first_miss == "":
-			_lane_first_miss = "tick %d buttons %d: lane_for %d/%d, script %d (row %s)" % [tick, cmd.buttons, got, refused, want, a.lane_row]
+			_lane_first_miss = "tick %d buttons %d: lane_for %d, cooling refused %d (row %s)" % [tick, cmd.buttons, got, refused, a.lane_row]
+	return got if cools else refused
 
 
 ## Eight postures a carrier moves through; index 0 is the settled one.
@@ -369,11 +361,11 @@ func _rest_pair_tick(mode: String, tick: int, st: Dictionary, roll: Dictionary, 
 		var out: GSWeaponOutcome
 		var hit := _rest_ctx(st["players"][i], tick)
 		hit.hurt_tick = st["hurt"][0]
-		_lane_probe(a, cmd, previous, tick, hit)
-		var wide := _rest_cool and not _rest_cool_scripted and i == 0 and GSWeaponArsenal.wide_lanes and a._wide_idle(cmd, previous, tick, true)
-		if wide:
+		var cools := _rest_cool and not _rest_cool_scripted and i == 0
+		var lane := _lane_probe(a, cmd, previous, tick, hit, cools)
+		if cools and lane == GSWeaponArsenal.LANE_IDLE and (cmd.buttons != 0 or (previous != null and previous.buttons != 0)):
 			_rest_widened += 1
-		if wide or a.is_idle_for(cmd, previous):
+		if lane == GSWeaponArsenal.LANE_IDLE:
 			var rests := GSWeaponArsenal.phase_calls[2]
 			if _rest_batch != null and i == 0:
 				out = _rest_batch_tick(a)
@@ -383,7 +375,7 @@ func _rest_pair_tick(mode: String, tick: int, st: Dictionary, roll: Dictionary, 
 				out = a.idle_tick()
 			if i == 0 and GSWeaponArsenal.phase_calls[2] != rests:
 				res["skipped"] += 1
-		elif _rest_cool and not _rest_cool_scripted and i == 0 and a.cooling_row_for(cmd, previous, tick, hit.sprinting, hit.sprint_blocks_fire):
+		elif lane == GSWeaponArsenal.LANE_COOL:
 			out = _rest_cool_tick(a, tick)
 		else:
 			out = a.simulate_tick(cmd, hit, previous)

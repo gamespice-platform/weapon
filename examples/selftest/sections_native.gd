@@ -191,10 +191,15 @@ func _check_recoil_posture() -> void:
 	_check(first_miss == "", "recoil_posture equals the ballistics' accuracy() product for every class, field and posture", first_miss)
 
 
-## GSWeaponArsenal.lane_for (API 79): over every rest stream above (posture, reloads, dry clicks, switches, restores) it
-## answered as is_idle_for and cooling_row_for; then a fire mode, a dry magazine and a swapped behaviour move its answer at once.
+## GSWeaponArsenal.lane_for (API 79): over every rest stream above (posture, reloads, dry clicks, switches, restores) no
+## refused tick cooled; then a fire mode, a dry magazine and a swapped behaviour move its answer at once.
 func _test_native_lanes() -> void:
-	_section("lane_for answers as is_idle_for and cooling_row_for")
+	_section("lane_for picks the lane in GameSpice Sim")
+	if not ClassDB.class_exists(&"GSSimWeaponLanes"):
+		for _i: int in 4:
+			_check(_waived(&"GSSimWeaponLanes"), "skip: GSSimWeaponLanes not loaded")
+		_done()
+		return
 	# The cooling streams above need GameSpice Sim; these hold the trigger as they do, so the cooling lane is met without it too.
 	_rest_cool = true
 	_rest_cool_scripted = true
@@ -203,8 +208,7 @@ func _test_native_lanes() -> void:
 			_rest_stream(mode)
 	_rest_cool = false
 	_rest_cool_scripted = false
-	var kernel := "the GSSimWeaponLanes kernel" if ClassDB.class_exists(&"GSSimWeaponLanes") else "the script (no GSSimWeaponLanes)"
-	_check(_lane_seen[3] == 0, "lane_for agreed on all %d rest-stream ticks through %s" % [_lane_seen[0], kernel], _lane_first_miss)
+	_check(_lane_seen[3] == 0, "a refused cooling lane stayed shut on all %d rest-stream ticks" % _lane_seen[0], _lane_first_miss)
 	_check(_lane_seen[1] > 300 and _lane_seen[2] > 300, "both lanes came up often (idle %d, cooling %d)" % [_lane_seen[1], _lane_seen[2]])
 
 	var cat := _catalogue()

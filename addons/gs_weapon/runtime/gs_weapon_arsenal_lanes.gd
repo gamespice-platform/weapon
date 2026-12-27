@@ -1,34 +1,17 @@
 @tool
 extends "gs_weapon_arsenal_reload.gd"
 
-## Which lane a tick of [GSWeaponArsenal] takes (idle, cooling or the full tick), in script and through gs-sim's kernel.
+## Which lane a tick of [GSWeaponArsenal] takes (idle, cooling or the full tick), asked of gs-sim's kernel.
 
 
 ## Whether [method simulate_tick] would only tick the weapon in hand: no button, no other slot, nothing timed or
 ## bursting, a behaviour that reads no context. With [param tick], a reload or switch waiting on [member clock_waits]
 ## is idle too (API 84).
 func is_idle_for(command: GSWeaponCommand, previous: GSWeaponCommand, tick: int = -1) -> bool:
-	if not _ready_for_use or disabled or command.buttons != 0 or (command.slot > 0 and command.slot != _current):
+	if lane_for(command, previous, tick, false, false, false) != LANE_IDLE:
 		return false
-
-	if previous != null and previous.buttons != 0:
-		return false
-	return _idle_rest(tick)
-
-
-## [method is_idle_for] past the command: nothing timed or under way, and a weapon whose tick reads no context.
-func _idle_rest(tick: int) -> bool:
-	var waiting := tick >= 0 and tick < lane_row[LANE_WAIT_UNTIL]
-	if (not waiting and (_switch_done_tick >= 0 or _reloading)) or _burst_left > 0 or _charge_started >= 0 or _buffer_until >= 0:
-		return false
-
-	var slot := current()
-	if slot == null:
-		return false
-	# With a posture the behaviour need not look for one (GSWeaponBehaviour.idle_gate; 0 asks the plain way).
-	if GSWeaponBehaviour.idle_gate == 0 or not idle_posture.is_valid():
-		return not slot.behaviour.tick_needs_context()
-	return not slot.behaviour.tick_needs_context_posed()
+	# With nobody to answer the posture, a behaviour that reads one still needs the full context.
+	return idle_posture.is_valid() or not current().behaviour.tick_needs_context()
 
 
 ## The buttons a cooling tick ([method cooling_row_for]) must not hold: each one would make [method simulate_tick] do
@@ -42,37 +25,7 @@ const COOLING_REFUSED := GSWeaponCommand.BUTTON_ALT | GSWeaponCommand.BUTTON_REL
 ## inside its cadence (API 59; past it, API 76 one-per-press and API 77 a dry AUTO/HOLD): no other arsenal button or slot,
 ## nothing switching, charging or bursting. [method cooling_tick_row] or [method cooling_batch_add] then does the tick.
 func cooling_row_for(command: GSWeaponCommand, previous: GSWeaponCommand, tick: int, sprinting: bool, blocks_fire: bool) -> bool:
-	if not _ready_for_use or disabled or _switch_done_tick >= 0 or not idle_posture.is_valid():
-		return false
-	if (command.buttons & (GSWeaponCommand.BUTTON_ATTACK | COOLING_REFUSED)) != GSWeaponCommand.BUTTON_ATTACK:
-		return false
-	if (command.slot > 0 and command.slot != _current) or previous == null \
-			or not previous.is_pressed(GSWeaponCommand.BUTTON_ATTACK) or (sprinting and blocks_fire):
-		return false
-	if _charge_started >= 0 or (_burst_left > 0 and not wide_lanes):
-		return false
-	var slot := current()
-	if slot == null:
-		return false
-	var mode := slot.fire_mode()
-	if mode == GSWeaponDef.Fire.BURST:
-		# API 87: a held trigger starts no burst, and one under way fires its next shot when the cadence is up.
-		if not wide_lanes or (_burst_left > 0 and tick >= _next_use_tick):
-			return false
-	elif mode == GSWeaponDef.Fire.CHARGE or _burst_left > 0:
-		return false
-	# Past the cadence a held one-per-press trigger with no live fire buffer still cools (API 76): _advance_use's
-	# default arm then fires only on a buffered press, and refuses with _idle_nothing as inside the cadence. A held
-	# AUTO or HOLD trigger cools there only dry (API 77, [method _dry_held]).
-	elif tick >= _next_use_tick:
-		if mode == GSWeaponDef.Fire.AUTO or mode == GSWeaponDef.Fire.HOLD:
-			if not _dry_held(slot, tick):
-				return false
-		elif _buffer_until >= tick:
-			return false
-	if GSWeaponBehaviour.idle_gate == 0:
-		return not slot.behaviour.tick_needs_context()
-	return not slot.behaviour.tick_needs_context_posed()
+	return idle_posture.is_valid() and lane_for(command, previous, tick, sprinting, blocks_fire, true) == LANE_COOL
 
 
 ## [method lane_for]'s answers (API 79): neither lane, the idle lane ([method is_idle_for]), the cooling lane
@@ -89,46 +42,23 @@ static var wide_lanes := false
 ## Per behaviour script: whether nothing in its chain hears the trigger come up ([method GSWeaponBehaviour.release]).
 static var _deaf_by_script: Dictionary = {}  # perf-lint: allow untyped_array Script -> bool cache, read on release ticks only
 ## Per behaviour script: its [method GSWeaponBehaviour.tick_needs_context_posed] when that is the stock cached answer, or -1
-## when a script in its chain overrides either needs method or listens for the release (so the kernel hands that case back to the script).
+## when a script in its chain overrides either needs method or listens for the release (so its ticks are full ones).
 static var _posed_by_script: Dictionary = {}  # perf-lint: allow untyped_array Script -> int cache, read once per revision bump
 
 
 ## Which lane [param command] takes this tick (API 79): [constant LANE_IDLE] when [method is_idle_for] says so, else
-## [constant LANE_COOL] when [param cool_ok] and [method cooling_row_for] say so, else [constant LANE_NONE]. The same answer
-## as those two calls, read from [member lane_row] by GameSpice Sim's kernel. The script answers only what the kernel hands back: a behaviour
-## whose scripts override the needs methods or hear the release.
+## [constant LANE_COOL] when [param cool_ok] and [method cooling_row_for] say so, else [constant LANE_NONE]. Read
+## from [member lane_row] by GameSpice Sim's kernel; a behaviour whose scripts override the needs methods or hear the
+## release takes the full tick, as does every tick without the library.
 func lane_for(command: GSWeaponCommand, previous: GSWeaponCommand, tick: int, sprinting: bool, blocks_fire: bool, cool_ok: bool) -> int:
 	if GSWeaponBehaviour.idle_gate == 0 or not _lanes_ready():
-		return _lane_script(command, previous, tick, sprinting, blocks_fire, cool_ok)
+		return LANE_NONE
 	var rev := int(_revision_box[0])
 	if lane_row[LANE_SLOT_REV] != rev:
 		lane_refresh()
 	var prev_buttons := previous.buttons if previous != null else -1
-	var got: int = _lanes_native.lane(lane_row, rev, command.buttons, command.slot, prev_buttons, tick, sprinting, blocks_fire, cool_ok)
-	if got < 0:
-		return _lane_script(command, previous, tick, sprinting, blocks_fire, cool_ok)
-	return got
-
-
-func _lane_script(command: GSWeaponCommand, previous: GSWeaponCommand, tick: int, sprinting: bool, blocks_fire: bool, cool_ok: bool) -> int:
-	if is_idle_for(command, previous, tick) or (wide_lanes and _wide_idle(command, previous, tick, cool_ok)):
-		return LANE_IDLE
-	if cool_ok and cooling_row_for(command, previous, tick, sprinting, blocks_fire):
-		return LANE_COOL
-	return LANE_NONE
-
-
-## The two [member wide_lanes] ticks that are idle ones: the trigger comes up on a behaviour that does not listen, or is held
-## (or pressed) through a switch not yet due, which [method simulate_tick] answers before it reads the trigger.
-func _wide_idle(command: GSWeaponCommand, previous: GSWeaponCommand, tick: int, cool_ok: bool) -> bool:
-	if not _ready_for_use or disabled or (command.slot > 0 and command.slot != _current):
-		return false
-	if command.buttons == GSWeaponCommand.BUTTON_ATTACK:
-		return cool_ok and _switch_done_tick >= 0 and tick < lane_row[LANE_WAIT_UNTIL] and _idle_rest(tick)
-	if command.buttons != 0 or previous == null or previous.buttons != GSWeaponCommand.BUTTON_ATTACK:
-		return false
-	var slot := current()
-	return slot != null and _deaf_to_release(slot.behaviour) and _idle_rest(tick)
+	# Below zero is a behaviour with its own script in the turn: it takes the full one.
+	return maxi(LANE_NONE, _lanes_native.lane(lane_row, rev, command.buttons, command.slot, prev_buttons, tick, sprinting, blocks_fire, cool_ok))
 
 
 ## Sets [member wide_lanes] (API 87) here and in gs-sim's kernel; whether it took. A gs-sim without them keeps it off. A
@@ -252,21 +182,6 @@ static func _overrides(script: Script, one: StringName, other: StringName) -> bo
 					return true
 		walk = walk.get_base_script()
 	return false
-
-
-## Whether [method _try_use] on [param slot] at [param tick] would only click dry (API 77): it cannot pay, no reload
-## finishes this tick, and the dry trigger starts no reload and switches nothing. [method cooling_tick_row] then emits
-## [signal dry_used] and returns the same refusal.
-func _dry_held(slot: GSWeaponSlot, tick: int) -> bool:
-	if _can_pay(slot):
-		return false
-	var refills := _reloading and (_reload_done_tick < 0 or tick >= _reload_done_tick)
-	var def := slot.def
-	if def.auto_reload and def.uses_magazine():
-		if _reloading:
-			return not refills
-		return def.ammo_type != &"" and not _ammo.has(def.ammo_type, 1)
-	return not auto_switch_on_empty and not refills
 
 
 ## Whether the weapon can pay for one use right now.
