@@ -201,6 +201,9 @@ var accuracy_revision := PackedInt64Array([0])
 ## Multiplies the kick while crouched. -1 takes the class default.
 @export_range(-1.0, 4.0, 0.01) var recoil_crouch: float = -1.0
 
+## Multiplies the crouched kick once more: a bipod or a rest braced on something (an attachment scales it down).
+@export_range(0.0, 4.0, 0.01) var recoil_braced: float = 1.0
+
 ## Multiplies the kick while moving or in the air. -1 takes the class default.
 @export_range(-1.0, 4.0, 0.01) var recoil_move: float = -1.0
 

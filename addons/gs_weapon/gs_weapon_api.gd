@@ -152,5 +152,6 @@ extends RefCounted
 ## 98: with gs-sim API 51 the native drop rows also find the weapons in reach ([method GSWeaponDrops.take_for], [method GSWeaponDrops.use], [method GSWeaponDrops.prompt_for]) and the boxes [method GSWeaponDrops.bounds] gives the bullets. Same picks. Additive. OLDEST stays 1.
 ## 99: [member GSWeaponBullets.wind] pushes simulated bullets through their drag, scaled by the ballistics rules' [code]wind[/code] (calm by default); [method GSWeaponTrajectory.step], [method GSWeaponTrajectory.fly] and [method GSWeaponTrajectory.drop_at] take the air. [member GSWeaponBallistics.tracer_width] and [member GSWeaponBallistics.tracer_length] size a gun's tracer (0 = the tracers'). With [member GSWeaponBullets.rewound_bounds_fn] and gs-sim API 131 lagged bullets clear of every rewound body fly natively too; same hits. Additive. OLDEST stays 1.
 ## 100: with gs-sim API 133 [code]GSSimWorld.write_back[/code] writes a turn's results into the arsenals of `runtime/gs_weapon_native_world.gd` in one call (`native_back`, default on). Same values, setters and signals. Additive. OLDEST stays 1.
-const LEVEL := 100
+## 101: (also `GSWeaponBallistics.recoil_braced`) `net_fitted` is 32 bits (was 16): a gun may declare more mounts.
+const LEVEL := 101
 const OLDEST := 1

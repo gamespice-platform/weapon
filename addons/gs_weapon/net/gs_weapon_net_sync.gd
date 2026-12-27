@@ -24,7 +24,7 @@ const RESERVE_BITS := 11
 
 ## Bits of [code]net_fitted[/code]: [method GSWeaponAttachments.encode]. A weapon whose
 ## [method GSWeaponAttachments.code_bits] exceed this does not replicate its fitting.
-const FITTED_BITS := 16
+const FITTED_BITS := 32
 
 ## Bits of [code]net_fire_mode[/code]: the index into the held gun's allowed fire modes.
 const FIRE_MODE_BITS := 2

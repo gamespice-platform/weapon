@@ -697,7 +697,7 @@ func recoil_posture(b: GSWeaponBallistics, ctx: GSWeaponContext) -> float:
 	if ctx.aiming:
 		f *= b.recoil_aim if b.recoil_aim >= 0.0 else _pre_recoil_aim
 	if ctx.crouched:
-		f *= b.recoil_crouch if b.recoil_crouch >= 0.0 else _pre_recoil_crouch
+		f *= (b.recoil_crouch if b.recoil_crouch >= 0.0 else _pre_recoil_crouch) * b.recoil_braced
 	if ctx.airborne or ctx.speed >= 0.5:
 		f *= b.recoil_move if b.recoil_move >= 0.0 else _pre_recoil_move
 	return f

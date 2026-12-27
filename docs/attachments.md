@@ -86,3 +86,7 @@ A resolved loadout row whose item is an attachment (`for_item`) is fitted after 
 A weapon model marks its mounts with nodes named `socket_<mount>` (`socket_muzzle`, `socket_optic`, ...). `GSWeaponAttachmentModels.dress` instances each fitted attachment's `model` there and replaces what it placed earlier. A weapon without the socket shows nothing. `examples/attach_demo.tscn` is the render check (`tools/screenshot.sh out.png res://examples/attach_demo.tscn`).
 
 Meshes must be free (CC0) or our own.
+
+## Wire size
+
+`net_fitted` is 32 bits: each declared mount costs enough bits for its choices, and a gun over 32 does not replicate its fitting.

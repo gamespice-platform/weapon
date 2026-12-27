@@ -88,6 +88,6 @@ static func recoil_row(h: Variant, b: GSWeaponBallistics, rr: GSWeaponRecoilRule
 	_row[13] = rr.mult_air
 	_row[14] = rr.mult_move
 	_row[15] = b.recoil_aim if b.recoil_aim >= 0.0 else float(h._pre_recoil_aim)
-	_row[16] = b.recoil_crouch if b.recoil_crouch >= 0.0 else float(h._pre_recoil_crouch)
+	_row[16] = (b.recoil_crouch if b.recoil_crouch >= 0.0 else float(h._pre_recoil_crouch)) * b.recoil_braced
 	_row[17] = b.recoil_move if b.recoil_move >= 0.0 else float(h._pre_recoil_move)
 	return _row
