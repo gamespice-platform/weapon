@@ -10,6 +10,7 @@ extends Node3D
 signal changed(id: int, owner: int, phase: int, victim: int, at: Vector3, motion: Vector3)
 
 const KnifePose := preload("gs_weapon_knife_pose.gd")
+const Native := preload("../core/gs_weapon_native.gd")
 
 enum Phase { FLY, REST, STUCK, GONE }
 
@@ -25,28 +26,10 @@ const DEFAULT_RULES := {
 const CVAR_SPECS := GSWeaponKnifeCvars.SPECS
 ## Set true in a fitted def's params (an attachment's params_set) to make that knife a boomerang.
 const PARAM_BOOMERANG := "boomerang"
-## How hard a homing boomerang turns toward the hand each tick (0..1).
-const HOME_BLEND := 0.2
-## Gravity on the throw until its first contact, then the players' own; flat enough to land where aimed.
-const THROW_GRAVITY := 8.0
-const GRAVITY := 22.0
-## Speed kept off a bounce into the surface and along it: steel comes off hard surfaces dead.
-const RESTITUTION := 0.3
-const SURFACE_KEEP := 0.55
-const REST_SPEED := 1.5
-## Past this many bounces it settles on the next floor it touches, and past three times it stops anywhere.
-const MAX_BOUNCES := 10
-## One still flying this long (out of the world) goes back to its owner.
-const FLIGHT_SECONDS := 10.0
-const THROWER_GRACE_TICKS := 8
-## More than this and the oldest goes back to its owner; so does one left lying this long.
+## More than this and the oldest goes back to its owner; so does one left lying long.
 const MAX_KNIVES := 32
-const LIFETIME_SECONDS := 90.0
-## How deep the tip sits in a body, and how far a client looks for the body's ragdoll part.
-const EMBED := 0.07
-const PART_REACH := 1.2
+## How long a client looks for the ragdoll part a knife is in.
 const SEEK_SECONDS := 0.6
-const SPIN := 22.0
 
 
 class Knife extends RefCounted:
@@ -115,8 +98,9 @@ var look_of: Callable = Callable()
 ## Server: a gliding knife's state is re-sent this often, since homing is not extrapolated (0 never).
 var glide_sync_ticks: int = 8
 
-## gs-sim's GSSimKnifeView, which places a flying knife; null without it, and the script does the same.
-static var _view: Object = ClassDB.instantiate(&"GSSimKnifeView") if ClassDB.class_exists(&"GSSimKnifeView") else null
+## gs-sim's GSSimKnives (API 198) flies, bounces, hands over and draws every knife, in one call a tick and one a frame.
+## Null without it, and then nobody can throw.
+var _native: RefCounted = Native.make(&"GSSimKnives", &"tick", 198)
 
 var _knives: Dictionary = {}
 var _next_id: int = 1
@@ -126,14 +110,8 @@ var _charge: Dictionary = {}
 var _tick: int = 0
 var _throw_power: float = 1.0
 var _model_box: AABB = AABB()
-## The thrower excluded from a [method _sweep], reused so a flying knife does not build an array a tick.
-var _exclude: Array = []
-## No hitbox sets, for a knife past its first bounce (the trace only reads it).
-var _no_sets: Array[GSHitboxSet] = []
 ## Server: thrower id -> the Boomerang knife id they wait for bare-handed (rule `boomerang_empty_hand`).
 var _empty_for: Dictionary = {}
-## Where the knives lying still are this tick, handed to [member near_ids].
-var _still: PackedVector3Array = PackedVector3Array()
 
 
 ## Registers the rules as cvars named [param prefix] + [constant CVAR_SPECS] through [param add] (a
@@ -194,7 +172,7 @@ func input(id: int, player, fire: GSWeaponCommand) -> void:
 		return
 	var def: GSWeaponDef = player.arsenal.current_def()
 	var in_hand := def != null and def.id == weapon_id
-	if not bool(rules.get("enabled", true)):
+	if _native == null or not bool(rules.get("enabled", true)):
 		var _off := _charge.erase(id)
 		return
 	if _charge.has(id):
@@ -227,7 +205,7 @@ func _release(id: int, player, def: GSWeaponDef, fire: GSWeaponCommand, power: f
 
 
 ## Server: a knife leaves [param from] along [param aim] at the rule's speed times [param power] plus [param carried].
-## [param state] is the arsenal's drop state, put back on whoever gets it.
+## [param state] is the arsenal's drop state, put back on whoever gets it. Returns its id.
 func throw(owner: int, from: Vector3, aim: Vector3, carried: Vector3 = Vector3.ZERO, power: float = 1.0, boomerang: bool = false, state: Dictionary = {}) -> int:
 	var k := Knife.new()
 	k.id = _next_id
@@ -262,20 +240,16 @@ func _wait_bare_handed(k: Knife) -> void:
 	_empty_for[k.owner] = k.id
 
 
-## A thrower waiting bare-handed whose Boomerang will not come back to the hand (it fell, stuck or was taken)
-## gets the first weapon they carry up; a catch already put the knife in the hand, a switch of their own ends the wait.
-func _end_bare_hands() -> void:
-	for owner: int in _empty_for.keys():
-		var k: Knife = _knives.get(_empty_for[owner], null)
-		if k != null and k.phase == Phase.FLY and k.glide:
-			continue
-		_empty_for.erase(owner)
-		var p = player_for.call(owner) if player_for.is_valid() else null
-		if p == null or not p.is_alive() or p.arsenal == null or p.arsenal.current_slot() != 0:
-			continue
-		var carried: Array = p.arsenal.slots()
-		if not carried.is_empty():
-			p.arsenal.bring_to_hand(int(carried[0]))
+## Thrower [param owner] waited bare-handed for a Boomerang that will not come back to the hand (it fell, stuck or was taken)
+## and gets the first weapon they carry up; a catch already put the knife in the hand, a switch of their own ends the wait.
+func _end_bare_hands(owner: int) -> void:
+	_empty_for.erase(owner)
+	var p = player_for.call(owner) if player_for.is_valid() else null
+	if p == null or not p.is_alive() or p.arsenal == null or p.arsenal.current_slot() != 0:
+		return
+	var carried: Array = p.arsenal.slots()
+	if not carried.is_empty():
+		p.arsenal.bring_to_hand(int(carried[0]))
 
 
 ## A boomerang flies out `boomerang_distance` metres, turns through radius `boomerang_radius` and returns on the tangent to
@@ -307,37 +281,9 @@ func _launch_boomerang(k: Knife) -> void:
 
 
 ## Where the boomerang is after [param s] metres of its path, and the unit direction it points there.
+# native-twin: GSSimKnives.path_point
 func _path_point(k: Knife, s: float) -> Array:
-	var out := k.path_out
-	var r := k.path_radius
-	var d := k.path_dir
-	var side := k.path_side
-	var arc := r * k.path_angle
-	if s <= out:
-		return [k.origin + d * s, d]
-	if r <= 0.0:
-		return [k.origin + d * out - d * (s - out), -d]
-	var centre := k.origin + d * out + side * r
-	if s <= out + arc:
-		var phi := (s - out) / r
-		return [centre + (d * sin(phi) - side * cos(phi)) * r, d * cos(phi) + side * sin(phi)]
-	var back := d * cos(k.path_angle) + side * sin(k.path_angle)
-	var start := centre + (d * sin(k.path_angle) - side * cos(k.path_angle)) * r
-	return [start + back * (s - out - arc), back]
-
-
-## Which leg [param s] metres in: 0 straight out, 1 the turn, 2 straight back.
-func _path_leg(k: Knife, s: float) -> int:
-	if s < k.path_out:
-		return 0
-	return 1 if s < k.path_out + k.path_radius * k.path_angle else 2
-
-
-## The velocity turn of leg [param leg]: about the turn's axis while circling, none on the straights.
-func _leg_turn(k: Knife, leg: int) -> Vector3:
-	if leg != 1 or k.path_radius <= 0.0:
-		return Vector3.ZERO
-	return k.path_dir.cross(k.path_side) * (k.speed / k.path_radius)
+	return _native.call(&"path_point", k, s) if _native != null else [k.origin, k.path_dir]  # perf-lint: allow dynamic_call optional native class, not called per tick
 
 
 ## Whether knife [param id] is gliding (no gravity), and the turn it glides with: for the wire.
@@ -352,111 +298,12 @@ func turn_of(id: int) -> Vector3:
 
 
 ## Server, every tick after the players moved.
+# native-twin: GSSimKnives.tick
 func tick(current_tick: int, delta: float) -> void:
-	if not is_authority:
+	if not is_authority or _native == null:
 		return
 	_tick = current_tick
-	var near: Variant = _near_still()
-	for k: Knife in _knives.values():
-		k.age += 1
-		# A knife that lands or rides in this very tick was not where near_ids was asked about.
-		var still := k.phase != Phase.FLY and not k.riding
-		if k.phase == Phase.FLY:
-			_fly(k, delta)
-		if k.phase == Phase.GONE:
-			continue
-		if k.phase == Phase.FLY and k.glide and glide_sync_ticks > 0 and k.age % glide_sync_ticks == 0:
-			_tell(k)
-		if k.riding:
-			_ride(k)
-		var limit := FLIGHT_SECONDS if k.phase == Phase.FLY else LIFETIME_SECONDS
-		if k.age >= int(limit * tick_rate):
-			_finish(k, k.owner, true)
-			continue
-		_offer(k, near if still else null)
-	if not _empty_for.is_empty():
-		_end_bare_hands()
-
-
-func _fly(k: Knife, delta: float) -> void:
-	var step := Vector3.ZERO
-	var arrived := false
-	if k.glide and k.path_len > 0.0 and not k.homing:
-		var flown := minf(k.path_flown + k.speed * delta, k.path_len)
-		arrived = flown >= k.path_len
-		var here := _path_point(k, flown)
-		k.path_flown = flown
-		k.velocity = (here[1] as Vector3) * k.speed
-		step = (k.origin if arrived else here[0] as Vector3) - k.at
-		var leg := _path_leg(k, flown)
-		if leg != k.leg:
-			k.leg = leg
-			k.turn = _leg_turn(k, leg)
-			if leg == 2 and bool(rules.get("boomerang_to_thrower", false)):
-				k.homing = true
-				k.path_len = 0.0
-				arrived = false
-			_tell(k)
-	else:
-		if k.glide:
-			if k.homing and not _home(k, delta):
-				return
-			if k.turn != Vector3.ZERO:
-				k.velocity = k.velocity.rotated(k.turn.normalized(), k.turn.length() * delta)
-		else:
-			k.velocity.y -= (THROW_GRAVITY if k.bounces == 0 else GRAVITY) * delta
-		step = k.velocity * delta
-	var hit := _sweep(k, step)
-	if hit == null:
-		k.at += step
-		if k.velocity.length() > 0.5:
-			k.facing = k.velocity.normalized()
-		if k.boomerang and k.glide and k.leg == 2 and _catch(k):
-			return
-		if arrived:
-			k.at = k.origin
-			_drop_out(k)
-		return
-	if not hit.blocked and _kill(k, hit):
-		return
-	k.glide = false
-	k.turn = Vector3.ZERO
-	_bounce(k, hit)
-	_tell(k)
-
-
-## Gliding ends: it falls from where it is and can no longer hurt anyone.
-func _drop_out(k: Knife) -> void:
-	k.glide = false
-	k.homing = false
-	k.turn = Vector3.ZERO
-	k.velocity = Vector3.ZERO
-	k.bounces = maxi(k.bounces, 1)
-	_tell(k)
-
-
-## Steers toward the thrower's hand, which catches it within the pickup reach; false when it was caught or dropped.
-func _home(k: Knife, delta: float) -> bool:
-	var p = player_for.call(k.owner) if player_for.is_valid() else null
-	if p == null or not p.is_alive() or p.arsenal == null or p.arsenal.carries(weapon_id):
-		_drop_out(k)
-		return false
-	var to: Vector3 = p.muzzle_position() - k.at
-	if to.length() <= float(rules.get("pickup", 1.0)) + k.speed * delta:
-		_finish(k, k.owner, true)
-		return false
-	k.velocity = k.velocity.lerp(to.normalized() * k.speed, HOME_BLEND).normalized() * k.speed
-	return true
-
-
-## Server: a knife in a living body follows it; when the body dies it stays where it was, and clients find the ragdoll.
-func _ride(k: Knife) -> void:
-	var p = player_for.call(k.victim) if player_for.is_valid() else null
-	if p == null or not p.is_alive():
-		k.riding = false
-		_tell(k)
-		return
-	k.at = p.controller.state.position + k.offset
+	_native.call(&"tick", self, delta)  # perf-lint: allow dynamic_call optional native class, once a tick
 
 
 ## The first enemy the blade meets dies, and the knife stays in them; a boomerang stays in a survivor too.
@@ -488,87 +335,6 @@ func _kill(k: Knife, hit: GSHitbox.Hit) -> bool:
 		k.riding = true
 		k.offset = hit.point - (p.controller.state.position as Vector3)
 	_tell(k)
-	return true
-
-
-func _bounce(k: Knife, hit: GSHitbox.Hit) -> void:
-	var normal := hit.normal
-	if normal.length_squared() < 0.0001:
-		normal = -k.velocity.normalized()
-	k.at = hit.point + normal * 0.03
-	var into := k.velocity.dot(normal)
-	var along := k.velocity - normal * into
-	k.velocity = along * SURFACE_KEEP - normal * into * RESTITUTION
-	k.bounces += 1
-	var on_floor := normal.y > 0.7 and (k.velocity.length() < REST_SPEED or k.bounces >= MAX_BOUNCES)
-	if on_floor or k.bounces >= MAX_BOUNCES * 3:
-		var flat := Vector3(k.facing.x, 0.0, k.facing.z)
-		k.facing = flat.normalized() if flat.length() > 0.01 else Vector3.FORWARD
-		k.velocity = Vector3.ZERO
-		k.phase = Phase.REST
-
-
-## One tick of flight against the world and, before its first bounce, every body but the thrower's.
-func _sweep(k: Knife, step: Vector3) -> GSHitbox.Hit:
-	if combat == null or combat.trace == null or step.length() <= 0.0:
-		return null
-	var sets: Array[GSHitboxSet] = combat.hitbox_sets() if k.bounces == 0 and is_authority else _no_sets
-	var thrower := combat.hitboxes_of(k.owner)
-	_exclude.clear()
-	if thrower != null:
-		_exclude.append(thrower)
-	combat.trace.exclude = _exclude
-	var hit := combat.trace.ray(k.at, step.normalized(), step.length(), sets)
-	_exclude.clear()
-	return hit if hit != null and hit.ok() else null
-
-
-## Who may be near a knife lying still, from [member near_ids], or null to look at everybody.
-func _near_still() -> Variant:
-	if not near_ids.is_valid() or _knives.is_empty():
-		return null
-	var reach := float(rules.get("pickup", 1.0))
-	if reach <= 0.0:
-		return null
-	_still.clear()
-	for id: int in _knives:
-		var k: Knife = _knives[id]
-		if k.phase != Phase.FLY and not k.riding:
-			_still.append(k.at)
-	return null if _still.is_empty() else near_ids.call(_still, reach)  # perf-lint: allow dynamic_call the game's hook, once a tick for every knife
-
-
-## Somebody alive without a knife within the pickup reach of one lying still takes it: one of [param near], or of everybody when null.
-func _offer(k: Knife, near: Variant = null) -> void:
-	var reach := float(rules.get("pickup", 1.0))
-	if reach <= 0.0 or k.phase == Phase.FLY or not player_ids.is_valid():
-		return
-	for id: int in (player_ids.call() if near == null else near):
-		var p = player_for.call(id)
-		if p == null or not p.is_alive() or p.arsenal == null or p.arsenal.carries(weapon_id):
-			continue
-		if k.riding and id == k.victim:
-			continue
-		var feet: Vector3 = p.controller.state.position
-		var close := Vector3(feet.x, clampf(k.at.y, feet.y, feet.y + 1.8), feet.z)
-		if close.distance_to(k.at) <= reach and _give_back(p, k):
-			_finish(k, id, false)
-			return
-
-
-## A Boomerang on its way back (the return leg) is caught when it passes within `boomerang_catch` metres of its
-## thrower's hand, the thrower alive with no knife: back in the hand, not dropped at the throw point.
-## False when it flies on (no catch rule, the thrower dead, away or already holding one).
-func _catch(k: Knife) -> bool:
-	var reach := float(rules.get("boomerang_catch", 0.0))
-	if reach <= 0.0 or not player_for.is_valid():
-		return false
-	var p = player_for.call(k.owner)
-	if p == null or not p.is_alive() or p.arsenal == null or p.arsenal.carries(weapon_id):
-		return false
-	if (p.muzzle_position() as Vector3).distance_to(k.at) > reach:
-		return false
-	_finish(k, k.owner, true)
 	return true
 
 
@@ -635,31 +401,16 @@ func mirror(id: int, owner: int, phase: int, victim: int, at: Vector3, motion: V
 		k.offset = at - (rider.controller.state.position as Vector3)
 
 
-## The living player [param id], or null.
 func _rider(id: int):
 	var p = player_for.call(id) if player_for.is_valid() and id != 0 else null
 	return p if p != null and p.is_alive() else null
 
 
 ## Client: flies the mirrors between events, against the world only; the server's next event corrects it.
+# native-twin: GSSimKnives.mirror_tick
 func _physics_process(delta: float) -> void:
-	if is_authority or _knives.is_empty():
-		return
-	for k: Knife in _knives.values():
-		if k.phase != Phase.FLY:
-			continue
-		k.age += 1
-		if not k.glide:
-			k.velocity.y -= (THROW_GRAVITY if k.bounces == 0 else GRAVITY) * delta
-		elif k.turn != Vector3.ZERO:
-			k.velocity = k.velocity.rotated(k.turn.normalized(), k.turn.length() * delta)
-		var step := k.velocity * delta
-		var hit := _sweep(k, step)
-		if hit == null:
-			k.at += step
-		else:
-			k.glide = false
-			_bounce(k, hit)
+	if not is_authority and _native != null and not _knives.is_empty():
+		_native.call(&"mirror_tick", self, delta)  # perf-lint: allow dynamic_call optional native class, once a tick
 
 
 ## Client: where the ragdolls and the blood are. Cheap; called every frame.
@@ -668,90 +419,20 @@ func bind_view(ragdoll_layer: Node, blood_layer: Node) -> void:
 	blood = blood_layer
 
 
-# hot-script: loops over the few knives out, a flying one placed by GSSimKnifeView
+# native-twin: GSSimKnives.draw
 func _process(delta: float) -> void:
-	if not draws or _knives.is_empty():
-		return
-	for id: int in _knives:
-		var k: Knife = _knives[id]
-		if not _stays(k):
-			_draw(k, delta)
+	if draws and _native != null and not _knives.is_empty():
+		_native.call(&"draw", self, delta)  # perf-lint: allow dynamic_call optional native class, once a frame
 
 
-## Whether [param k] was drawn at rest at the pose it still has, so there is nothing to place.
-# hot-script: a compare that saves placing a knife at rest
-func _stays(k: Knife) -> bool:
-	return k.settled and k.phase == k.drawn_phase and k.at == k.drawn_at and k.facing == k.drawn_facing \
-			and not k.riding and k.seek <= 0.0
-
-
-# hot-script: once a knife comes to rest
-func _settle(k: Knife) -> void:
-	k.settled = true
-	k.drawn_phase = k.phase
-	k.drawn_at = k.at
-	k.drawn_facing = k.facing
-
-
-# native-twin: GSSimKnifeView.fly
-func _draw(k: Knife, delta: float) -> void:
-	if k.holder == null:
-		k.holder = _make_holder()
-	k.settled = false
-	var model: Node3D = k.holder.get_child(0)
-	if k.phase == Phase.STUCK:
-		_draw_stuck(k, model, delta)
-		return
-	var c := _model_box.get_center()
-	if k.phase == Phase.FLY:
-		k.spun += SPIN * delta
-		if _view != null:
-			_view.call(&"fly", k.holder, model, k.at, k.facing, c, k.spun)  # perf-lint: allow dynamic_call gs-sim by name, one call a flying knife
-			return
-	var face := k.facing if k.facing.length() > 0.01 else Vector3.FORWARD
-	k.holder.global_transform = Transform3D(KnifePose.basis_along(face), k.at)
-	if k.phase == Phase.FLY:
-		## Tumbling end over end about its own centre.
-		model.transform = Transform3D(Basis(Vector3.RIGHT, -k.spun), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -c)
-	else:
-		## Flat on its side, a hair over the floor.
-		var lie := Basis(Vector3.FORWARD, PI * 0.5)
-		model.transform = Transform3D(lie, Vector3(0.0, _model_box.size.x * 0.5 + 0.005, 0.0)) * Transform3D(Basis.IDENTITY, -c)
-		_settle(k)
-
-
-## In the body: the tip [constant EMBED] past the hit point, following the ragdoll part nearest it.
-# hot-script: a stuck knife, not drawn again once it rests
-func _draw_stuck(k: Knife, model: Node3D, delta: float) -> void:
-	var c := _model_box.get_center()
-	model.transform = Transform3D(Basis.IDENTITY, Vector3(-c.x, -c.y, -_model_box.position.z - EMBED))
+## A knife drawn in a body for the first time: the wound round the blade, and the blood behind it.
+# hot-script: rules once a knife that sticks
+func _mark_wound(k: Knife) -> void:
 	if k.holder.get_child_count() < 2:
 		k.holder.add_child(KnifePose.wound())
 	if not k.bled:
 		k.bled = true
 		KnifePose.bleed(blood, k.at, k.facing)
-	if k.riding:
-		var rider = _rider(k.victim)
-		if rider != null:
-			k.holder.global_transform = Transform3D(KnifePose.basis_along(k.facing), (rider.controller.state.position as Vector3) + k.offset)
-			return
-		k.riding = false
-		k.seek = SEEK_SECONDS
-	if k.part != null:
-		if is_instance_valid(k.part) and k.part.is_inside_tree():
-			k.holder.global_transform = k.part.global_transform * k.part_local
-			return
-		k.part = null
-	k.holder.global_transform = Transform3D(KnifePose.basis_along(k.facing), k.at)
-	if k.seek > 0.0:
-		k.seek -= delta
-		k.part = KnifePose.nearest_part(ragdolls, k.at, PART_REACH)
-		if k.part != null:
-			k.part_local = k.part.global_transform.affine_inverse() * k.holder.global_transform
-			k.seek = 0.0
-			return
-	if k.seek <= 0.0:
-		_settle(k)
 
 
 func _make_holder() -> Node3D:

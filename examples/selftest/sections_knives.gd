@@ -52,14 +52,21 @@ class KnifePlayer extends RefCounted:
 		return controller.state.position + Vector3(0.0, 1.5, 0.0)
 
 
+## Checks in the sections that throw, which only gs-sim's GSSimKnives can fly.
+const THROW_CHECKS := 51
+
+
 func _test_knives() -> void:
+	_test_knife_wire()
+	if _waived(&"GSSimKnives"):
+		_skipped += THROW_CHECKS
+		return
 	_test_knife_charge()
 	_test_knife_boomerang_loop()
 	_test_knife_boomerang_catch()
 	_test_knife_boomerang_empty_hand()
 	_test_knife_boomerang_home()
 	_test_knife_boomerang_stick()
-	_test_knife_wire()
 
 
 func _knife_layer(players: Dictionary) -> GSWeaponKnives:
@@ -431,8 +438,11 @@ func _test_knife_wire() -> void:
 	client.is_authority = false
 	add_child(client)
 	client.mirror(7, 1, GSWeaponKnives.Phase.FLY, 0, Vector3.ZERO, Vector3(0.0, 0.0, -30.0), true, turn)
-	client._physics_process(1.0 / RATE)
-	var ck: GSWeaponKnives.Knife = client.get_knife(7)
-	_check(ck.velocity.y == 0.0 and ck.velocity.x != 0.0, "a client glides and turns it between events")
+	if _waived(&"GSSimKnives"):
+		_skipped += 1
+	else:
+		client._physics_process(1.0 / RATE)
+		var ck: GSWeaponKnives.Knife = client.get_knife(7)
+		_check(ck.velocity.y == 0.0 and ck.velocity.x != 0.0, "a client glides and turns it between events")
 	client.queue_free()
 	_done()

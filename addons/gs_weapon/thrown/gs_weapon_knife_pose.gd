@@ -1,5 +1,5 @@
 extends RefCounted
-## Where a drawn knife points and how big its model is, for [GSWeaponKnives]. No class_name: only that script loads it.
+## How big a drawn knife's model is, and the marks it leaves in a body, for [GSWeaponKnives]. No class_name: only that script loads it.
 
 
 ## The model's mesh extent in its own space.
@@ -17,33 +17,6 @@ static func bounds_under(n: Node, inv: Transform3D, acc: Variant) -> Variant:
 	for i in n.get_child_count():
 		acc = bounds_under(n.get_child(i), inv, acc)
 	return acc
-
-
-## A basis whose -Z is [param forward].
-static func basis_along(forward: Vector3) -> Basis:
-	var f := forward.normalized()
-	var up := Vector3.UP if absf(f.dot(Vector3.UP)) < 0.98 else Vector3.RIGHT
-	return Basis.looking_at(f, up)
-
-
-## The ragdoll part of [param ragdolls] nearest [param at], within [param reach] metres, or null.
-## [param ragdolls] is untyped because it may be freed already, which a typed parameter refuses.
-# hot-script: while a stuck knife looks for its body, under a second
-static func nearest_part(ragdolls: Variant, at: Vector3, reach: float) -> Node3D:
-	if ragdolls == null or not is_instance_valid(ragdolls) or not ragdolls.has_method(&"live"):  # perf-lint: allow dynamic_call the game's ragdolls, only until a stuck knife finds its body
-		return null
-	var best: Node3D = null
-	var best_d := reach
-	for doll in ragdolls.call(&"live"):  # perf-lint: allow dynamic_call the game's ragdolls, only until a stuck knife finds its body
-		if doll == null or not is_instance_valid(doll) or not doll.has_method(&"part_nodes"):  # perf-lint: allow dynamic_call the game's ragdolls, only until a stuck knife finds its body
-			continue
-		for part in doll.call(&"part_nodes"):  # perf-lint: allow dynamic_call the game's ragdolls, only until a stuck knife finds its body
-			if part is Node3D and is_instance_valid(part):
-				var d: float = (part as Node3D).global_position.distance_to(at)
-				if d < best_d:
-					best_d = d
-					best = part
-	return best
 
 
 ## Blood behind and below a knife that struck a body at [param at].

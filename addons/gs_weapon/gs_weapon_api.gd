@@ -157,5 +157,8 @@ extends RefCounted
 ## [code]GSWeaponDropRules.native_reach[/code] and [code]native_tick[/code] (63, 90; `sv_weapon_drop_native`, `sv_weapon_drop_native_tick`)
 ## and [code]GSWeaponTracers.native_tracers[/code]. Without the library an error says so; drops then fall but never settle, expire or get
 ## picked up, and no tracer is drawn. No pack or game named what went, so OLDEST stays 1.
-const LEVEL := 102
+## 103: [GSWeaponKnives] flies, bounces, hands over and draws its knives in gs-sim's [code]GSSimKnives[/code] only (gs-sim API 198);
+## the script twin is gone, with GSWeaponKnifePose's `basis_along` and `nearest_part`. Without the library an error says so and
+## [method GSWeaponKnives.throw] returns 0. No pack or game named what went, so OLDEST stays 1.
+const LEVEL := 103
 const OLDEST := 1
