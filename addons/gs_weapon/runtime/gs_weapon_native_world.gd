@@ -1,5 +1,5 @@
 ## Arsenals whose turns gs-sim's `GSSimWorld` takes: seats them there and sends script writes over. The world writes a
-## turn into them and emits their signals itself (gs-sim API 201). One of these per world.
+## turn into them and emits their signals itself (gs-sim API 203). One of these per world.
 ##
 ## A script write to a seated arsenal (a pickup, a spawn loadout, an admin's give) marks it stale through its revision
 ## box, once, and [method refresh] sends it over again before the next turn. So a settled player costs nothing here.
@@ -59,7 +59,7 @@ var _told: Dictionary[String, bool] = {}
 # hot-script: once per world opened, not per tick
 func open(p_world: Object) -> bool:
 	if p_world == null or not p_world.has_method(&"raise_events"):  # perf-lint: allow dynamic_call once per world; an older gs-sim has no raise_events
-		_say_once("native weapon turns need the GameSpice Sim library, API 201 or newer: the script keeps them")
+		_say_once("native weapon turns need the GameSpice Sim library, API 203 or newer: the script keeps them")
 		return false
 	world = p_world
 	return true

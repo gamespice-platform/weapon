@@ -17,7 +17,7 @@ const _PUT_MOVE := 2
 ## Seconds this layer has been ticked; stamps `touched`.
 var _clock: float = 0.0
 ## The native rows; null only without the library, which is reported once, and then the drops fall but never settle or expire.
-var _rows: Object = _Native.make(&"GSSimDropClock", &"positions_of", 201)
+var _rows: Object = _Native.make(&"GSSimDropClock", &"positions_of", 203)
 ## Added to the radius [method any_in_reach] asks, so float rounding can only let a far drop through to the exact scan, never stop a near one.
 const REACH_PAD := 0.001
 
