@@ -6,7 +6,7 @@ Aiming with the knife in hand throws it. The server flies each knife on the tick
 
 A game owns one as a child node: fill its fields, call `input` before players simulate and `tick` after, and forward its `changed` signal.
 
-gs-sim's `GSSimKnives` (gs-sim API 198) flies, bounces, hands over and draws them, one call a tick and one a frame. There is no script copy: without the library an error says so and `throw` returns 0, which is what a plain web export does. The hit rule (`_kill`), the hand-over (`_give_back`, `_finish`) and the `changed` signal stay in the script and are called when they happen.
+gs-sim's `GSSimKnives` (gs-sim API 199) flies, bounces, hands over and draws them, one call a tick and one a frame. There is no script copy: without the library an error says so and `throw` returns 0, which is what a plain web export does. The hit rule (`_kill`), the hand-over (`_give_back`, `_finish`) and the `changed` signal stay in the script and are called when they happen.
 
 ## Charge and boomerang
 

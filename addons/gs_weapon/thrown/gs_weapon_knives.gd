@@ -98,9 +98,9 @@ var look_of: Callable = Callable()
 ## Server: a gliding knife's state is re-sent this often, since homing is not extrapolated (0 never).
 var glide_sync_ticks: int = 8
 
-## gs-sim's GSSimKnives (API 198) flies, bounces, hands over and draws every knife, in one call a tick and one a frame.
+## gs-sim's GSSimKnives (API 199) flies, bounces, hands over and draws every knife, in one call a tick and one a frame.
 ## Null without it, and then nobody can throw.
-var _native: RefCounted = Native.make(&"GSSimKnives", &"tick", 198)
+var _native: RefCounted = Native.make(&"GSSimKnives", &"tick", 199)
 
 var _knives: Dictionary = {}
 var _next_id: int = 1
