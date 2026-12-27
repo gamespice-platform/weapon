@@ -367,7 +367,7 @@ func _test_attachments_wire() -> void:
 	_check(GSWeaponNetSync.specs().size() == 3, "specs() is unchanged")
 	var fs := GSWeaponNetSync.fitting_specs()
 	_check(fs.size() == 1 and fs[0]["property"] == &"net_fitted" and not bool(fs[0]["owner_only"]), "fitting_specs is one public property")
-	_check(int(fs[0]["bits"]) == GSWeaponNetSync.FITTED_BITS and GSWeaponNetSync.fitting_bits() == 16, "of 16 bits")
+	_check(int(fs[0]["bits"]) == GSWeaponNetSync.FITTED_BITS and GSWeaponNetSync.fitting_bits() == 32, "of 32 bits")
 
 	var fake := _FakeFitted.new()
 	GSWeaponNetSync.pull(shooter, fake)

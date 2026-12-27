@@ -82,9 +82,6 @@ addons/gs_weapon/drops/gs_weapon_drops.gd::_ground::untyped_array	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::_make::alloc	4
 addons/gs_weapon/drops/gs_weapon_drops.gd::_make::string_build	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::_make::untyped_array	3
-addons/gs_weapon/drops/gs_weapon_drops.gd::_nearest::alloc	1
-addons/gs_weapon/drops/gs_weapon_drops.gd::_nearest::dynamic_call	2
-addons/gs_weapon/drops/gs_weapon_drops.gd::_nearest::untyped_array	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::_remove::alloc	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::_remove::untyped_array	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::_replace_same::alloc	2
@@ -101,7 +98,6 @@ addons/gs_weapon/drops/gs_weapon_drops.gd::_team::dynamic_call	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::_unload::dynamic_call	2
 addons/gs_weapon/drops/gs_weapon_drops.gd::_unload::untyped_array	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::_victim::untyped_array	2
-addons/gs_weapon/drops/gs_weapon_drops.gd::check_support::untyped_array	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::describe::untyped_array	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::drop_dead::dynamic_call	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::drop_dead::untyped_array	1
@@ -287,7 +283,6 @@ addons/gs_weapon/thrown/gs_weapon_knife_wire.gd::read_knife::untyped_array	1
 addons/gs_weapon/thrown/gs_weapon_knife_wire.gd::read_knife::untyped_param	1
 addons/gs_weapon/thrown/gs_weapon_knife_wire.gd::write_knife::untyped_param	1
 addons/gs_weapon/thrown/gs_weapon_knives.gd::<members>::untyped_array	7
-addons/gs_weapon/thrown/gs_weapon_knives.gd::_bleed::dynamic_call	4
 addons/gs_weapon/thrown/gs_weapon_knives.gd::_catch::dynamic_call	1
 addons/gs_weapon/thrown/gs_weapon_knives.gd::_catch::untyped_var	1
 addons/gs_weapon/thrown/gs_weapon_knives.gd::_draw_stuck::untyped_var	1
@@ -302,7 +297,6 @@ addons/gs_weapon/thrown/gs_weapon_knives.gd::_home::untyped_var	1
 addons/gs_weapon/thrown/gs_weapon_knives.gd::_kill::alloc	1
 addons/gs_weapon/thrown/gs_weapon_knives.gd::_kill::dynamic_call	1
 addons/gs_weapon/thrown/gs_weapon_knives.gd::_kill::untyped_var	1
-addons/gs_weapon/thrown/gs_weapon_knives.gd::_nearest_part::dynamic_call	4
 addons/gs_weapon/thrown/gs_weapon_knives.gd::_offer::dynamic_call	2
 addons/gs_weapon/thrown/gs_weapon_knives.gd::_offer::untyped_var	1
 addons/gs_weapon/thrown/gs_weapon_knives.gd::_path_point::alloc	4

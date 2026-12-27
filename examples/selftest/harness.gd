@@ -6,6 +6,8 @@ extends Node
 
 var _passed: int = 0
 var _failed: int = 0
+## Checks left out because a build server has no GameSpice Sim library.
+var _skipped: int = 0
 var _failures: Array[String] = []
 var _sections_entered: int = 0
 var _sections_finished: int = 0

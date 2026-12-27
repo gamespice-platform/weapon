@@ -248,34 +248,12 @@ func _ammo_fits(arsenal: Object, state: Dictionary, def: Object) -> bool:
 
 ## The best drop within [param radius] of [param position]; with [param arsenal], only one whose slot is empty.
 ## A drop in front of [param direction] beats one behind at the same distance.
-# native-twin: GSSimDropClock.nearest
 func _nearest(arsenal: Object, position: Vector3, direction: Vector3, radius: float, taker_team: int = 0, empty_only: bool = false) -> int:
 	if not rules.allow_pickup:
 		return 0
-	if _rows_rank and _rows.count() == _entries.size():
-		return _first_allowed(arsenal, _rows.nearest(position, direction, radius), taker_team, empty_only)
-	var best := 0
-	var best_score := INF
-	for id: int in _entries:
-		var e: Dictionary = _entries[id]
-		if rules.team_only and taker_team != 0 and int(e["team"]) != 0 and int(e["team"]) != taker_team:
-			continue
-		# The reach first: every test here only skips, so their order leaves the answer as it was, and a drop out of reach
-		# (most of them, for most players) no longer pays the catalogue and slot lookups (auto pickup asks per player a tick).
-		var offset := (e["body"] as Node3D).global_position - position
-		var d := offset.length()
-		if d > radius or _delay_of(id) > 0.0:
-			continue
-		if arsenal != null:
-			var def: Object = arsenal.get(&"catalogue").call(&"get_def", StringName(e["state"]["id"]))
-			if def == null or (empty_only and arsenal.call(&"has_slot", def.get(&"slot"))):
-				continue
-		var facing := offset.normalized().dot(direction.normalized()) if direction != Vector3.ZERO and d > 0.01 else 0.0
-		var score := d - facing * 0.5
-		if score < best_score:
-			best = id
-			best_score = score
-	return best
+	if _rows == null:
+		return 0
+	return _first_allowed(arsenal, _rows.nearest(position, direction, radius), taker_team, empty_only)
 
 
 func _team(player_id: int) -> int:
@@ -287,10 +265,9 @@ func drop_team(drop_id: int) -> int:
 	return int(_entries[drop_id]["team"]) if _entries.has(drop_id) else 0
 
 
-## Takes drop [param best] into [param arsenal]. A free slot takes it with its ammunition and attachments as
-## it lay. The same weapon twice unloads its ammunition into the reserve (the overflow stays), or with
-## [param held] trades fittings. A different weapon already in the slot is swapped out from the taker's hands, below their eye at [param taker_at] (not where the taken weapon lay),
-## carrying their velocity plus a toss along [param aim], so moving and looking place it.
+## Takes drop [param best] into [param arsenal]: into a free slot as it lay. The same weapon twice unloads into the
+## reserve (the overflow stays), or with [param held] trades fittings. Another weapon in the slot is swapped out from
+## the taker's hands, below their eye at [param taker_at], with their velocity plus a toss along [param aim].
 func _take(arsenal: Object, best: int, taker_id: int, r: GSWeaponDropRules = null, held: bool = false, keyed: bool = false, taker_at: Vector3 = Vector3.INF,
 		aim: Vector3 = Vector3.ZERO) -> int:
 	if best == 0:
@@ -430,12 +407,8 @@ func tick(delta: float) -> void:
 		# Fail loudly, never clamp: a negative limit is a caller bug, and the drops stay as they were.
 		GSLog.error(CHANNEL, "drop rules invalid; tick skipped", {"problems": "; ".join(bad)})
 		return
-	if rules.native_tick != _rows_asked:
-		_switch_rows(rules.native_tick)
 	if _rows != null:
 		_act_on(_rows.tick(delta, _clock, rules.sleep_time, rules.settle_max_sec, rules.rescue, is_authority, collision_mask))
-	else:
-		_walk(delta)
 	# A moving drop's pose changes in the physics step after this tick.
 	if active_count() > 0:
 		_revision += 1
@@ -474,44 +447,6 @@ func _act_on(acts: PackedInt64Array) -> void:
 				_ground(id, e, body)
 			_ACT_LOST:
 				_remove(id, 0)
-
-
-## The walk [code]GSSimDropClock.tick[/code] mirrors, for a build without it.
-func _walk(delta: float) -> void:
-	for id: int in _entries.keys():
-		var e: Dictionary = _entries[id]  # perf-lint: allow untyped_array the drop's row is a plain Dictionary
-		e["delay"] = maxf(float(e["delay"]) - delta, 0.0)
-		e["age"] = float(e["age"]) + delta
-		var body: RigidBody3D = e["body"]
-		# A slow launch still gathers speed falling; switch CCD on once one tick's travel passes half the box's thinnest side.
-		# Mirrors fall on their own too, so this runs on the client as well.
-		if not bool(e["rest"]) and not body.continuous_cd:
-			var thin: float = minf(minf((e["size"] as Vector3).x, (e["size"] as Vector3).y), (e["size"] as Vector3).z)
-			body.continuous_cd = body.linear_velocity.length() * delta > thin * 0.5
-		if not bool(e["rest"]) and rules.rescue and _rescue(id, e, body):
-			continue
-		if not is_authority:
-			continue
-		if not bool(e["rest"]):
-			if body.linear_velocity.length() < SETTLE_SPEED and body.angular_velocity.length() < SETTLE_SPEED * 2.0:
-				e["still"] = float(e["still"]) + delta
-			else:
-				e["still"] = 0.0
-				e["touched"] = _clock
-			e["moving"] = float(e.get("moving", 0.0)) + delta
-			if float(e["still"]) >= rules.sleep_time and rules.lie_flat and _topple(e, body):
-				e["still"] = 0.0
-			elif float(e["still"]) >= rules.sleep_time:
-				_rest(id, e, body)
-			elif rules.settle_max_sec > 0.0 and float(e["moving"]) >= rules.settle_max_sec:
-				_rest_grounded(id, e, body)
-		elif body.global_position.y < -200.0:
-			_remove(id, 0)
-		elif e.has("ground_in"):
-			e["ground_in"] = int(e["ground_in"]) - 1
-			if int(e["ground_in"]) <= 0:
-				e.erase("ground_in")
-				_ground(id, e, body)
 
 
 ## Puts a moving drop back on the floor its centre passed down through since the last tick (the solver tunnels a few in a
@@ -574,23 +509,10 @@ func check_support() -> int:
 	if not is_authority or not is_inside_tree() or collision_mask == 0:
 		return 0
 	var woke := 0
-	if _rows_sweep:
-		for id: int in _rows.unsupported(SUPPORT_GAP):
-			if _entries.has(id) and _fall_again(id):
-				woke += 1
-		return woke
-	for id: int in _entries.keys():
-		var e: Dictionary = _entries[id]
-		# A floorless drop already swept 40 m down for a floor and found none: sweeping again each pass cost 300 ms.
-		if not bool(e["rest"]) or e.has("ground_in") or e.has("floorless"):
-			continue
-		var body: RigidBody3D = e["body"]
-		if not body.is_inside_tree():
-			continue
-		var at := body.global_transform
-		if _sweep(body, at, Vector3.DOWN * SUPPORT_GAP).length() < SUPPORT_GAP - 0.0001 or _overlaps(body, at.translated(Vector3.DOWN * SUPPORT_GAP)):
-			continue
-		if _fall_again(id):
+	if _rows == null:
+		return 0
+	for id: int in _rows.unsupported(SUPPORT_GAP):
+		if _entries.has(id) and _fall_again(id):
 			woke += 1
 	return woke
 
@@ -617,31 +539,16 @@ func _fall_again(id: int) -> bool:
 ## drop frozen inside the floor (a stair tread, a crate edge) comes up out of it. Finding no floor within
 ## [constant RESCUE_DEPTH] it stays put and is marked floorless, so [method check_support] skips it until it is woken.
 func _ground(id: int, e: Dictionary, body: RigidBody3D) -> void:
-	if not is_inside_tree():
+	if _rows == null or not is_inside_tree():
 		return
-	var start := body.global_transform
 	var flat := Transform3D(_laid_flat(e, body.global_basis), body.global_position)
-	if _rows_sweep:
-		var put: Array = _rows.ground(body, flat, RESCUE_DEPTH, SUPPORT_GAP)  # perf-lint: allow untyped_array one drop landing: [what, pose, metres]
-		match int(put[0]):
-			_PUT_FLOORLESS:
-				e["floorless"] = true
-				_rows.floorless(id)
-			_PUT_MOVE:
-				_put_down(id, body, put[1], put[2])
-		return
-	var from := flat if not _overlaps(body, flat) else start
-	var at := _lift_clear(body, from)
-	var down := _sweep_down(body, at, RESCUE_DEPTH)
-	if down.length() >= RESCUE_DEPTH - 0.01:
-		e["floorless"] = true
-		return
-	if from.origin.distance_to(at.origin) < 0.001 and down.length() <= SUPPORT_GAP * 0.5:
-		return # clear and on the floor already (close enough that check_support leaves it be)
-	var landed := at.translated(down)
-	if landed.origin.distance_to(start.origin) < 0.002 and landed.basis.is_equal_approx(start.basis):
-		return
-	_put_down(id, body, landed, down.length())
+	var put: Array = _rows.ground(body, flat, RESCUE_DEPTH, SUPPORT_GAP)  # perf-lint: allow untyped_array one drop landing: [what, pose, metres]
+	match int(put[0]):
+		_PUT_FLOORLESS:
+			e["floorless"] = true
+			_rows.floorless(id)
+		_PUT_MOVE:
+			_put_down(id, body, put[1], put[2])
 
 
 func _put_down(id: int, body: RigidBody3D, landed: Transform3D, fell: float) -> void:
@@ -713,7 +620,6 @@ func _make(id: int, state: Dictionary, at: Transform3D, velocity: Vector3, owner
 	body.linear_velocity = velocity
 	body.angular_velocity = Vector3(rng.randf_range(-2.0, 2.0), rng.randf_range(-1.0, 1.0), rng.randf_range(-2.0, 2.0)) if is_authority else Vector3.ZERO
 	_order += 1
-	_rids_dirty = true
 	_entries[id] = {"body": body, "state": state, "age": 0.0, "life": life, "delay": delay,
 		"still": 0.0, "rest": false, "size": size, "owner": owner_id, "order": _order, "team": team, "touched": _clock,
 		"origin": at.origin, "last": at.origin}
@@ -786,7 +692,6 @@ func _remove(id: int, taker_id: int, tell: bool = true) -> void:
 	if _rays != null: _rays.remove(id)
 	if _rows != null: _rows.remove(id)
 	_pinned.erase(id)
-	_rids_dirty = true
 	_revision += 1
 	_contents_revision += 1
 	var body: RigidBody3D = e["body"]

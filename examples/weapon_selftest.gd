@@ -2,7 +2,7 @@ extends "selftest/sections_grenade.gd"
 
 ## GameSpice Weapon's self-test. Headless, no network, no scene but this one.
 
-const CHECKS := 1117
+const CHECKS := 1107
 
 
 func _ready() -> void:
@@ -27,7 +27,7 @@ func _run() -> void:
 
 	# A runtime error in a section's last statement leaves both section counters satisfied with checks
 	# missing, so the total is checked too.
-	if _passed + _failed != CHECKS:
+	if _passed + _failed + _skipped != CHECKS:
 		print("ERROR: %d checks ran, %d expected. A section aborted part-way." % [
 			_passed + _failed, CHECKS
 		])
@@ -100,7 +100,6 @@ func _run_sections() -> void:
 	_test_ballistics()
 	_test_bullets()
 	_test_tracer_streak()
-	_test_tracer_native()
 	_test_hitscan_unchanged()
 	_test_bullet_bridge()
 	_test_bullet_native()

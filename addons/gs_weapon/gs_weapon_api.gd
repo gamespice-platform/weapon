@@ -153,5 +153,9 @@ extends RefCounted
 ## 99: [member GSWeaponBullets.wind] pushes simulated bullets through their drag, scaled by the ballistics rules' [code]wind[/code] (calm by default); [method GSWeaponTrajectory.step], [method GSWeaponTrajectory.fly] and [method GSWeaponTrajectory.drop_at] take the air. [member GSWeaponBallistics.tracer_width] and [member GSWeaponBallistics.tracer_length] size a gun's tracer (0 = the tracers'). With [member GSWeaponBullets.rewound_bounds_fn] and gs-sim API 131 lagged bullets clear of every rewound body fly natively too; same hits. Additive. OLDEST stays 1.
 ## 100: with gs-sim API 133 [code]GSSimWorld.write_back[/code] writes a turn's results into the arsenals of `runtime/gs_weapon_native_world.gd` in one call (`native_back`, default on). Same values, setters and signals. Additive. OLDEST stays 1.
 ## 101: (also `GSWeaponBallistics.recoil_braced`) `net_fitted` is 32 bits (was 16): a gun may declare more mounts.
-const LEVEL := 101
+## 102: [GSWeaponDrops] and [GSWeaponTracers] run in GameSpice Sim only (API 51 and up). Their script twins are gone, and with them
+## [code]GSWeaponDropRules.native_reach[/code] and [code]native_tick[/code] (63, 90; `sv_weapon_drop_native`, `sv_weapon_drop_native_tick`)
+## and [code]GSWeaponTracers.native_tracers[/code]. Without the library an error says so; drops then fall but never settle, expire or get
+## picked up, and no tracer is drawn. No pack or game named what went, so OLDEST stays 1.
+const LEVEL := 102
 const OLDEST := 1

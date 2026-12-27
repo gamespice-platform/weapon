@@ -71,10 +71,7 @@ addons/gs_weapon/core/gs_weapon_slot_history.gd::back::unported_gdscript	7
 addons/gs_weapon/core/gs_weapon_slot_history.gd::last::unported_gdscript	1
 addons/gs_weapon/core/gs_weapon_slot_history.gd::note::unported_gdscript	8
 addons/gs_weapon/core/gs_weapon_spawn.gd::speed::unported_gdscript	1
-addons/gs_weapon/drops/gs_weapon_drops.gd::_nearest::unported_gdscript	24
 addons/gs_weapon/drops/gs_weapon_drops_clock.gd::_first_allowed::unported_gdscript	11
-addons/gs_weapon/drops/gs_weapon_drops_clock.gd::_switch_rows::unported_gdscript	18
-addons/gs_weapon/drops/gs_weapon_drops_push.gd::bounds::unported_gdscript	10
 addons/gs_weapon/drops/gs_weapon_pickup_view.gd::_size_text::unported_gdscript	6
 addons/gs_weapon/grenade/gs_blind_ledger.gd::is_blind::unported_gdscript	1
 addons/gs_weapon/grenade/gs_blind_ledger.gd::remaining::unported_gdscript	1
@@ -90,8 +87,6 @@ addons/gs_weapon/runtime/gs_weapon_bullets.gd::step::unported_gdscript	29
 addons/gs_weapon/runtime/gs_weapon_bullets.gd::tuning_of::unported_gdscript	2
 addons/gs_weapon/runtime/gs_weapon_native_world.gd::open::unported_gdscript	9
 addons/gs_weapon/runtime/gs_weapon_native_world.gd::read_back::unported_gdscript	11
-addons/gs_weapon/runtime/gs_weapon_tracers.gd::_drop::unported_gdscript	6
-addons/gs_weapon/runtime/gs_weapon_tracers.gd::span_at::unported_gdscript	5
 addons/gs_weapon/thrown/gs_weapon_knife_pose.gd::bleed::unported_gdscript	6
 addons/gs_weapon/thrown/gs_weapon_knife_pose.gd::nearest_part::unported_gdscript	14
 addons/gs_weapon/thrown/gs_weapon_knife_pose.gd::wound::unported_gdscript	11
@@ -104,8 +99,4 @@ addons/gs_weapon/view/gs_weapon_anim_sidecar.gd::put::unported_gdscript	6
 addons/gs_weapon/view/gs_weapon_inspect.gd::fraction::unported_gdscript	1
 addons/gs_weapon/view/gs_weapon_inspect.gd::shown::unported_gdscript	2
 addons/gs_weapon/view/gs_weapon_inspect.gd::start::unported_gdscript	5
-addons/gs_weapon/view/gs_weapon_iron_sight.gd::_is_triangles::unported_gdscript	1
-addons/gs_weapon/view/gs_weapon_iron_sight.gd::_triangles::unported_gdscript	37
-addons/gs_weapon/view/gs_weapon_iron_sight.gd::span::unported_gdscript	41
 addons/gs_weapon/view/gs_weapon_scope_overlay.gd::_shown::unported_gdscript	1
-addons/gs_weapon/view/gs_weapon_sight_line_job.gd::is_triangles::unported_gdscript	3

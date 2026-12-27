@@ -2,7 +2,7 @@ extends "res://examples/drop_selftest_native.gd"
 
 ## Dropped weapons: rules, throw, empty-slot pickup, expiry, cap. Headless.
 
-const CHECKS := 259
+const CHECKS := 253
 
 
 func _ready() -> void:
@@ -12,6 +12,10 @@ func _ready() -> void:
 
 func _run() -> void:
 	print("gs-weapon drop self-test")
+	if _waived(&"GSSimDropClock"):
+		print("no gs-sim library here: skipped")
+		get_tree().quit(0)
+		return
 	_test_rules()
 	_test_throw_and_swap()
 	_test_pickup_rules()
@@ -38,7 +42,7 @@ func _run() -> void:
 	_test_reach()
 	_test_remove_pin()
 	await _test_prompt_above_hud()
-	await _test_native_parity()
+	await _test_native_rays()
 	await _test_bench()
 	print("")
 	print("%d sections entered, %d finished, %d passed, %d failed" % [_sections_entered, _sections_finished, _passed, _failed])
@@ -75,7 +79,7 @@ func _test_rules() -> void:
 	_check(r.set_cvar("sv_weapon_drop_scan", "0") and r.scan_interval == 0.0, "sv_weapon_drop_scan 0 scans every tick")
 	_check(not r.set_cvar("sv_weapon_drop_time", "soon"), "a non-number is refused")
 	_check(not r.set_cvar("sv_other", "1"), "another cvar is not ours")
-	_check(r.cvar_specs().size() == 37, "thirty-seven cvars are described")
+	_check(r.cvar_specs().size() == 35, "thirty-five cvars are described")
 	_done()
 
 
@@ -706,10 +710,10 @@ func _test_revision() -> void:
 	_done()
 
 
-## The reach prefilter (API 63): never says "nothing" where a drop is in reach, native and script agree, the full
+## The reach prefilter (API 63): never says "nothing" where a drop is in reach, the full
 ## answers of prompt_for and take_for are what the scan alone gives, and the per-field readers match resolve.
 func _test_reach() -> void:
-	_section("reach prefilter: same answers, native or script")
+	_section("reach prefilter: every drop in reach is found")
 	var drops := _drops()
 	drops.rules.pickup_delay = 0.0
 	var rng := RandomNumberGenerator.new()
@@ -722,9 +726,7 @@ func _test_reach() -> void:
 		drops.mirror_settled(d, Transform3D(Basis(), p))
 		points.append(p)
 		ids.append(d)
-	var native := ClassDB.class_exists(&"GSSimWeaponReach")
 	var miss := 0
-	var split := 0
 	var near := 0
 	var prompt_off := 0
 	for _k in 400:
@@ -734,18 +736,12 @@ func _test_reach() -> void:
 		for p: Vector3 in points:
 			if p.distance_to(at) <= radius:
 				brute = true
-		drops.rules.native_reach = false
-		var script := drops.any_in_reach(at, radius)
-		drops.rules.native_reach = true
-		var nat := drops.any_in_reach(at, radius)
-		miss += 1 if brute and not script else 0
-		split += 1 if script != nat else 0
+		miss += 1 if brute != drops.any_in_reach(at, radius) else 0
 		near += 1 if brute else 0
 		var dir := Vector3(rng.randf_range(-1.0, 1.0), 0.0, rng.randf_range(-1.0, 1.0))
 		var want := drops._nearest(null, at, dir, drops.rules.use_radius)
 		prompt_off += 0 if int(drops.prompt_for(null, at, dir).get("id", 0)) == want else 1
-	_check(miss == 0 and near > 20 and near < 380, "the script prefilter finds every drop in reach (%d of 400 near, %d missed)" % [near, miss])
-	_check(split == 0, "native (%s) and script agree on all 400 (%d differ)" % ["loaded" if native else "absent, script twice", split])
+	_check(miss == 0 and near > 20 and near < 380, "any_in_reach is right on all 400 (%d near, %d wrong)" % [near, miss])
 	_check(prompt_off == 0, "prompt_for gives what the scan alone gives (%d differ)" % prompt_off)
 	_check_native_picks(drops, rng)
 	var far := points[0] + Vector3(0.0, 0.0, 50.0)
@@ -763,15 +759,6 @@ func _test_reach() -> void:
 			bad += 0 if r.use_radius_for(src) == full.use_radius else 1
 			bad += 0 if r.key_hold_for(src) == full.key_hold else 1
 	_check(bad == 0, "pickup_radius_for, use_radius_for and key_hold_for equal resolve's fields (%d differ)" % bad)
-	# Nothing in reach (the usual case), per call: native and script, printed for the record.
-	var a := _arsenal()
-	drops.rules.auto_pickup = true
-	for on: bool in [false, true]:
-		drops.rules.native_reach = on
-		var t0 := Time.get_ticks_usec()
-		for _k in 4000:
-			var _t := drops.take_for(a, Vector3(30.0, 0.0, -30.0), 2)
-		print("    take_for, nothing in reach, %s: %.3f us a call" % ["native" if on and native else "script", float(Time.get_ticks_usec() - t0) / 4000.0])
 	_drop(drops)
 	_done()
 

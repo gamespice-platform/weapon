@@ -138,7 +138,16 @@ func _static_box(size: Vector3, at: Vector3) -> StaticBody3D:
 ## The gap under a drop as the physics sees it (its whole box swept down, other drops ignored).
 func _gap_under(drops: GSWeaponDrops, id: int) -> float:
 	var body: RigidBody3D = drops._entries[id]["body"]
-	return drops._sweep_down(body, body.global_transform, 3.0).length()
+	var q := PhysicsTestMotionParameters3D.new()
+	q.margin = 0.001
+	var others: Array[RID] = []
+	for e: Dictionary in drops._entries.values():
+		others.append((e["body"] as RigidBody3D).get_rid())
+	q.exclude_bodies = others
+	q.from = body.global_transform
+	q.motion = Vector3.DOWN * 3.0
+	var met := PhysicsTestMotionResult3D.new()
+	return met.get_travel().length() if PhysicsServer3D.body_test_motion(body.get_rid(), q, met) else 3.0
 
 
 func _test_settle_rules() -> void:

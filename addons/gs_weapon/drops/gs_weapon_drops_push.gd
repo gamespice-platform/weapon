@@ -17,10 +17,8 @@ var rng: RandomNumberGenerator = _fresh_rng()
 ## Optional [code]func(from: Vector3, to: Vector3) -> bool[/code] that says whether an explosion at [code]from[/code]
 ## reaches [code]to[/code]; a game assigns its combat trace's [code]line_of_sight[/code] so walls shield drops as they do players.
 var can_see: Callable = Callable()
-## gs-sim's boxes for [method raycast], kept by the drops layer as weapons drop and go. Null without the library
-## (or with one older than the class), and then the script loop runs.
-var _rays: Object = ClassDB.instantiate(&"GSSimDropRays") if ClassDB.class_exists(&"GSSimDropRays") else null
-var _rays_bound: bool = _rays != null and _rays.has_method(&"bounds")
+## gs-sim's boxes for [method raycast], kept by the drops layer as weapons drop and go. Null only without the library.
+var _rays: Object = _Native.make(&"GSSimDropRays", &"bounds", 51)
 
 
 ## Seeds [member rng] from a match or sim seed: the same seed and the same calls give the same drops, rolls and evictions.
@@ -36,67 +34,23 @@ static func _fresh_rng() -> RandomNumberGenerator:
 
 ## A sphere round each box [method raycast] tests, as `[centres, radii]`: a trace whose `ray_observer` pushes drops returns
 ## it from `watched_bounds()` ([GSWeaponBulletWorld]). None while a shot moves nothing.
-# native-twin: GSSimDropRays.bounds
 func bounds() -> Array:  # perf-lint: allow untyped_array one pair a tick for every bullet, not per bullet
-	var centres := PackedVector3Array()
-	var radii := PackedFloat64Array()
-	if is_authority and rules.shootable:
-		if _rays_bound and _rays.count() == _entries.size():
-			return _rays.bounds()
-		for id: int in _entries:
-			var body: RigidBody3D = _entries[id]["body"]
-			centres.append(body.global_transform * _centre(body))
-			radii.append(_half_extents(body).length())
-	return [centres, radii]  # perf-lint: allow alloc one pair a tick for every bullet, not per bullet
+	if _rays == null or not is_authority or not rules.shootable:
+		return [PackedVector3Array(), PackedFloat64Array()]  # perf-lint: allow alloc one pair a tick for every bullet, not per bullet
+	return _rays.bounds()
 
 
 ## The drop a segment from [param from] to [param to] crosses first, as {id, point, distance}, or empty.
 ## Boxes are tested in their own frame, so no physics layer is needed and the shot trace stays untouched.
 func raycast(from: Vector3, to: Vector3) -> Dictionary:
-	var best := {}
-	var best_t := INF
 	var seg := to - from
 	var length := seg.length()
-	if length < 0.0001:
-		return best
-	# The counts differ only when something filled [code]_entries[/code] past the drops layer.
-	if _rays != null and _rays.count() == _entries.size():
-		var hit_row: PackedFloat64Array = _rays.raycast(from, to)
-		if hit_row.is_empty():
-			return best
-		best["id"] = int(hit_row[0])
-		best["point"] = from + seg / length * hit_row[1]
-		best["distance"] = hit_row[1]
-		return best
-	for id: int in _entries:
-		var body: RigidBody3D = _entries[id]["body"]
-		var inv := body.global_transform.affine_inverse()
-		var o := inv * from
-		var d := inv.basis * (seg / length)
-		var half := _half_extents(body)
-		var centre := _centre(body)
-		var tmin := 0.0
-		var tmax := length
-		var ok := true
-		for axis in 3:
-			var lo := centre[axis] - half[axis]
-			var hi := centre[axis] + half[axis]
-			if absf(d[axis]) < 0.00001:
-				if o[axis] < lo or o[axis] > hi:
-					ok = false
-					break
-			else:
-				var t1 := (lo - o[axis]) / d[axis]
-				var t2 := (hi - o[axis]) / d[axis]
-				tmin = maxf(tmin, minf(t1, t2))
-				tmax = minf(tmax, maxf(t1, t2))
-				if tmin > tmax:
-					ok = false
-					break
-		if ok and tmin < best_t:
-			best_t = tmin
-			best = {"id": id, "point": from + seg / length * tmin, "distance": tmin}
-	return best
+	var row := PackedFloat64Array()
+	if _rays != null and length >= 0.0001:
+		row = _rays.raycast(from, to)
+	if row.is_empty():
+		return {}
+	return {"id": int(row[0]), "point": from + seg / length * row[1], "distance": row[1]}
 
 
 ## A shot or melee hit along [param direction] at [param point] shoves drop [param drop_id] with

@@ -152,116 +152,92 @@ func _test_tracer_streak() -> void:
 	_section("tracers fly as a streak")
 	var tr := GSWeaponTracers.new()
 	add_child(tr)
+	tr.set_process(false)
 	tr.speed = 400.0
 	tr.streak_length = 1.5
 	tr.min_seconds = 0.03
 	_check(is_equal_approx(tr.lifetime(100.0), 0.25), "a 100 m tracer flies for 0.25 s at 400 m/s", str(tr.lifetime(100.0)))
 	_check(is_equal_approx(tr.lifetime(2.0), 0.03), "a close hit still shows min_seconds")
-	var start := tr.span_at(100.0, 0.0)
-	_check(is_equal_approx(start.x, 0.0) and is_equal_approx(start.y, 0.015), "it starts at the muzzle, streak_length long", str(start))
-	var mid := tr.span_at(100.0, 0.1)
-	_check(is_equal_approx(mid.y - mid.x, 0.015) and mid.x > 0.3 and mid.x < 0.5, "mid-flight it is a short streak, not the whole line", str(mid))
-	_check(is_equal_approx(tr.span_at(100.0, 1.0).y, 1.0), "the head stops at the target")
-	_check(tr.span_at(1.0, 0.0) == Vector2(0.0, 1.0), "a segment shorter than the streak shows whole")
-	tr.add(1, Vector3.ZERO, Vector3(0, 0, -100.0))
+	if _waived(&"GSSimTracers"):
+		_skipped += 10
+		tr.queue_free()
+		_done()
+		return
+	# Beside the eye (at the origin here): a ribbon seen exactly end on has no width to draw.
+	tr.add(1, Vector3(0, 3, 0), Vector3(0, 3, -100.0))
+	tr._process(0.0)
+	var box := tr._mesh.get_aabb()
+	_check(absf(box.end.z) < 0.02 and absf(box.size.z - 1.5) < 0.02, "it starts at the muzzle, streak_length long", str(box))
 	tr._process(0.1)
+	box = tr._mesh.get_aabb()
+	_check(absf(box.end.z + 40.0) < 0.02 and absf(box.size.z - 1.5) < 0.02, "mid-flight it is a short streak, not the whole line", str(box))
 	_check(tr.count() == 1, "still flying at 0.1 s")
 	tr._process(0.2)
 	_check(tr.count() == 0, "gone on arrival")
+	_check(tr._mesh.get_surface_count() == 0, "and nothing stays drawn")
+	tr.add(1, Vector3(0, 3, 0), Vector3(0, 3, -1.0))
+	tr._process(0.0)
+	_close(tr._mesh.get_aabb().size.z, 1.0, "a segment shorter than the streak shows whole")
+	tr._process(1.0)
 	tr.speed = 0.0
 	tr.life = 0.12
-	_check(tr.span_at(100.0, 0.05) == Vector2(0.0, 1.0) and is_equal_approx(tr.lifetime(100.0), 0.12), "speed 0 keeps the whole line for life")
+	tr.add(1, Vector3(0, 3, 0), Vector3(0, 3, -100.0))
+	tr._process(0.05)
+	_close(tr._mesh.get_aabb().size.z, 100.0, "speed 0 keeps the whole line for life", 0.05)
+	_check(is_equal_approx(tr.lifetime(100.0), 0.12), "which is the tracers' own")
+	tr._process(1.0)
 	tr.max_segments = 0
 	for i in 300:
 		tr.add(i, Vector3.ZERO, Vector3(0, 0, -10.0))
 	_check(tr.count() == 300, "max_segments 0 keeps every segment")
+	tr.max_segments = 24
+	tr.add(300, Vector3.ZERO, Vector3(0, 0, -10.0))
+	_check(tr.count() < 301, "a cap drops the oldest")
 	tr.queue_free()
 	_done()
 
 
-## The same segments through GameSpice Sim's ribbons and the script's: as many fly after each step, in the same box.
-func _test_tracer_native() -> void:
-	_section("native tracers fly as the script's do")
-	var was := GSWeaponTracers.native_tracers
-	var pair: Array[GSWeaponTracers] = []
-	for native: bool in [false, true]:
-		GSWeaponTracers.native_tracers = native
+## A followed bullet's own tracer size, and a plain gun's as before.
+func _test_tracer_size() -> void:
+	_section("a tracer takes its gun's width and length")
+	var rules := GSWeaponBallisticsRules.new()
+	rules.enabled = true
+	var bullets := GSWeaponBullets.new()
+	bullets.rules = rules
+	add_child(bullets)
+	var row: Array[Vector2] = []
+	for wide: float in [0.0, 0.3]:
 		var tr := GSWeaponTracers.new()
 		add_child(tr)
 		tr.set_process(false)
 		tr.speed = 400.0
-		tr.streak_length = 1.5
-		tr.min_seconds = 0.03
-		tr.max_segments = 24
-		for i in 30:
-			tr.add(i, Vector3(i, 0, 0), Vector3(i, float(i % 3), -5.0 - 4.0 * i))
-		pair.append(tr)
-	GSWeaponTracers.native_tracers = was
-	# CI has no gs-sim; anywhere else a missing class is a failure, not script against script.
-	_check(pair[0]._native == null and (pair[1]._native != null or _waived(&"GSSimTracers")), "gs-sim draws one of the two")
-	var apart := ""
-	for step in 24:
-		for tr in pair:
-			tr._process(0.016)
-		var boxes: Array[AABB] = []
-		for tr in pair:
-			boxes.append(tr._mesh.get_aabb() if tr._mesh.get_surface_count() > 0 else AABB())
-		if apart == "" and (pair[0].count() != pair[1].count() or boxes[0].position.distance_to(boxes[1].position) > 0.02 or boxes[0].size.distance_to(boxes[1].size) > 0.02):
-			apart = "step %d: script %d %s, native %d %s" % [step, pair[0].count(), boxes[0], pair[1].count(), boxes[1]]
-	_check(apart == "", "as many segments in the same box after every step", apart)
-	_check(pair[0].count() == 0 and pair[1].count() == 0, "and all of them arrive")
-	for tr in pair:
+		if wide == 0.0:
+			_check(not bullets.tracer.is_connected(tr.add), "not followed yet")
+		tr.follow(bullets)
+		_check(bullets.tracer.is_connected(tr.add), "a game can still ask whether it follows")
+		var b := GSWeaponBallistics.new()
+		b.muzzle_velocity = 800.0
+		b.bullet_gravity = 0.0
+		b.tracer_interval = 1
+		b.tracer_width = wide
+		b.tracer_length = wide * 20.0
+		var id := bullets.spawn(1, Vector3(0.0, 0.0, -5.0), Vector3.RIGHT, b)
+		_check(bullets.tuning_of(id).tracer_width == wide, "the bullet keeps its size through the rules' scaling")
+		bullets.step(1.0)
+		tr._process(0.0)
+		var box := tr._mesh.get_aabb()
+		row.append(Vector2(box.size.x, maxf(box.size.y, box.size.z)))
+		bullets.tracer.disconnect(tr.add)
+		var _gone := bullets.despawn(id)
 		tr.queue_free()
-	_done()
-
-
-## A followed bullet's own tracer size, drawn alike by both loops, and a plain gun's as before.
-func _test_tracer_size() -> void:
-	_section("a tracer takes its gun's width and length")
-	var was := GSWeaponTracers.native_tracers
-	var rules := GSWeaponBallisticsRules.new()
-	rules.enabled = true
-	var sizes: Array[Array] = []
-	for native: bool in [false, true]:
-		GSWeaponTracers.native_tracers = native
-		var bullets := GSWeaponBullets.new()
-		bullets.rules = rules
-		add_child(bullets)
-		var row: Array = []
-		for wide: float in [0.0, 0.3]:
-			var tr := GSWeaponTracers.new()
-			add_child(tr)
-			tr.set_process(false)
-			tr.speed = 400.0
-			if wide == 0.0:
-				_check(not bullets.tracer.is_connected(tr.add), "not followed yet")
-			tr.follow(bullets)
-			_check(bullets.tracer.is_connected(tr.add), "a game can still ask whether it follows")
-			var b := GSWeaponBallistics.new()
-			b.muzzle_velocity = 800.0
-			b.bullet_gravity = 0.0
-			b.tracer_interval = 1
-			b.tracer_width = wide
-			b.tracer_length = wide * 20.0
-			var id := bullets.spawn(1, Vector3(0.0, 0.0, -5.0), Vector3.RIGHT, b)
-			_check(bullets.tuning_of(id).tracer_width == wide, "the bullet keeps its size through the rules' scaling")
-			bullets.step(1.0)
-			tr._process(0.0)
-			var box := tr._mesh.get_aabb()
-			row.append(Vector2(box.size.x, maxf(box.size.y, box.size.z)))
-			bullets.tracer.disconnect(tr.add)
-			var _gone := bullets.despawn(id)
-			tr.queue_free()
-		sizes.append(row)
-		_check(bullets.tuning_of(99) == null, "no tuning for a bullet that is not there")
-		bullets.queue_free()
-	GSWeaponTracers.native_tracers = was
-	for row in sizes:
-		var plain: Vector2 = row[0]
-		var big: Vector2 = row[1]
-		_close(plain.x, 1.5, "a plain gun's streak is the tracers'")
-		_close(big.x, 6.0, "a sized one is its own length")
-		_check(big.y > plain.y * 4.0, "and wider", "%s vs %s" % [big, plain])
+	_check(bullets.tuning_of(99) == null, "no tuning for a bullet that is not there")
+	bullets.queue_free()
+	if _waived(&"GSSimTracers"):
+		_skipped += 3
+	else:
+		_close(row[0].x, 1.5, "a plain gun's streak is the tracers'")
+		_close(row[1].x, 6.0, "a sized one is its own length")
+		_check(row[1].y > row[0].y * 4.0, "and wider", "%s vs %s" % [row[1], row[0]])
 	_done()
 
 
