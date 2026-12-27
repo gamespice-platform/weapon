@@ -43,6 +43,9 @@ var seated: Callable = Callable()
 ## OWN_CLOCKS] on) filled in on the way over, and `(id: int, clocks: PackedFloat64Array)` handed back after a turn.
 var rig_out: Callable = Callable()
 var rig_in: Callable = Callable()
+## Whether the world itself writes a turn into the arsenals ([code]GSSimWorld.write_back[/code], gs-sim API 132). Off, or
+## with an older gs-sim, [method read_back] does.
+var native_back := true
 
 var _arsenals: Dictionary[int, GSWeaponArsenal] = {}
 var _rules: Dictionary[int, Dictionary] = {}
@@ -52,6 +55,8 @@ var _stale: Dictionary[int, bool] = {}
 var _sent: Array[Dictionary] = []
 var _stamps := PackedInt64Array()
 var _types_sent := -1
+## Whether the world writes a turn into the arsenals itself (gs-sim API 132).
+var _writes_back := false
 var _epoch := -1
 var _spread := PackedFloat64Array()
 var _cone := false
@@ -60,6 +65,7 @@ var _told: Dictionary[String, bool] = {}
 
 
 ## Takes [param p_world], a `GSSimWorld`. False when it is older than this file.
+# hot-script: once per world opened, not per tick
 func open(p_world: Object) -> bool:
 	var api: Variant = p_world.get(&"API") if p_world != null else null  # perf-lint: allow dynamic_call only when a script wrote to an arsenal or a def, not per tick
 	if api == null and p_world != null:
@@ -68,6 +74,7 @@ func open(p_world: Object) -> bool:
 		_say_once("native weapon turns need GSSimWorld API %d, this gs-sim has %s: the script keeps them" % [WORLD_API, api])  # perf-lint: allow string_build only when a script wrote to an arsenal or a def, not per tick
 		return false
 	world = p_world
+	_writes_back = world.has_method(&"write_back")  # perf-lint: allow dynamic_call once per world; an older gs-sim has no write_back
 	return true
 
 
@@ -148,8 +155,13 @@ func refresh() -> void:
 
 ## Writes back what `GSSimWorld.turns` changed. Signals come after, with [method raise_events], so a listener that
 ## writes to an arsenal finds it whole and marks it stale.
+# native-twin: GSSimWorld.write_back
 func read_back() -> void:
-	var ids: PackedInt64Array = world.call(&"changed")  # perf-lint: allow dynamic_call gs-sim is reached by name
+	var ids: PackedInt64Array
+	if _writes_back and native_back:
+		ids = world.call(&"write_back", _arsenals, defs.defs, defs.pools, self, rig_in)  # perf-lint: allow dynamic_call gs-sim is reached by name
+	else:
+		ids = world.call(&"changed")  # perf-lint: allow dynamic_call gs-sim is reached by name
 	for id in ids:
 		if _arsenals.has(id):
 			_take(id, _arsenals[id])

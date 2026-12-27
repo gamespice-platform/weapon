@@ -23,3 +23,7 @@ A trace with a `ray_observer` keeps it by adding `watched_bounds() -> Array`, `[
 ## The rest tick
 
 `GSWeaponHitscan.rest_tick` skips the tick when there is nothing to recover (no bloom shedding, no motion settling, no spread factor moving) and the carrier is settled: a `tick` with the settled posture would change only the ticks since the last use, which `rest_tick` counts itself. A cone kept for a crosshair skips too when the steady skip holds its fixed point for the settled posture, since that tick would only show the kept cone. Anything else takes the normal tick.
+
+## A turn's results
+
+After `GSSimWorld.turns`, `gs_weapon_native_world.gd` writes magazines, pools and clocks into the arsenals. With gs-sim API 132 `GSSimWorld.write_back` does it for every player in one call, through the same setters and with the same `rig_in`. A player whose turn moved, added or dropped a weapon is returned and written by the script. `native_back = false` keeps the script for everybody.
