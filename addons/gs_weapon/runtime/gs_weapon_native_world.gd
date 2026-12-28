@@ -17,12 +17,6 @@ const FIRED := 44
 ## The clocks an arsenal keeps itself; the ones after them belong to its rig.
 const OWN_CLOCKS := 14
 const CLOCKS := 23
-## What a held row says after the weapon, magazine and fire mode, as [member GSWeaponBehaviour.state] names it.
-const STATE_KEYS: Array[StringName] = [
-	&"since_use", &"bloom", &"motion", &"spread_factor", &"spread_now", &"recoil_n", &"recoil_tick", &"recoil_ax",
-	&"recoil_ay",
-]
-
 var world: Object = null
 var defs := _Defs.new()
 ## The scale per hit group `GSSimWorld.set_damage_types` takes; empty keeps the standard ones.
@@ -35,6 +29,7 @@ var rig_out: Callable = Callable()
 var rig_in: Callable = Callable()
 
 var _fired: RefCounted = null
+var _seat: Object = null
 var _arsenals: Dictionary[int, GSWeaponArsenal] = {}
 var _rules: Dictionary[int, Dictionary] = {}
 ## What the revision box pointed at before the seat took it.
@@ -124,15 +119,10 @@ func refresh() -> void:
 		_resend_tuned()
 	if _stale.is_empty():
 		return
-	var ids := _stale.keys()
-	_stale.clear()
-	for id: int in ids:
-		var arsenal := _arsenals[id]
-		if not is_instance_valid(arsenal):
-			unseat(id)
-		elif not _send(id, arsenal):
-			_say_once("gs-sim refused an arsenal (player %d): the script takes its turns" % id)  # perf-lint: allow string_build only when a script wrote to an arsenal or a def, not per tick
-			unseat(id)
+	if _seat == null:
+		_seat = GSNativeHooks.make(&"GSSimWeaponSeat", "script writes do not reach the native weapon turns")
+	if _seat != null:
+		_seat.call(&"refresh", self)  # perf-lint: allow dynamic_call one native call sends every stale arsenal
 
 
 ## Has the world write what its turns changed into the arsenals. Signals come after, with [method raise_events], so a
@@ -169,82 +159,6 @@ func outcomes(fired: PackedFloat64Array, into: Dictionary[int, GSWeaponOutcome],
 
 
 # --- Over ------------------------------------------------------------------------------------------------------------
-
-func _send(id: int, arsenal: GSWeaponArsenal) -> bool:
-	arsenal.idle_recall()
-	var rules := _rules_of(arsenal)
-	if not _rules.has(id) or _rules[id] != rules:
-		if _rules.has(id):
-			world.call(&"remove_player", id)  # perf-lint: allow dynamic_call gs-sim is reached by name
-			_rules.erase(id)
-		if not world.call(&"add_player", id, rules):  # perf-lint: allow dynamic_call gs-sim is reached by name
-			return false
-		_rules[id] = rules
-		if seated.is_valid():
-			seated.call(id)  # perf-lint: allow dynamic_call only when a script wrote to an arsenal or a def, not per tick
-	var held := PackedFloat64Array()
-	for number: int in arsenal._slots:
-		_held_into(held, number, false, arsenal._slots[number])
-	for number: int in arsenal._shelf:
-		for piece: GSWeaponSlot in arsenal._shelf[number]:
-			_held_into(held, number, true, piece)
-	if not _send_defs(arsenal) or not world.call(&"set_held", id, held):  # perf-lint: allow dynamic_call gs-sim is reached by name
-		return false
-	var pools := PackedInt64Array()
-	for pool in arsenal._ammo.pools():
-		defs.pool_of(pool)
-	for pool in defs.pools:
-		pools.append(arsenal._ammo.count(pool))
-		pools.append(arsenal._ammo.cap(pool))
-	var clocks := _clocks(arsenal)
-	if rig_out.is_valid():
-		clocks = rig_out.call(id, clocks)  # perf-lint: allow dynamic_call only when a script wrote to an arsenal or a def, not per tick
-	if not world.call(&"set_pools", id, pools) or not world.call(&"set_clocks", id, clocks):  # perf-lint: allow dynamic_call gs-sim is reached by name
-		return false
-	world.call(&"set_disabled", id, arsenal.disabled)  # perf-lint: allow dynamic_call gs-sim is reached by name
-	_watch(id, arsenal)
-	return true
-
-
-## From here on one script write to the arsenal reports it stale.
-func _watch(id: int, arsenal: GSWeaponArsenal) -> void:
-	var box := arsenal._revision_box
-	arsenal._lane_dirty = false
-	arsenal._table_is(self, id)
-	box[1] = true
-
-
-func _rules_of(arsenal: GSWeaponArsenal) -> Dictionary:  # perf-lint: allow untyped_array only when a script wrote to an arsenal or a def, not per tick
-	var rules := {  # perf-lint: allow alloc only when a script wrote to an arsenal or a def, not per tick
-		"rate": arsenal.tick_rate, "max_slots": arsenal.max_slots, "slot_capacity": arsenal.slot_capacity(),
-		"fire_buffer_seconds": arsenal.fire_buffer_seconds, "auto_switch_on_empty": arsenal.auto_switch_on_empty,
-	}
-	var limit := arsenal.capacity()
-	if is_finite(limit):
-		rules["capacity"] = limit
-	return rules
-
-
-func _held_into(rows: PackedFloat64Array, number: int, stowed: bool, slot: GSWeaponSlot) -> void:
-	rows.append(number)
-	rows.append(1.0 if stowed else 0.0)
-	rows.append(defs.number(slot.def))
-	rows.append(slot.magazine)
-	rows.append(slot.fire_mode_index)
-	var state: Dictionary = slot.behaviour.state if slot.behaviour != null else {}  # perf-lint: allow untyped_array only when a script wrote to an arsenal or a def, not per tick
-	for key in STATE_KEYS:
-		rows.append(float(state.get(key, NAN)))
-
-
-func _clocks(a: GSWeaponArsenal) -> PackedFloat64Array:
-	var row := PackedFloat64Array([  # perf-lint: allow alloc only when a script wrote to an arsenal or a def, not per tick
-		a._current, a._previous, a._next_use_tick, a._use_index, a._switch_to, a._switch_done_tick,
-		1.0 if a._holstering else 0.0, 1.0 if a._reloading else 0.0, a._reload_done_tick, a._burst_left,
-		a._charge_started, 1.0 if a._charge_announced else 0.0, a._held_ticks, a._buffer_until,
-	])
-	row.resize(CLOCKS)
-	return row
-
 
 ## Sends the weapons met since the last time; the numbers already given stay. The first ones replace whatever the world
 ## held: a host keeps one world and opens a new one of these on it for every roster, and the numbers start at 0 again.
