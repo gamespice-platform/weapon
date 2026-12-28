@@ -29,6 +29,8 @@ const FITTED_BITS := 32
 ## Bits of [code]net_fire_mode[/code]: the index into the held gun's allowed fire modes.
 const FIRE_MODE_BITS := 2
 
+static var _pull: Object = GSNativeHooks.make(&"GSSimWeaponPull", "a carrier's weapon is neither sent nor received")
+
 
 static func specs() -> Array[Dictionary]:
 	return [
@@ -96,36 +98,8 @@ static func properties() -> Array[StringName]:
 
 ## Copies the arsenal's state onto a replicating object.
 static func pull(arsenal: GSWeaponArsenal, target: Object) -> void:
-	if target == null or arsenal == null:
-		return
-
-	target.set(&"net_slot", clampi(arsenal.current_slot(), 0, (1 << SLOT_BITS) - 1))
-
-	var slot := arsenal.current()
-
-	if &"net_fitted" in target:
-		var code := 0
-		if slot != null and arsenal.attachments != null and slot.fitting != null:
-			var base := arsenal.catalogue.get_def(slot.id())
-			if base != null and arsenal.attachments.code_bits(base) <= FITTED_BITS:
-				code = arsenal.attachments.encode(base, slot.fitting)
-		target.set(&"net_fitted", code)
-
-	if &"net_fire_mode" in target:
-		target.set(&"net_fire_mode", clampi(slot.fire_mode_index, 0, (1 << FIRE_MODE_BITS) - 1) if slot != null else 0)
-
-	if slot == null:
-		target.set(&"net_magazine", 0)
-		target.set(&"net_reserve", 0)
-		return
-
-	target.set(
-		&"net_magazine", clampi(slot.magazine, 0, (1 << MAGAZINE_BITS) - 1)
-	)
-	target.set(
-		&"net_reserve",
-		clampi(arsenal.ammo().count(slot.def.ammo_type), 0, (1 << RESERVE_BITS) - 1)
-	)
+	if _pull != null:
+		_pull.call(&"arsenal", arsenal, target)  # perf-lint: allow dynamic_call one native call does the whole step
 
 
 ## Applies received state on a peer that is not authoritative.
@@ -138,70 +112,19 @@ static func pull(arsenal: GSWeaponArsenal, target: Object) -> void:
 ##
 ## [param with_fire_mode] false leaves the mode alone, for the owner who predicts its own.
 static func push(source: Object, arsenal: GSWeaponArsenal, with_fire_mode: bool = true) -> void:
-	if source == null or arsenal == null:
-		return
-
-	var slot := int(source.get(&"net_slot"))
-
-	if slot > 0 and slot != arsenal.current_slot() and arsenal.has_slot(slot):
-		arsenal.select(slot, 0)
-
-	if with_fire_mode and &"net_fire_mode" in source and arsenal.current() != null:
-		var held := arsenal.current()
-		var modes := held.def.allowed_fire_modes()
-		held.fire_mode_index = clampi(int(source.get(&"net_fire_mode")), 0, modes.size() - 1)
-
-	if not (&"net_fitted" in source) or arsenal.attachments == null:
-		return
-
-	var current := arsenal.current()
-	if current == null:
-		return
-	var base := arsenal.catalogue.get_def(current.id())
-	if base == null or arsenal.attachments.code_bits(base) > FITTED_BITS:
-		return
-	var code := int(source.get(&"net_fitted"))
-	# Every snapshot per remote carrier: compare against the slot's own fitting, no copy.
-	var fitted := arsenal.fitting_ref(arsenal.current_slot())
-	if code != (0 if fitted == null else arsenal.attachments.encode(base, fitted)):
-		arsenal.fit(arsenal.current_slot(), arsenal.attachments.decode(base, code))
+	if _pull != null:
+		_pull.call(&"push", source, arsenal, with_fire_mode)  # perf-lint: allow dynamic_call one native call does the whole step
 
 
 ## Whether [method push] would change the held gun's fire mode while the slot stays the same: a watcher's cue to click.
 static func fire_mode_will_change(source: Object, arsenal: GSWeaponArsenal) -> bool:
-	if source == null or arsenal == null or not (&"net_fire_mode" in source) or arsenal.current() == null:
-		return false
-	var slot := int(source.get(&"net_slot"))
-	if slot > 0 and slot != arsenal.current_slot():
-		return false
-	var held := arsenal.current()
-	var index := clampi(int(source.get(&"net_fire_mode")), 0, held.def.allowed_fire_modes().size() - 1)
-	return index != held.fire_mode_index
+	return _pull != null and bool(_pull.call(&"mode_will_change", source, arsenal))  # perf-lint: allow dynamic_call one native call does the whole step
 
 
 ## Server authority for the owner's predicted selector: adopts the snapshot's mode once it has disagreed
 ## for [param grace] snapshots in a row, so a press still in flight is not flipped back. True when it corrected.
 static func correct_fire_mode(source: Object, arsenal: GSWeaponArsenal, grace: int = 3) -> bool:
-	if source == null or arsenal == null or not (&"net_fire_mode" in source) or arsenal.current() == null:
-		return false
-	var slot := int(source.get(&"net_slot"))
-	if slot > 0 and slot != arsenal.current_slot():
-		arsenal.set_meta(&"fm_mismatch", 0)
-		return false
-	if not fire_mode_will_change(source, arsenal):
-		arsenal.set_meta(&"fm_mismatch", 0)
-		return false
-	var seen := int(arsenal.get_meta(&"fm_mismatch", 0)) + 1
-	arsenal.set_meta(&"fm_mismatch", seen)
-	if seen < grace:
-		return false
-	var held := arsenal.current()
-	var modes := held.def.allowed_fire_modes()
-	var wanted := modes[clampi(int(source.get(&"net_fire_mode")), 0, modes.size() - 1)]
-	if not arsenal.set_fire_mode(wanted):
-		return false
-	arsenal.set_meta(&"fm_mismatch", 0)
-	return true
+	return _pull != null and bool(_pull.call(&"correct_mode", source, arsenal, grace))  # perf-lint: allow dynamic_call one native call does the whole step
 
 
 ## Applies an authoritative ammunition correction to a predicted arsenal.
@@ -210,20 +133,8 @@ static func correct_fire_mode(source: Object, arsenal: GSWeaponArsenal, grace: i
 ## Separate from [method push] because a non-owner has no prediction to correct and
 ## must not have its display overwritten by somebody else's ammunition.
 static func correct_ammo(source: Object, arsenal: GSWeaponArsenal) -> void:
-	if source == null or arsenal == null:
-		return
-
-	var slot := arsenal.current()
-
-	if slot == null:
-		return
-
-	slot.magazine = int(source.get(&"net_magazine"))
-
-	if slot.def.ammo_type != &"":
-		arsenal.ammo().set_count(
-			slot.def.ammo_type, int(source.get(&"net_reserve"))
-		)
+	if _pull != null:
+		_pull.call(&"correct_ammo", source, arsenal)  # perf-lint: allow dynamic_call one native call does the whole step
 
 
 ## Bits one carrier's weapon state costs. For a bandwidth estimate.
