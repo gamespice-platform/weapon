@@ -395,25 +395,12 @@ func _test_lane_push() -> void:
 	_done()
 
 
-## Reloads one random weapon in an arsenal fed to gs-sim and in one left to the script, and compares every step.
+## Reloads random weapons and checks every end against the rounds a reload may put in.
 func _test_native_reload() -> void:
 	_section("native_reload")
-	var table: Object = ClassDB.instantiate(&"GSSimPlayerState") if ClassDB.class_exists(&"GSSimPlayerState") else null
-	if table == null or not table.has_method(&"write_feed"):
-		print("  (no GSSimPlayerState API 10 loaded: the script reload only)")
-		# CI has no gs-sim; anywhere else a missing class is a failure, not a skip.
-		if not _waived(&"GSSimPlayerState"):
-			_check(false, "gs-sim has GSSimPlayerState with write_feed")
-		else:
-			for i in 2:
-				_check(true, "skip: GSSimPlayerState write_feed not loaded")
-		_done()
-		return
-	var row: int = table.call(&"add", 1)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 89
 	var bad := ""
-	var filled := 0
 	for trial: int in 60:
 		var cat := _catalogue()
 		var def := cat.get_def(&"pistol")
@@ -422,103 +409,59 @@ func _test_native_reload() -> void:
 		def.magazine = rng.randi_range(1, 9)
 		def.reload_ticks = rng.randi_range(1, 12)
 		var reserve := rng.randi_range(0, 12)
-		var logs: Array[PackedStringArray] = []
-		for native: bool in [true, false]:
-			var a := _arsenal(cat)
-			a.give(&"pistol")
-			a.select(2, 0)
-			_drive(a, 0, 1, false)
-			if native:
-				a.lane_push(table, row, true)
-				if trial == 0:
-					_check(a._feeds, "the table takes feeds")
-			a.current().magazine = 0
-			a._ammo.set_count(def.ammo_type, reserve)
-			var out := PackedStringArray()
-			a.reload_finished.connect(func(s: int, m: int) -> void: out.append("done %d %d" % [s, m]))
-			a.ammo_changed.connect(func(k: StringName, n: int) -> void: out.append("ammo %s %d" % [k, n]))
-			a.begin_reload(0)
-			for t: int in 160:
-				a._advance_reload(t)
-				out.append("%d %d %d %s" % [a.current().magazine, a._ammo.count(def.ammo_type), a._reload_done_tick, a.is_reloading()])
-			filled += a.current().magazine
-			logs.append(out)
-			_drop(a)
-		if logs[0] != logs[1] and bad == "":
-			bad = "trial %d" % trial
-	_check(bad == "" and filled > 0, "gs-sim fills a magazine as the script does, round for round", bad)
+		var a := _arsenal(cat)
+		a.give(&"pistol")
+		a.select(2, 0)
+		_drive(a, 0, 1, false)
+		a.current().magazine = 0
+		a._ammo.set_count(def.ammo_type, reserve)
+		a.begin_reload(0)
+		for t: int in 160:
+			a._advance_reload(t)
+		var want := def.magazine if def.infinite_reserve else mini(def.magazine, reserve)
+		var left := reserve if def.infinite_reserve else reserve - want
+		if a.current().magazine != want or a._ammo.count(def.ammo_type) != left or a.is_reloading():
+			bad = "trial %d: %d of %d" % [trial, a.current().magazine, want]
+		_drop(a)
+	_check(bad == "", "a reload fills the magazine from the reserve", bad)
 	_done()
 
 
-## Shoots and switches one random weapon in an arsenal fed to gs-sim and in one left to the script, and compares every tick.
+## Shoots and switches random weapons with their lane row in a player table: the row's "can pay" column stays right.
 func _test_native_shots() -> void:
 	_section("native_shots")
 	var table: Object = ClassDB.instantiate(&"GSSimPlayerState") if ClassDB.class_exists(&"GSSimPlayerState") else null
-	if table == null or not table.has_method(&"spend_use"):
-		print("  (no GSSimPlayerState API 17 loaded: the script spends)")
-		for i in 4:
-			_check(_waived(&"GSSimPlayerState"), "skip: GSSimPlayerState spend_use not loaded")
+	if table == null:
+		_check(_waived(&"GSSimPlayerState"), "skip: GSSimPlayerState not loaded")
 		_done()
 		return
 	var row: int = table.call(&"add", 1)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 91
 	var bad := ""
-	var shots := 0
+	var shots := [0]
 	for trial: int in 60:
 		var cat := _catalogue()
 		var def := cat.get_def(&"pistol")
 		def.magazine = rng.randi_range(0, 6)
-		def.infinite_reserve = rng.randi_range(0, 3) == 0
 		def.cost_per_use = rng.randi_range(0, 3)
 		def.use_interval_ticks = rng.randi_range(0, 5)
 		def.deploy_ticks = rng.randi_range(0, 6)
-		var reserve := rng.randi_range(0, 12)
-		var logs: Array[PackedStringArray] = []
-		for native: bool in [true, false]:
-			var a := _arsenal(cat)
-			a.give(&"pistol")
-			a.give(&"rifle")
-			a._ammo.set_count(def.ammo_type, reserve)
-			var out := PackedStringArray()
-			a.ammo_changed.connect(func(k: StringName, n: int) -> void: out.append("ammo %s %d" % [k, n]))
-			a.switched.connect(func(from: int, to: int) -> void: out.append("switched %d %d" % [from, to]))
-			var used := [0]
-			a.used.connect(func(_o: GSWeaponOutcome) -> void: used[0] += 1)
-			a.select(2, 0)
-			for t: int in 80:
-				if native:
-					a.lane_push(table, row, t == 0)
-				if t == 50:
-					a.select(1, t)
-				_drive(a, t, 1, t % 3 != 0)
-				var fresh: bool = a.lane_row[GSWeaponArsenal.LANE_SLOT_REV] == a.revision()
-				var pays := 1 if a.current() != null and a._can_pay(a.current()) else 0
-				if fresh and a.lane_row[GSWeaponArsenal.LANE_CAN_PAY] != pays and bad == "":
-					bad = "trial %d tick %d: the row says it can pay %d" % [trial, t, 1 - pays]
-				var held := a.current().magazine if a.current() != null else -1
-				out.append("%d %d %d %d" % [held, a._ammo.count(def.ammo_type), a._next_use_tick, a._switch_done_tick])
-			if native and trial == 0:
-				_check(a._spends, "the table works out uses")
-			shots += used[0]
-			logs.append(out)
-			_drop(a)
-		if bad == "" and logs[0] != logs[1]:
-			bad = "trial %d: gs-sim and script differ" % trial
-	_check(bad == "" and shots > 0, "gs-sim's uses and switches are the script's (%d uses)" % shots, bad)
-	# A native world takes over the box a player table held: it works out no single use, so the script does until the
-	# table is back.
-	var seats: RefCounted = (load("res://addons/gs_weapon/runtime/gs_weapon_native_world.gd") as GDScript).new()
-	var b := _arsenal(_catalogue())
-	b.give(&"pistol")
-	b.select(b.current_slot(), 0)
-	b.lane_push(table, row, true)
-	seats._arsenals[1] = b
-	seats._boxes[1] = b._revision_box.slice(1)
-	seats._watch(1, b)
-	_check(not b._spends and not b._feeds, "an arsenal seated in the native world asks it for no single use or reload")
-	seats.world = RefCounted.new()
-	seats.unseat(1)
-	_check(b._spends and b._revision_box[2] == table, "and asks the player table again once unseated")
-	_drop(b)
+		var a := _arsenal(cat)
+		a.give(&"pistol")
+		a.give(&"rifle")
+		a._ammo.set_count(def.ammo_type, rng.randi_range(0, 12))
+		a.used.connect(func(_o: GSWeaponOutcome) -> void: shots[0] += 1)
+		a.select(2, 0)
+		for t: int in 80:
+			a.lane_push(table, row, t == 0)
+			if t == 50:
+				a.select(1, t)
+			_drive(a, t, 1, t % 3 != 0)
+			var fresh: bool = a.lane_row[GSWeaponArsenal.LANE_SLOT_REV] == a.revision()
+			var pays := 1 if a.current() != null and a._can_pay(a.current()) else 0
+			if fresh and a.lane_row[GSWeaponArsenal.LANE_CAN_PAY] != pays and bad == "":
+				bad = "trial %d tick %d: the row says it can pay %d" % [trial, t, 1 - pays]
+		_drop(a)
+	_check(bad == "" and shots[0] > 0, "the lane row follows what a use costs (%d uses)" % shots[0], bad)
 	_done()

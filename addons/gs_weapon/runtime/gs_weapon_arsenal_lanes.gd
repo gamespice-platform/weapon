@@ -132,8 +132,6 @@ func _table_is(table: Object, row: int) -> void:
 		_revision_box[2] = table
 		var there := is_instance_valid(table)
 		_lane_tells = there and table.has_method(&"lane_stale")  # perf-lint: allow dynamic_call once per table; an older gs-sim has no lane_stale
-		_feeds = there and table.has_method(&"write_feed")  # perf-lint: allow dynamic_call once per table; an older gs-sim has no write_feed
-		_spends = there and table.has_method(&"spend_use")  # perf-lint: allow dynamic_call once per table; an older gs-sim has no spend_use
 	_revision_box[3] = row
 
 

@@ -188,11 +188,31 @@ func select_last(tick: int) -> bool:
 ## profiler's sub-spans); [member phase_calls] counts full ticks, idle ticks and idle ticks the rest skip ended.
 ## They only read clocks: a tick joined to a native batch or lent to a table still is, and its host times that call.
 const PHASES: Array[StringName] = [&"pre", &"behaviour", &"use", &"idle_rest", &"idle_tick"]
-static var phase_us := PackedInt64Array([0, 0, 0, 0, 0])
-static var phase_calls := PackedInt64Array([0, 0, 0])
-static var phase_timers := false
+## A copy: [method clear_phases] zeroes the sums.
+static var phase_us: PackedInt64Array:
+	get:
+		return _turn.call(&"phase_us") if _turn != null else PackedInt64Array([0, 0, 0, 0, 0])  # perf-lint: allow dynamic_call a profiler's read
+static var phase_calls: PackedInt64Array:
+	get:
+		return _turn.call(&"phase_calls") if _turn != null else PackedInt64Array([0, 0, 0])  # perf-lint: allow dynamic_call a profiler's read
+static var phase_timers := false:
+	set(value):
+		phase_timers = value
+		if _turn != null:
+			_turn.call(&"set_phase_timers", value)  # perf-lint: allow dynamic_call a profiler's switch
 
+## gs-sim's side of every tick, shared by all arsenals.
+static var _turn: RefCounted = GSNativeHooks.make(&"GSSimArsenalTurn", "weapons do not fire, reload or switch")
+
+## The class a native tick makes its outcomes with.
+var _outcome_class: Script = GSWeaponOutcome
 var _idle_out: GSWeaponOutcome
+
+
+## Zeroes [member phase_us] and [member phase_calls].
+static func clear_phases() -> void:
+	if _turn != null:
+		_turn.call(&"clear_phases")  # perf-lint: allow dynamic_call a profiler's reset
 
 
 ## Runs one tick of one command. The only entry point a game needs.
@@ -201,57 +221,22 @@ var _idle_out: GSWeaponOutcome
 ## fills in the tick, the index, the charge and the replay flag before handing it to a
 ## behaviour. Returns the outcome of a use, or a refusal with
 ## [member GSWeaponOutcome.used] false, which is the ordinary case on most ticks.
+# native-twin: GSSimArsenalTurn.tick
 func simulate_tick(
 	command: GSWeaponCommand,
 	ctx: GSWeaponContext,
 	previous: GSWeaponCommand = null
 ) -> GSWeaponOutcome:
-	if not _ready_for_use:
-		return GSWeaponOutcome.nothing("setup() has not been called.")
-
-	ctx.replayed = _replaying
-	ctx.authority = authority
-	var sprint_blocked := ctx.sprinting and ctx.sprint_blocks_aim
-	ctx.aiming = command.is_pressed(GSWeaponCommand.BUTTON_AIM) and not sprint_blocked
-
-	if disabled:
-		return GSWeaponOutcome.nothing("The arsenal is disabled.")
-
-	var lap := Time.get_ticks_usec() if phase_timers else 0
-	_advance_switch(ctx)
-	_advance_reload(ctx.tick)
-
-	var slot := current()
-	if slot == null:
-		return GSWeaponOutcome.nothing("Nothing in hand.")
-
-	_apply_slot_request(command, ctx.tick)
-	var wants_mode := command.is_pressed(GSWeaponCommand.BUTTON_FIRE_MODE)
-	if wants_mode and not (previous != null and previous.is_pressed(GSWeaponCommand.BUTTON_FIRE_MODE)):
-		var _changed := cycle_fire_mode()
-	if lap != 0:
-		lap = _lap(0, lap)
-	_run_behaviour_tick(slot, ctx)
-	if lap != 0:
-		lap = _lap(1, lap)
-		phase_calls[0] += 1
-
-	if is_switching():
-		return GSWeaponOutcome.nothing("Switching.")
-
-	if command.is_pressed(GSWeaponCommand.BUTTON_RELOAD) and not sprint_blocked:
-		begin_reload(ctx.tick)
-
-	var out := _advance_use(slot, command, ctx, previous)
-	if lap != 0:
-		_lap(2, lap)
-	return out
+	if _turn == null:
+		return GSWeaponOutcome.nothing("gs-sim is missing.")
+	return _turn.call(&"tick", self, command, ctx, previous, GSWeaponBehaviour.idle_gate != 0)  # perf-lint: allow dynamic_call one native call runs the whole step
 
 
-static func _lap(phase: int, since: int) -> int:
-	var now := Time.get_ticks_usec()
-	phase_us[phase] += now - since
-	return now
+## Ends a reload due on [param tick], as [method simulate_tick] does first.
+# native-twin: GSSimArsenalTurn.advance_reload
+func _advance_reload(tick: int) -> void:
+	if _turn != null:
+		_turn.call(&"advance_reload", self, tick)  # perf-lint: allow dynamic_call one native call runs the whole step
 
 
 ## Whether [method simulate_tick] with this command and context reads nothing of the context's aim: the attack is
@@ -293,66 +278,17 @@ func crosshair_scale() -> float:
 
 ## The tick [method is_idle_for] promised: what [method simulate_tick] does for it, with no context
 ## (or the [member idle_posture] one).
+# native-twin: GSSimArsenalTurn.idle_tick
 func idle_tick() -> GSWeaponOutcome:
-	_held_ticks = 0
-	var behaviour := current().behaviour
-	var lap := Time.get_ticks_usec() if phase_timers else 0
-	if lap != 0:
-		phase_calls[1] += 1
-
-	# A weapon with nothing to recover on a settled carrier changes nothing by ticking: skip the posture and the tick.
-	var ctx: GSWeaponContext = null
-	var posed := false
-	if idle_rest_skip and idle_still.is_valid():
-		var rest_kind := behaviour.rest_ready() if _posture_unless_still.is_valid() else GSWeaponBehaviour.REST_UNSPLIT
-		var rested := false
-		if rest_kind == GSWeaponBehaviour.REST_UNSPLIT:
-			rested = behaviour.rest_tick(idle_still)
-		elif rest_kind == GSWeaponBehaviour.REST_FREE:
-			rested = true
-		elif rest_kind == GSWeaponBehaviour.REST_IF_STILL:
-			# One motion read answers both the stillness and the posture (rest_tick then posture_for read it twice).
-			ctx = _posture_unless_still.call() as GSWeaponContext  # perf-lint: allow dynamic_call Callable.call, not a call by name; replaces idle_still's and idle_posture's on this path
-			posed = ctx != null
-			if not posed:
-				behaviour.rest_take(rest_kind)
-				rested = true
-		if rested:
-			if lap != 0:
-				_lap(3, lap)
-				phase_calls[2] += 1
-			return _idle_nothing()
-	if lap != 0:
-		lap = _lap(3, lap)
-
-	if not posed and idle_posture.is_valid():
-		ctx = idle_posture.call() as GSWeaponContext
-	behaviour.tick(ctx)
-	if lap != 0:
-		_lap(4, lap)
-	return _idle_nothing()
+	return _turn.call(&"idle_tick", self) if _turn != null else null  # perf-lint: allow dynamic_call one native call runs the whole step
 
 
 ## [method idle_tick] with the [member idle_posture] context already a row ([method GSWeaponBehaviour.idle_row]) and
 ## [member idle_still]'s answer already in [param still]: both must be what those callables would say this tick. A
 ## behaviour with a native idle tick takes it in one call; any other runs [method idle_tick]. Same result either way.
+# native-twin: GSSimArsenalTurn.idle_tick_row
 func idle_tick_row(row: PackedFloat64Array, still: bool) -> GSWeaponOutcome:
-	if not idle_posture.is_valid():
-		return idle_tick()
-	var lap := Time.get_ticks_usec() if phase_timers else 0
-	var rest := still and idle_rest_skip and idle_still.is_valid()
-	var took := current().behaviour.idle_row_framed(row, rest, spread_rules, crosshair_cone, tick_rate)
-	if took == GSWeaponBehaviour.IDLE_ROW_DECLINED:
-		return idle_tick()
-	_held_ticks = 0
-	if lap != 0:
-		phase_calls[1] += 1
-		if took == GSWeaponBehaviour.IDLE_ROW_RESTED:
-			_lap(3, lap)
-			phase_calls[2] += 1
-		else:
-			_lap(4, lap)
-	return _idle_nothing()
+	return _turn.call(&"idle_tick_row", self, row, still) if _turn != null else null  # perf-lint: allow dynamic_call one native call runs the whole step
 
 
 ## [method idle_tick_row] joined to a native batch (API 57): appends this arsenal's entry
@@ -360,30 +296,9 @@ func idle_tick_row(row: PackedFloat64Array, still: bool) -> GSWeaponOutcome:
 ## (posture row [param k] of the rows it is handed, the still flag at the row's [code][9][/code]) and returns the idle
 ## outcome, or null (nothing appended) when the behaviour has no twin that provably holds or no
 ## [member idle_posture] is set: then call [method idle_tick_row]. An entry the batch declines must run [method idle_tick].
+# native-twin: GSSimArsenalTurn.idle_batch_add
 func idle_batch_add(entries: Array, k: int) -> GSWeaponOutcome:
-	if not idle_posture.is_valid():
-		return null
-	var slot: GSWeaponSlot = _slots.get(_current, null)
-	if slot == null:
-		return null
-	var behaviour := slot.behaviour
-	var twin := behaviour.idle_native(spread_rules, crosshair_cone, tick_rate)
-	if twin == null:
-		return null
-	# Five stores into the grown array, not a five-element literal handed to append_array (an Array built per join).
-	var n := entries.size()
-	entries.resize(n + 5)
-	entries[n] = twin
-	entries[n + 1] = behaviour.state
-	entries[n + 2] = behaviour
-	entries[n + 3] = k
-	entries[n + 4] = idle_rest_skip and idle_still.is_valid() and not (crosshair_cone and spread_rules != null)
-	_held_ticks = 0
-	# _idle_nothing inlined for its common case (one call less per join).
-	var o := _idle_out
-	if o == null or o.written or not o.shots.is_empty() or not o.spawns.is_empty() or not o.events.is_empty():
-		return _idle_nothing()
-	return o
+	return _turn.call(&"idle_batch_add", self, entries, k) if _turn != null else null  # perf-lint: allow dynamic_call one native call runs the whole step
 
 
 ## Lends the held weapon's spread state to player row [param row] of [param table] (gs-sim's
@@ -400,28 +315,9 @@ func cooling_lend(table: Object, row: int) -> bool:
 	return _lend_spread(table, row, true)
 
 
+# native-twin: GSSimArsenalTurn.lend_spread
 func _lend_spread(table: Object, row: int, cooling: bool) -> bool:
-	idle_recall()
-	if not idle_posture.is_valid():
-		return false
-	var slot: GSWeaponSlot = _slots.get(_current, null)
-	if slot == null:
-		return false
-	var behaviour := slot.behaviour
-	var twin := behaviour.idle_native(spread_rules, crosshair_cone, tick_rate)
-	if twin == null:
-		return false
-	var rest_ok := not cooling and idle_rest_skip and idle_still.is_valid() and not (crosshair_cone and spread_rules != null)
-	if not behaviour.lend(table, row, twin, rest_ok, tick_rate):
-		return false
-	if not cooling:
-		_held_ticks = 0
-	_lent = behaviour
-	_lent_cooling = cooling
-	_lent_clock = cooling and _clock_lendable()
-	_lent_epoch = _Epoch.value
-	_lent_revision = _revision_box[0]
-	return true
+	return _turn != null and _turn.call(&"lend_spread", self, table, row, cooling, _Epoch.value)  # perf-lint: allow dynamic_call one native call runs the whole step
 
 
 ## Whether the state [method idle_lend] lent is still out and still what an idle tick would use: no weapon number, slot
@@ -440,327 +336,56 @@ func _loan_holds() -> bool:
 			and GSWeaponBehaviour.idle_gate != 0
 
 
-## The end of a cooling tick: past the cadence only a dry held AUTO or HOLD trigger cools ([method cooling_row_for]),
-## and [method _try_use] clicks it dry.
-func _cooling_out(tick: int) -> GSWeaponOutcome:
-	if tick >= _next_use_tick:
-		var mode := current().fire_mode()
-		if mode == GSWeaponDef.Fire.AUTO or mode == GSWeaponDef.Fire.HOLD:
-			dry_used.emit(_current)
-			return GSWeaponOutcome.nothing("Nothing to spend.")
-	return _idle_nothing()
-
-
 ## The tick [method cooling_row_for] promised, with the [member idle_posture] context as a row (what it would say this
 ## [param tick]): a finished reload, the behaviour's tick (one gs-sim call on a native hitscan), the held count and the
 ## fire buffer's expiry, as [method simulate_tick] does them. Returns the empty outcome a use inside the cadence does.
+# native-twin: GSSimArsenalTurn.cooling_tick_row
 func cooling_tick_row(tick: int, row: PackedFloat64Array) -> GSWeaponOutcome:
-	_advance_reload(tick)
-	var lap := Time.get_ticks_usec() if phase_timers else 0
-	var slot := current()
-	if slot.behaviour.idle_row_framed(row, false, spread_rules, crosshair_cone, tick_rate) == GSWeaponBehaviour.IDLE_ROW_DECLINED:
-		_cooling_posed_tick(slot, tick)
-	if lap != 0:
-		phase_calls[0] += 1
-		_lap(1, lap)
-	_cooled(tick)
-	return _cooling_out(tick)
+	return _turn.call(&"cooling_tick_row", self, tick, row, GSWeaponBehaviour.idle_gate != 0) if _turn != null else null  # perf-lint: allow dynamic_call one native call runs the whole step
 
 
 ## [method cooling_tick_row] joined to a native batch, as [method idle_batch_add] is for an idle tick: appends
 ## [code][twin, state, behaviour, k, false][/code] and does the rest of the tick, or returns null (nothing done) when the
 ## behaviour has no provable twin or a reload finishes this tick: then call [method cooling_tick_row].
 ## An entry the batch declines must run [method cooling_batch_declined].
+# native-twin: GSSimArsenalTurn.cooling_batch_add
 func cooling_batch_add(entries: Array, k: int, tick: int) -> GSWeaponOutcome:
-	if _reloading and _reload_done_tick >= 0 and tick >= _reload_done_tick:
-		return null
-	var behaviour := (_slots.get(_current, null) as GSWeaponSlot).behaviour
-	var twin := behaviour.idle_native(spread_rules, crosshair_cone, tick_rate)
-	if twin == null:
-		return null
-	var n := entries.size()
-	entries.resize(n + 5)
-	entries[n] = twin
-	entries[n + 1] = behaviour.state
-	entries[n + 2] = behaviour
-	entries[n + 3] = k
-	entries[n + 4] = false
-	_cooling_tick = tick
-	_cooled(tick)
-	return _cooling_out(tick)
+	return _turn.call(&"cooling_batch_add", self, entries, k, tick) if _turn != null else null  # perf-lint: allow dynamic_call one native call runs the whole step
 
 
 ## [method cooling_tick_row] while [method cooling_lent] holds: the arsenal's part of the tick, the spread state's being
 ## the table's. Null (nothing done) when a reload finishes this tick: then call [method cooling_tick_row]. A tick the
 ## table declines must run [method cooling_batch_declined].
+# native-twin: GSSimArsenalTurn.cooling_lent_tick
 func cooling_lent_tick(tick: int) -> GSWeaponOutcome:
-	if _reloading and _reload_done_tick >= 0 and tick >= _reload_done_tick:
-		return null
-	if _lent_clock:
-		_expire_buffer(tick)
-	else:
-		_cooling_tick = tick
-		_cooled(tick)
-	return _cooling_out(tick)
+	return _turn.call(&"cooling_lent_tick", self, tick) if _turn != null else null  # perf-lint: allow dynamic_call one native call runs the whole step
 
 
 ## API 86. The first tick [method cooling_lent_tick] has something to do on the loan now out (a reload due, a fire buffer
 ## to drop, a dry click past the cadence): until then, and while [method lane_push] finds nothing changed, a host skips
 ## the call and gs-sim's count is the whole tick. [param tick] itself when the script still counts.
+# native-twin: GSSimArsenalTurn.cooling_clock
 func cooling_clock(tick: int) -> int:
-	if not _lent_clock:
-		return tick
-	var mode := current().fire_mode()
-	var fires := mode == GSWeaponDef.Fire.AUTO or mode == GSWeaponDef.Fire.HOLD or _burst_left > 0
-	var due := _next_use_tick if fires else 0x7fffffff
-	if _reloading and _reload_done_tick >= 0:
-		due = mini(due, _reload_done_tick)
-	return mini(due, _buffer_until + 1) if _buffer_until >= 0 else due
+	return _turn.call(&"cooling_clock", self, tick) if _turn != null else tick  # perf-lint: allow dynamic_call one native call runs the whole step
 
 
 ## API 86. [method cooling_batch_declined] for a loan's tick [param tick] that the table declined: takes the loan back and
 ## runs the tick, whichever side was counting.
+# native-twin: GSSimArsenalTurn.cooling_declined
 func cooling_lent_declined(tick: int) -> void:
-	idle_recall()
-	# Only a tick the script counted ([method cooling_lent_tick]) is in the count already.
-	if _cooling_tick == tick:
-		_held_ticks -= 1
-	_cooling_posed_tick(current(), tick)
-	_held_ticks += 1
+	if _turn != null:
+		_turn.call(&"cooling_declined", self, tick, GSWeaponBehaviour.idle_gate != 0)  # perf-lint: allow dynamic_call one native call runs the whole step
 
 
 ## The script step for an entry [method cooling_batch_add] joined and the batch declined (a decline changed nothing):
 ## the behaviour's tick with the posture context and the held count it would have read.
+# native-twin: GSSimArsenalTurn.cooling_declined
 func cooling_batch_declined() -> void:
-	_held_ticks -= 1
-	_cooling_posed_tick(current(), _cooling_tick)
-	_held_ticks += 1
+	if _turn != null:
+		_turn.call(&"cooling_declined", self, -1, GSWeaponBehaviour.idle_gate != 0)  # perf-lint: allow dynamic_call one native call runs the whole step
 
 
 var _cooling_tick := -1
-
-
-## The context tick [method simulate_tick] would run, with the posture for the context.
-func _cooling_posed_tick(slot: GSWeaponSlot, tick: int) -> void:
-	var ctx := idle_posture.call() as GSWeaponContext
-	ctx.tick = tick
-	ctx.replayed = _replaying
-	ctx.authority = authority
-	ctx.aiming = false
-	_run_behaviour_tick(slot, ctx)
-
-
-## [method _advance_use]'s writes for a held trigger inside the cadence.
-func _cooled(tick: int) -> void:
-	_held_ticks += 1
-	_expire_buffer(tick)
-
-
-func _expire_buffer(tick: int) -> void:
-	if _buffer_until >= 0 and tick > _buffer_until:
-		_buffer_until = -1
-
-
-## [method idle_tick]'s empty outcome: one per arsenal, read before the next tick. A new one each idle player each tick
-## was an object and three typed arrays; one a caller wrote to is replaced, never handed out again.
-func _idle_nothing() -> GSWeaponOutcome:
-	var o := _idle_out
-	if o == null or o.written or not o.shots.is_empty() or not o.spawns.is_empty() or not o.events.is_empty():
-		o = GSWeaponOutcome.nothing("")
-		o.written = false
-		_idle_out = o
-	return o
-
-
-func _apply_slot_request(command: GSWeaponCommand, tick: int) -> void:
-	if command.slot > 0:
-		select(command.slot, tick)
-	elif command.is_pressed(GSWeaponCommand.BUTTON_NEXT):
-		select_next(tick)
-	elif command.is_pressed(GSWeaponCommand.BUTTON_PREVIOUS):
-		select_previous(tick)
-	elif command.is_pressed(GSWeaponCommand.BUTTON_LAST):
-		select_last(tick)
-
-
-func _run_behaviour_tick(slot: GSWeaponSlot, ctx: GSWeaponContext) -> void:
-	ctx.charge = _charge_value(slot, ctx.tick)
-	ctx.held_ticks = _held_ticks
-	if GSWeaponBehaviour.idle_gate != 0:
-		slot.behaviour.tick_framed(ctx, spread_rules, crosshair_cone, tick_rate)
-	else:
-		slot.behaviour.tick(ctx)
-
-
-func _advance_use(
-	slot: GSWeaponSlot,
-	command: GSWeaponCommand,
-	ctx: GSWeaponContext,
-	previous: GSWeaponCommand
-) -> GSWeaponOutcome:
-	var def := slot.def
-	var down := command.is_pressed(GSWeaponCommand.BUTTON_ATTACK)
-	if ctx.sprinting and ctx.sprint_blocks_fire:
-		down = false
-	var was_down := previous != null and previous.is_pressed(
-		GSWeaponCommand.BUTTON_ATTACK
-	)
-
-	if down:
-		_held_ticks += 1
-	else:
-		_held_ticks = 0
-
-	if _buffer_until >= 0 and ctx.tick > _buffer_until:
-		_buffer_until = -1
-
-	match slot.fire_mode():
-		GSWeaponDef.Fire.CHARGE:
-			return _advance_charge(slot, ctx, down, was_down)
-		GSWeaponDef.Fire.BURST:
-			return _advance_burst(slot, ctx, down, was_down)
-		GSWeaponDef.Fire.AUTO, GSWeaponDef.Fire.HOLD:
-			if down:
-				return _try_use(slot, ctx)
-			if was_down:
-				return slot.behaviour.release(ctx)
-			return _idle_nothing()
-		_:
-			if down and not was_down:
-				if ctx.tick < _next_use_tick and _arm_buffer(def, ctx.tick):
-					return _idle_nothing()
-				_buffer_until = -1
-				return _try_use(slot, ctx)
-			if _buffer_until >= ctx.tick and ctx.tick >= _next_use_tick:
-				_buffer_until = -1
-				return _try_use(slot, ctx)
-			if was_down and not down:
-				return slot.behaviour.release(ctx)
-			return _idle_nothing()
-
-
-## Remembers a press made inside the cooldown so it fires when the cooldown ends, if that is inside the window.
-func _arm_buffer(def: GSWeaponDef, tick: int) -> bool:
-	var seconds := def.fire_buffer_seconds if def.fire_buffer_seconds > -2.0 else fire_buffer_seconds
-	if seconds == 0.0:
-		return false
-	_buffer_until = 0x7fffffff if seconds < 0.0 else tick + ceili(seconds * tick_rate)
-	return true
-
-
-func _advance_charge(
-	slot: GSWeaponSlot, ctx: GSWeaponContext, down: bool, was_down: bool
-) -> GSWeaponOutcome:
-	var def := slot.def
-
-	if down and not was_down:
-		# Refused up front, not at release: a draw that then does nothing reads as a broken bow.
-		if not _can_pay(slot):
-			dry_used.emit(_current)
-			return GSWeaponOutcome.nothing("Nothing to spend.")
-		_charge_started = ctx.tick
-		_charge_announced = false
-		return _idle_nothing()
-
-	if down:
-		if (
-			not _charge_announced
-			and _charge_started >= 0
-			and ctx.tick - _charge_started >= ticks_for(def, def.charge_ticks)
-		):
-			_charge_announced = true
-			charge_full.emit(_current)
-		var hold := max_hold_ticks(def)
-		if hold <= 0 or _charge_started < 0 or ctx.tick - _charge_started < hold:
-			return _idle_nothing()
-		# Held too long: it lets itself go. The trigger still down does nothing until it is pressed again.
-		return _release_charge(slot, ctx)
-
-	if not was_down or _charge_started < 0:
-		return _idle_nothing()
-
-	return _release_charge(slot, ctx)
-
-
-func _release_charge(slot: GSWeaponSlot, ctx: GSWeaponContext) -> GSWeaponOutcome:
-	var def := slot.def
-	var charge := charge_for(def, ctx.tick - _charge_started)
-	_charge_started = -1
-	_charge_announced = false
-
-	if def.charge_requires_min and charge < def.min_charge:
-		return GSWeaponOutcome.nothing("Not drawn far enough.")
-
-	ctx.charge = charge
-	return _try_use(slot, ctx)
-
-
-func _advance_burst(
-	slot: GSWeaponSlot, ctx: GSWeaponContext, down: bool, was_down: bool
-) -> GSWeaponOutcome:
-	if down and not was_down and _burst_left <= 0:
-		_burst_left = slot.def.burst_count
-
-	if _burst_left <= 0:
-		return _idle_nothing()
-
-	var out := _try_use(slot, ctx)
-	if out.used:
-		_burst_left -= 1
-		# The gap within a burst is its own; one interval for both makes a burst look automatic.
-		if _burst_left > 0:
-			_next_use_tick = ctx.tick + maxi(1, ticks_for(slot.def, slot.def.burst_interval_ticks))
-	elif out.refusal != "":
-		_burst_left = 0
-
-	return out
-
-
-func _try_use(slot: GSWeaponSlot, ctx: GSWeaponContext) -> GSWeaponOutcome:
-	var def := slot.def
-
-	if ctx.tick < _next_use_tick:
-		return _idle_nothing()
-
-	if not _can_pay(slot):
-		dry_used.emit(_current)
-		if def.auto_reload and def.uses_magazine():
-			if not (ctx.sprinting and ctx.sprint_blocks_aim):
-				begin_reload(ctx.tick)
-		elif auto_switch_on_empty:
-			_switch_off_empty(ctx.tick)
-		return GSWeaponOutcome.nothing("Nothing to spend.")
-
-	# Whether the weapon can pay is asked BEFORE the reload is cancelled: the other way round,
-	# a held trigger on an empty weapon cancels its own reload every cadence and it never refills.
-	if _reloading:
-		cancel_reload()
-
-	var allowed := slot.behaviour.can_use(ctx)
-	if not allowed.ok:
-		return GSWeaponOutcome.nothing(allowed.error.message)
-
-	ctx.index = _use_index
-	_use_index += 1
-
-	var out := slot.behaviour.use(ctx)
-
-	if not out.used:
-		return out
-
-	_spend(slot, out, ctx.tick)
-	used.emit(out)
-	return out
-
-
-func _switch_off_empty(tick: int) -> void:
-	for s in slots():
-		if s == _current:
-			continue
-		var other: GSWeaponSlot = _slots[s]
-		if _can_pay(other):
-			select(s, tick)
-			return
 
 
 ## Everything that has to travel and everything a rollback has to restore, behaviours' own state included.

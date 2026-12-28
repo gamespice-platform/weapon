@@ -9,7 +9,6 @@ extends RefCounted
 
 const _Defs := preload("res://addons/gs_weapon/runtime/gs_weapon_native_defs.gd")
 const _Rows := preload("res://addons/gs_weapon/behaviour/gs_weapon_hitscan_native_rows.gd")
-const _Round := preload("res://addons/gs_weapon/behaviour/gs_weapon_hitscan_round.gd")
 const _Epoch := preload("res://addons/gs_weapon/core/gs_weapon_tuning_epoch.gd")
 
 const CHANNEL := &"weapon"
@@ -23,11 +22,6 @@ const STATE_KEYS: Array[StringName] = [
 	&"since_use", &"bloom", &"motion", &"spread_factor", &"spread_now", &"recoil_n", &"recoil_tick", &"recoil_ax",
 	&"recoil_ay",
 ]
-const KINDS: Array[StringName] = [
-	GSWeaponOutcome.KIND_NONE, GSWeaponOutcome.KIND_SHOT, GSWeaponOutcome.KIND_SWING, GSWeaponOutcome.KIND_BEAM,
-	GSWeaponOutcome.KIND_SPAWN, GSWeaponOutcome.KIND_THROW,
-]
-const KIND_SCRIPT := 6
 
 var world: Object = null
 var defs := _Defs.new()
@@ -40,6 +34,7 @@ var seated: Callable = Callable()
 var rig_out: Callable = Callable()
 var rig_in: Callable = Callable()
 
+var _fired: RefCounted = null
 var _arsenals: Dictionary[int, GSWeaponArsenal] = {}
 var _rules: Dictionary[int, Dictionary] = {}
 ## What the revision box pointed at before the seat took it.
@@ -163,81 +158,14 @@ func raise_events() -> void:
 ## What was fired in the last turns as the outcomes [method GSWeaponArsenal.simulate] returns, `into[id]`, and the row
 ## of `GSSimWorld.fired` each came from, `rows[id]`. [signal GSWeaponArsenal.used] is not raised: the caller does, once
 ## it has added what it knows.
+# native-twin: GSSimWeaponFired.outcomes
 func outcomes(fired: PackedFloat64Array, into: Dictionary[int, GSWeaponOutcome], rows: Dictionary[int, int]) -> void:
-	if not fired.is_empty():
-		var rays: PackedVector3Array = world.call(&"rays")  # perf-lint: allow dynamic_call gs-sim is reached by name
-		for at in range(0, fired.size(), FIRED):
-			var id := int(fired[at])
-			var kind := int(fired[at + 1])
-			if kind <= 0 or kind >= KIND_SCRIPT or not _arsenals.has(id):
-				continue
-			into[id] = _outcome(fired, at, rays, _arsenals[id])
-			rows[id] = at
-	var stopped: PackedInt64Array = world.call(&"stopped")  # perf-lint: allow dynamic_call gs-sim is reached by name
-	for id in stopped:
-		if into.has(id) or not _arsenals.has(id):
-			continue
-		var slot := _arsenals[id].current()
-		var out := GSWeaponOutcome.of(GSWeaponOutcome.KIND_BEAM)
-		out.used = false
-		out.add_event({"event": "beam_stopped", "weapon": String(slot.id()) if slot != null else ""})  # perf-lint: allow alloc once per use
-		into[id] = out
-
-
-func _outcome(f: PackedFloat64Array, at: int, rays: PackedVector3Array, arsenal: GSWeaponArsenal) -> GSWeaponOutcome:
-	var kind := int(f[at + 1])
-	var def := defs.defs[int(f[at + 2])]
-	var out := GSWeaponOutcome.of(KINDS[kind])
-	out.recoil = Vector2(f[at + 21], f[at + 22])
-	out.recoil_recovery = f[at + 23]
-	out.recoil_signed = f[at + 24] != 0.0
-	if KINDS[kind] == GSWeaponOutcome.KIND_SPAWN or KINDS[kind] == GSWeaponOutcome.KIND_THROW:
-		out.add_spawn(_spawn(f, at, KINDS[kind] == GSWeaponOutcome.KIND_THROW))
-		if f[at + 42] != 0.0:
-			out.add_event({"event": "cooked_off", "weapon": String(def.id)})  # perf-lint: allow alloc once per use
-		return out
-	var shot := GSShot.make(def.id, int(f[at]), int(f[at + 5]), int(f[at + 4]))
-	shot.origin = Vector3(f[at + 6], f[at + 7], f[at + 8])
-	shot.direction = Vector3(f[at + 9], f[at + 10], f[at + 11])
-	shot.damage = f[at + 12]
-	shot.damage_type = defs.type_at(int(f[at + 13]))
-	shot.max_range = f[at + 14]
-	shot.spread = f[at + 15]
-	shot.splash_radius = f[at + 17]
-	shot.splash_damage = f[at + 18]
-	shot.splash_type = defs.type_at(int(f[at + 19]))
-	shot.splash_hurts_owner = f[at + 20] != 0.0
-	var pellets: Array[Vector3] = []  # perf-lint: allow alloc once per use
-	pellets.assign(rays.slice(int(f[at + 25]), int(f[at + 26])))
-	shot.pellet_count = pellets.size()
-	shot.pellets = pellets
-	var b := def.tuning as GSWeaponBallistics
-	shot.fixed_pattern = KINDS[kind] == GSWeaponOutcome.KIND_SWING or (b != null and b.fixed_pattern)
-	if KINDS[kind] == GSWeaponOutcome.KIND_SHOT and b != null:
-		_Round.stamp(shot, arsenal, def.id, b)
-	out.add_shot(shot)
-	return out
-
-
-func _spawn(f: PackedFloat64Array, at: int, thrown: bool) -> GSWeaponSpawn:
-	var spawn := GSWeaponSpawn.make(
-		defs.projectiles[int(f[at + 30])], Vector3(f[at + 31], f[at + 32], f[at + 33]),
-		Vector3(f[at + 34], f[at + 35], f[at + 36]), int(f[at])
-	)
-	spawn.tick = int(f[at + 5])
-	spawn.damage = f[at + 12]
-	spawn.damage_type = defs.type_at(int(f[at + 13]))
-	spawn.splash_radius = f[at + 17]
-	spawn.splash_damage = f[at + 18]
-	spawn.gravity_scale = f[at + 37]
-	spawn.radius = f[at + 38]
-	spawn.life_ticks = int(f[at + 39])
-	if thrown:
-		spawn.fuse_ticks = int(f[at + 40])
-		spawn.meta["cooked_ticks"] = int(f[at + 41])
-	else:
-		spawn.meta["charge"] = f[at + 43]
-	return spawn
+	if _fired == null:
+		_fired = GSNativeHooks.make(&"GSSimWeaponFired", "no weapon outcomes from the native world")
+		if _fired == null:
+			return
+		_fired.call(&"setup", GSWeaponOutcome, GSShot, GSWeaponSpawn)  # perf-lint: allow dynamic_call gs-sim is reached by name, once
+	_fired.call(&"outcomes", fired, world.call(&"rays"), world.call(&"stopped"), _arsenals, defs.defs, defs.types, defs.projectiles, into, rows)  # perf-lint: allow dynamic_call one native call builds every outcome
 
 
 # --- Over ------------------------------------------------------------------------------------------------------------
