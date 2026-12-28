@@ -18,6 +18,7 @@ var _fired: bool = false
 
 
 ## [param pressed] is whether the key is down now; [param active] false (nothing to use) cancels.
+# native-twin: GSSimWeaponKeys.hold
 func step(pressed: bool, delta: float, active: bool = true) -> Event:
 	return Event.NONE if _native == null else _native.hold(self, pressed, delta, active) as Event  # perf-lint: allow dynamic_call optional native class, one call per player and tick
 

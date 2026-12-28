@@ -86,21 +86,15 @@ func _tick(ctx: GSWeaponContext) -> void:
 		_recall()
 	if _shown_stale and ctx == null:
 		_refresh_shown(b)
-	if _native_made():
+	if _native_use != null:
 		# gs-sim brings its rows up to date, reads the posture from the context and keeps the cone.
-		_native.call(&"advance", self, b, _rules_object(), ctx)  # perf-lint: allow dynamic_call optional native class, one call per tick
+		_native_use.advance_hitscan(self, b, ctx)  # perf-lint: allow dynamic_call optional native class, one call per tick
 
 
 ## Whether the native twin can run this context tick, its rows brought up to date first: GameSpice Sim loaded, and the
 ## tuning and frame rows accepted. When each row is re-sent: docs/native-tick.md#when-the-rows-are-re-sent.
 func _native_ready(b: GSWeaponBallistics, rules_object: GSWeaponSpreadRules, cone: bool) -> bool:
-	return _native_made() and bool(_native.call(&"ready", self, b, rules_object, cone))
-
-
-func _native_made() -> bool:
-	if _native == null:
-		_native = GSNativeHooks.make(&"GSSimWeaponSpread", "weapons have no bloom, cone growth or recoil")
-	return _native != null
+	return _native_use != null and bool(_native_use.ready_hitscan(self, b))  # perf-lint: allow dynamic_call optional native class, one call
 
 
 ## This context as the native posture row, written into the one row the behaviour keeps.
@@ -119,11 +113,11 @@ func spread_now() -> float:
 
 
 ## The cone the skipped rest ticks would have computed: the settled posture over today's state, rules and tuning.
-# native-twin: GSSimWeaponSpread.spread
+# native-twin: GSSimWeaponUse.shown_hitscan
 func _refresh_shown(b: GSWeaponBallistics) -> void:
 	_shown_stale = false
-	if _native_spread_ready(b):
-		_shown = _native.call(&"spread", state, _native_posture(_settled_ctx()))  # perf-lint: allow dynamic_call optional native class, one call per tick
+	if _native_use != null:
+		_shown = _native_use.shown_hitscan(self, b, _native_posture(_settled_ctx()), _shown)  # perf-lint: allow dynamic_call optional native class, one call per tick
 
 
 ## A carrier that stands still on the ground, unhurt and not aiming: what [member GSWeaponArsenal.idle_still] stands for.
@@ -270,29 +264,11 @@ func accuracy_class() -> String:
 
 
 # Takes the ballistics the caller already holds: a tick asks for the class up to three times.
+# native-twin: GSSimWeaponUse.class_of
 func _class_of(b: GSWeaponBallistics) -> String:
-	var explicit := b.accuracy_class if b != null else ""
-	var id: StringName = def.id if def != null else &""
-	# Compared field by field, not as one formatted key: every spread read asks this, every tick.
-	if _class_key_set and explicit == _class_key and id == _class_id:
-		return _class
-	_class_key_set = true
-	_class_gen += 1; _Epoch.value += 1
-	_class_key = explicit
-	_class_id = id
-	_class = GSWeaponAccuracyClass.resolve(explicit, def.tags if def != null else [], id)
-	_pre_hip = GSWeaponAccuracyClass.preset(_class, "spread_hip")
-	_pre_slide = GSWeaponAccuracyClass.preset(_class, "spread_slide")
-	_pre_sprint = GSWeaponAccuracyClass.preset(_class, "spread_sprint")
-	_pre_flinch = GSWeaponAccuracyClass.preset(_class, "spread_flinch")
-	_pre_crouch = GSWeaponAccuracyClass.preset(_class, "bloom_crouch")
-	_pre_aim = GSWeaponAccuracyClass.preset(_class, "spread_aim")
-	_pre_delay = GSWeaponAccuracyClass.preset(_class, "bloom_delay")
-	_pre_settle = GSWeaponAccuracyClass.preset(_class, "settle")
-	_pre_recoil_aim = GSWeaponAccuracyClass.preset(_class, "recoil_aim")
-	_pre_recoil_crouch = GSWeaponAccuracyClass.preset(_class, "recoil_crouch")
-	_pre_recoil_move = GSWeaponAccuracyClass.preset(_class, "recoil_move")
-	return _class
+	if _native_use == null:
+		return ""
+	return _native_use.class_of(self, b)  # perf-lint: allow dynamic_call optional native class, one call
 
 
 ## Running ticks after a use before bloom sheds: the class or own delay, never inside the use interval.
@@ -338,29 +314,11 @@ func recoil_posture(b: GSWeaponBallistics, ctx: GSWeaponContext) -> float:
 	return f
 
 
-## Whether this use may ask gs-sim for its cones: the native rows up to date for the arsenal's
-## rules, crosshair and rate (the gate's cached proof when it holds, else [method _native_ready], which sends what moved).
-func _native_spread_ready(b: GSWeaponBallistics) -> bool:
-	if arsenal is GSWeaponArsenal:
-		var a := arsenal as GSWeaponArsenal
-		var cone := a.crosshair_cone and a.spread_rules != null
-		if idle_gate != 0 and b == _native_b and _tick_gate_holds(a.spread_rules, cone, a.tick_rate):
-			return true
-	var rules_object := _rules_object()
-	return _native_ready(b, rules_object, rules_object != null and bool(arsenal.get(&"crosshair_cone")))
-
-
+# native-twin: GSSimWeaponUse.hitscan_use
 func _use(ctx: GSWeaponContext) -> GSWeaponOutcome:
 	var out := GSWeaponOutcome.of(GSWeaponOutcome.KIND_SHOT)
-	if _native_use == null:
-		return out
-	var b := _ballistics()
-	var cones: Object = null
-	if b != null:
-		_class_of(b)
-		if _native_spread_ready(b):
-			cones = _native
-	_native_use.hitscan(self, ctx, out, GSShot.new(), b, cones)  # perf-lint: allow dynamic_call optional native class, one call per use
+	if _native_use != null:
+		_native_use.hitscan_use(self, ctx, out, GSShot.new(), _ballistics())  # perf-lint: allow dynamic_call optional native class, one call per use
 	return out
 
 

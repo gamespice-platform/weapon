@@ -30,6 +30,7 @@ var pool_index: Dictionary[StringName, int] = {}
 var types: Array[GSDamageType] = []
 var type_index: Dictionary[GSDamageType, int] = {}
 var projectiles: Array[StringName] = []
+static var _tuning: RefCounted = GSNativeHooks.make(&"GSSimWeaponSpread", "weapons have no bloom, cone growth or recoil")
 
 
 func pool_of(pool: StringName) -> int:
@@ -93,10 +94,7 @@ func row_of(def: GSWeaponDef, arsenal: GSWeaponArsenal) -> Dictionary:  # perf-l
 	h.setup(def, arsenal)
 	var b := def.tuning as GSWeaponBallistics
 	var action: int = STOCK.get(def.behaviour_path, Action.SCRIPT)
-	var tuning := PackedFloat64Array()
-	tuning.resize(16)
-	if b != null and h._native_made():
-		tuning = h._native.call(&"tuning_row", h, b)  # perf-lint: allow dynamic_call only when a script wrote to an arsenal or a def, not per tick
+	var tuning: PackedFloat64Array = _tuning.tuning_row(h, b)  # perf-lint: allow dynamic_call optional native class, one call per definition
 	var row := {  # perf-lint: allow alloc only when a script wrote to an arsenal or a def, not per tick
 		"name": String(def.id), "id": defs.find(def), "slot": def.slot, "mode": int(def.fire_mode),
 		"modes": PackedInt64Array(def.allowed_fire_modes()), "authored_rate": def.authored_tick_rate, "tuning": tuning,
@@ -106,7 +104,7 @@ func row_of(def: GSWeaponDef, arsenal: GSWeaponArsenal) -> Dictionary:  # perf-l
 		"fire_buffer_seconds": def.fire_buffer_seconds, "burst_count": def.burst_count,
 		"burst_interval_ticks": def.burst_interval_ticks, "charge_ticks": def.charge_ticks,
 		"min_charge": def.min_charge, "charge_requires_min": def.charge_requires_min,
-		"charge_hold_seconds": float(def.params.get("charge_max_hold_sec", 0.0)), "reload_ticks": def.reload_ticks,
+		"charge_hold_seconds": float(def.params["charge_max_hold_sec"]) if def.params.has("charge_max_hold_sec") else 0.0, "reload_ticks": def.reload_ticks,
 		"reload_start_ticks": def.reload_start_ticks, "deploy_ticks": def.deploy_ticks,
 		"holster_ticks": def.holster_ticks, "weight": def.weight, "action": action,
 	}

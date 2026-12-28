@@ -20,6 +20,7 @@ func _ballistics() -> GSWeaponBallistics:
 	return null
 
 
+# native-twin: GSSimWeaponUse.melee
 func _use(ctx: GSWeaponContext) -> GSWeaponOutcome:
 	var out := GSWeaponOutcome.of(GSWeaponOutcome.KIND_SWING)
 	if _native_use != null:

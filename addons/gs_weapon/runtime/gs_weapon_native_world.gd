@@ -28,7 +28,7 @@ var rig_out: Callable = Callable()
 var rig_in: Callable = Callable()
 
 var _fired: RefCounted = null
-var _seat: Object = null
+var _seat: Object = GSNativeHooks.make(&"GSSimWeaponSeat", "native weapon turns cannot be seated")
 var _arsenals: Dictionary[int, GSWeaponArsenal] = {}
 var _rules: Dictionary[int, Dictionary] = {}
 ## What the revision box pointed at before the seat took it.
@@ -51,7 +51,6 @@ func open(p_world: Object) -> bool:
 		_say_once("native weapon turns need the GameSpice Sim library, API 205 or newer: the script keeps them")
 		return false
 	world = p_world
-	_seat = GSNativeHooks.make(&"GSSimWeaponSeat", "native weapon turns cannot be seated")
 	return _seat != null
 
 
@@ -123,16 +122,9 @@ func refresh() -> void:
 
 ## Has the world write what its turns changed into the arsenals. Signals come after, with [method raise_events], so a
 ## listener that writes to an arsenal finds it whole and marks it stale.
-# native-twin: GSSimWorld.write_back
+# native-twin: GSSimWeaponSeat.read_back
 func read_back() -> void:
-	var left: PackedInt64Array = world.call(&"write_back", _arsenals, defs.defs, defs.pools, self, rig_in)  # perf-lint: allow dynamic_call gs-sim is reached by name
-	for id in left:
-		_say_once("a native turn left player %d with a weapon the catalogue cannot make: the script's weapons stand" % id)  # perf-lint: allow string_build only for a turn that failed
-		lane_stale(id)
-	# A weapon with its own script is simulated there after the turn, and its state is not watched.
-	var scripted: PackedInt64Array = world.call(&"scripted")  # perf-lint: allow dynamic_call gs-sim is reached by name
-	for i in range(0, scripted.size(), 2):
-		lane_stale(scripted[i])
+	_seat.call(&"read_back", self)  # perf-lint: allow dynamic_call one native call reads every player back
 
 
 ## Raises the signals the arsenals would have raised during the turn, in the order things happened.

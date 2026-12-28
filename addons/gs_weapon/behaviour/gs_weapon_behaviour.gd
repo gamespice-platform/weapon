@@ -109,7 +109,7 @@ func _renew() -> bool:
 
 
 ## The stock behaviours' [method _use], one call each.
-static var _native_use: Object = GSNativeHooks.make(&"GSSimWeaponUse", "weapons outside the native world do not fire")
+static var _native_use: RefCounted = GSNativeHooks.make(&"GSSimWeaponUse", "weapons outside the native world do not fire")
 
 const _Epoch := preload("res://addons/gs_weapon/core/gs_weapon_tuning_epoch.gd")
 

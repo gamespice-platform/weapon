@@ -21,7 +21,8 @@ extends RefCounted
 
 const CHANNEL := "weapon.player"
 
-static var _native_reads: Object
+## gs-sim's reader of a player's eye and motion (the controller's and character's own methods answer it), or null.
+static var _native_reads: Object = GSNativeHooks.make(&"GSSimWeaponBridge", "weapons read no eye or motion")
 static var _spare: GSWeaponContext
 
 
@@ -62,7 +63,7 @@ static func context_for(
 	if player == null:
 		return ctx
 
-	var bridge := _reads()
+	var bridge := _native_reads
 	if bridge != null and not bridge.call(&"aim_into", ctx, player):  # perf-lint: allow dynamic_call optional native class, one call per player
 		GSLog.debug(
 			CHANNEL,
@@ -79,23 +80,16 @@ static func posture_for(player: Node, tick: int = 0) -> GSWeaponContext:
 	ctx.tick = tick
 	if player == null:
 		return ctx
-	var bridge := _reads()
+	var bridge := _native_reads
 	if bridge != null:
 		bridge.call(&"posture_into", ctx, player)  # perf-lint: allow dynamic_call optional native class, one call per player
 	return ctx
 
 
-## gs-sim's reader of a player's eye and motion (the controller's and character's own methods answer it), or null.
-static func _reads() -> Object:
-	if _native_reads == null:
-		_native_reads = GSNativeHooks.make(&"GSSimWeaponBridge", "weapons read no eye or motion")
-	return _native_reads
-
-
 ## Whether [method posture_for] would return the settled posture: speed 0, on the ground, not crouched, sliding, wall
 ## running or sprinting. The cheap question [member GSWeaponArsenal.idle_still] asks; it builds no context.
 static func still_for(player: Node) -> bool:
-	var bridge := _reads() if player != null else null
+	var bridge := _native_reads if player != null else null
 	return bridge == null or bool(bridge.call(&"still", player))  # perf-lint: allow dynamic_call optional native class, one call per player
 
 
@@ -103,7 +97,7 @@ static func still_for(player: Node) -> bool:
 ## nothing kept between calls (API 74). An arsenal whose [member GSWeaponArsenal.idle_posture] is [method posture_for]
 ## bound to a player asks this on an idle tick at rest instead of the two calls.
 static func posture_unless_still(player: Node, tick: int = 0) -> GSWeaponContext:
-	var bridge := _reads() if player != null else null
+	var bridge := _native_reads if player != null else null
 	if bridge == null:
 		return null
 	# The context is handed out only for a moving carrier, so a resting one costs no allocation.

@@ -21,6 +21,7 @@ func _ballistics() -> GSWeaponBallistics:
 	return null
 
 
+# native-twin: GSSimWeaponUse.projectile
 func _use(ctx: GSWeaponContext) -> GSWeaponOutcome:
 	var out := GSWeaponOutcome.of(GSWeaponOutcome.KIND_SPAWN)
 	if _native_use != null:

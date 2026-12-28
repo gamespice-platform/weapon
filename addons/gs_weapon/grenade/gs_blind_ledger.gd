@@ -25,6 +25,7 @@ func blind(victim: int, seconds: float, strength: float = 1.0) -> float:
 
 
 ## Once per host tick; forgets whoever has come back.
+# native-twin: GSSimGrenade.see_again
 func tick(delta: float) -> void:
 	_now += delta
 	if _native != null and not _ends.is_empty():

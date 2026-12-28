@@ -16,6 +16,7 @@ static func _holds(info: Dictionary) -> bool:
 
 
 ## Server side. Returns true while the key is busy with a drop (so nothing else should act on it).
+# native-twin: GSSimWeaponKeys.use_key
 func step(drops: GSWeaponDrops, arsenal: Object, position: Vector3, direction: Vector3, taker_id: int,
 		pressed: bool, delta: float, source: Object = null, taker_team: int = 0) -> bool:
 	return _native != null and bool(_native.use_key(self, drops, arsenal, position, direction,  # perf-lint: allow dynamic_call optional native class, one call per player and tick

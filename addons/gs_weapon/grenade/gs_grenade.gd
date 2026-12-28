@@ -42,6 +42,7 @@ static func from_spawn(s: GSWeaponSpawn, def: GSWeaponDef, p_rules: GSGrenadeRul
 
 
 ## True once it went off. [param trace] is `(from, to) -> {}` for clear air or `{position, normal}` for a hit.
+# native-twin: GSSimGrenade.step
 func step(trace: Callable, tick_rate: int) -> bool:
 	return _native == null or bool(_native.step(self, trace, tick_rate))  # perf-lint: allow dynamic_call optional native class, one call per grenade and tick
 

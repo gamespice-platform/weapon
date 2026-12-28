@@ -85,6 +85,7 @@ func detonate(g: GSGrenade, def: GSWeaponDef) -> Array[Dictionary]:
 
 
 ## Once per game tick, server side.
+# native-twin: GSSimGrenade.zones
 func tick(delta: float) -> void:
 	ledger.tick(delta)
 	if _native != null and not (_smokes.is_empty() and _fires.is_empty()):
