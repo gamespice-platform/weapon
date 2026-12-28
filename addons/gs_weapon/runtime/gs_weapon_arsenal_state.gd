@@ -204,6 +204,12 @@ var ammo_types: GSWeaponAmmoTypes = null
 		lane_row[LANE_DISABLED] = 1 if value else 0
 		_lane_dirty = true
 
+## Switching works, firing and reloading do not: a round's freeze. gs-sim 306 honours it; below that it does nothing.
+@export var holds_fire: bool = false:
+	set(value):
+		holds_fire = value
+		_lane_dirty = true
+
 ## True on the machine that decides; handed to every [GSWeaponContext]. A behaviour applies nothing when false
 ## and GameSpice Combat resolves no damage; a client still runs everything, for prediction.
 @export var authority: bool = false
