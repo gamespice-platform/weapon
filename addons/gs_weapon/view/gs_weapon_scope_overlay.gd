@@ -72,14 +72,20 @@ extends Control
 
 ## Mode 1: how much the lens's field of view is of the camera's: 0.25 is a 4x zoom.
 var lens_zoom: float = 1.0
+## Mode 1: the lens picture has the full aim's size as soon as it shows.
+var lens_full_size: bool = false
+## Mode 1: whether the lens picture carries the omni and spot shadow atlas.
+var lens_shadows: bool = true
 
 var _source: Camera3D = null
 var _hide_mask: int = 0
 var _port: SubViewport = null
 var _cam: Camera3D = null
+var _lens: Object = null
 
 
 func _ready() -> void:
+	_lens = GSNativeHooks.make(&"GSSimScopeLens", "the scope lens and its redraw need gs-sim")
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# Anchors AND offsets: `set_anchors_preset` alone keeps the zero offsets a new Control
 	# has, so it fills nothing and the scope never draws (the first render had none).
@@ -100,42 +106,8 @@ func lens_active() -> bool:
 
 
 func _process(_delta: float) -> void:
-	_sync_lens()
-	# Redrawn each frame while up (the aim-in, the clear and the follow all change it). No breath is drawn here: the sway the player sees is the view itself
-	# (the game turns the camera by the weapon's breath), so the ring and reticle stay one fixed picture over a drifting world.
-	if fraction > 0.0:
-		queue_redraw()
-
-
-func _sync_lens() -> void:
-	if not lens_active():
-		if _port != null and _port.render_target_update_mode != SubViewport.UPDATE_DISABLED:
-			_port.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		return
-	if _port == null:
-		_port = SubViewport.new()
-		_port.name = "Lens"
-		_port.msaa_3d = Viewport.MSAA_DISABLED
-		_port.transparent_bg = false
-		_port.handle_input_locally = false
-		_port.audio_listener_enable_3d = false
-		_cam = Camera3D.new()
-		_cam.name = "LensCamera"
-		_port.add_child(_cam)
-		add_child(_port)
-	var side := clampi(int(minf(size.x, size.y) * lens_circle * fraction), 64, lens_pixels)
-	if _port.size != Vector2i(side, side):
-		_port.size = Vector2i(side, side)
-	_port.world_3d = _source.get_world_3d()
-	_port.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	_cam.environment = _source.environment
-	_cam.attributes = _source.attributes
-	_cam.cull_mask = _source.cull_mask & ~_hide_mask
-	_cam.near = _source.near
-	_cam.far = _source.far
-	_cam.fov = _source.fov * lens_zoom
-	_cam.global_transform = _source.global_transform
-	_cam.current = true
+	if _lens != null:
+		_lens.call(&"frame", self)  # perf-lint: allow dynamic_call one native call a frame
 
 
 func _draw() -> void:
