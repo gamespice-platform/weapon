@@ -160,40 +160,13 @@ func charge_of(id: int) -> float:
 
 ## Server, before the player simulates: the aim key's rising edge with the knife in hand throws it, or with
 ## `charge` starts winding up and the release throws. The button is cleared on [param fire] while it is the knife's.
+# native-twin: GSSimKnives.input
 func input(id: int, player, fire: GSWeaponCommand) -> void:
-	if not is_authority or fire == null or player == null or player.arsenal == null:
+	if _native == null or fire == null or player == null:
 		return
-	var down := fire.is_pressed(GSWeaponCommand.BUTTON_AIM)
-	var was: bool = _aim_held.get(id, false)
-	_aim_held[id] = down
-	# Aim key up with no wind-up: every path below returns without acting (nothing to cancel, erase or throw), so the
-	# held weapon and the rules lookup are skipped. This ran for every player every tick (pp_knife, ~8 us a player).
-	if not down and not _charge.has(id):
-		return
-	var def: GSWeaponDef = player.arsenal.current_def()
-	var in_hand := def != null and def.id == weapon_id
-	if _native == null or not bool(rules.get("enabled", true)):
-		var _off := _charge.erase(id)
-		return
-	if _charge.has(id):
-		if not in_hand or not player.is_alive():
-			var _cancel := _charge.erase(id)
-			return
-		fire.set_button(GSWeaponCommand.BUTTON_AIM, false)
-		if down:
-			_charge[id] = int(_charge[id]) + 1
-			return
-		var held := float(_charge[id]) / float(tick_rate)
-		var _done := _charge.erase(id)
-		_release(id, player, def, fire, power_fraction(rules, held))
-		return
-	if not down or was or not in_hand:
-		return
-	fire.set_button(GSWeaponCommand.BUTTON_AIM, false)
-	if bool(rules.get("charge", false)):
-		_charge[id] = 0
-		return
-	_release(id, player, def, fire, 1.0)
+	var power: float = _native.call(&"input", self, id, player, fire)  # perf-lint: allow dynamic_call optional native class, once a player a tick
+	if power >= 0.0:
+		_release(id, player, player.arsenal.current_def(), fire, power)
 
 
 func _release(id: int, player, def: GSWeaponDef, fire: GSWeaponCommand, power: float) -> void:

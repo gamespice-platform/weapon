@@ -475,7 +475,7 @@ addons/gs_weapon/thrown/gs_weapon_knives.gd::entries::hot_gdscript	1
 addons/gs_weapon/thrown/gs_weapon_knives.gd::fill_fraction::hot_gdscript	2
 addons/gs_weapon/thrown/gs_weapon_knives.gd::get_knife::hot_gdscript	1
 addons/gs_weapon/thrown/gs_weapon_knives.gd::glides::hot_gdscript	2
-addons/gs_weapon/thrown/gs_weapon_knives.gd::input::hot_gdscript	31
+addons/gs_weapon/thrown/gs_weapon_knives.gd::input::hot_gdscript	5
 addons/gs_weapon/thrown/gs_weapon_knives.gd::is_boomerang::hot_gdscript	1
 addons/gs_weapon/thrown/gs_weapon_knives.gd::mirror::hot_gdscript	33
 addons/gs_weapon/thrown/gs_weapon_knives.gd::power_fraction::hot_gdscript	3
