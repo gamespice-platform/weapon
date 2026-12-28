@@ -25,36 +25,9 @@ func _ballistics() -> GSWeaponBallistics:
 
 
 func _use(ctx: GSWeaponContext) -> GSWeaponOutcome:
-	var b := _ballistics()
-
-	var damage := b.damage if b != null else tune_float(&"damage", 8.0)
-	var reach := b.max_range if b != null else tune_float(&"max_range", 20.0)
-
-	# Ramp is a fraction of full output at zero held ticks, reaching 1 after
-	# `ramp_ticks`. Zero ramp_ticks means full output immediately.
-	var ramp_ticks := scaled_ticks(tune_int(&"ramp_ticks", 0))
-	if ramp_ticks > 0:
-		var ramp_from := tune_float(&"ramp_from", 0.4)
-		var t := clampf(float(ctx.held_ticks) / float(ramp_ticks), 0.0, 1.0)
-		damage *= lerpf(ramp_from, 1.0, t)
-
 	var out := GSWeaponOutcome.of(GSWeaponOutcome.KIND_BEAM)
-
-	var shot := GSShot.make(def.id, ctx.entity, ctx.tick, ctx.index)
-	shot.origin = ctx.origin
-	shot.direction = ctx.direction
-	shot.damage = damage
-	shot.max_range = reach
-	shot.replayed = ctx.replayed
-	shot.pellet_count = 1
-	shot.spread = b.spread_for(ctx.speed, ctx.airborne, ctx.crouched) if b != null else 0.0
-
-	if b != null:
-		shot.damage_type = b.damage_type
-
-	shot.scatter()
-	out.add_shot(shot)
-
+	if _native_use != null:
+		_native_use.beam(self, ctx, out, GSShot.new(), _ballistics())  # perf-lint: allow dynamic_call optional native class, one call per use
 	return out
 
 

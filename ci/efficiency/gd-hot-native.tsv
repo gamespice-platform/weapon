@@ -2,7 +2,6 @@
 # Baselines only shrink: scripts/<gate> --update lowers or drops entries and refuses to add.
 addons/gs_weapon/behaviour/gs_weapon_beam.gd::_ballistics::hot_gdscript	3
 addons/gs_weapon/behaviour/gs_weapon_beam.gd::_release::hot_gdscript	4
-addons/gs_weapon/behaviour/gs_weapon_beam.gd::_use::hot_gdscript	22
 addons/gs_weapon/behaviour/gs_weapon_behaviour.gd::_can_use::hot_gdscript	1
 addons/gs_weapon/behaviour/gs_weapon_behaviour.gd::_recall::hot_gdscript	15
 addons/gs_weapon/behaviour/gs_weapon_behaviour.gd::_release::hot_gdscript	1
@@ -50,7 +49,6 @@ addons/gs_weapon/behaviour/gs_weapon_hitscan.gd::_settle_ticks_of::hot_gdscript	
 addons/gs_weapon/behaviour/gs_weapon_hitscan.gd::_settled_ctx::hot_gdscript	3
 addons/gs_weapon/behaviour/gs_weapon_hitscan.gd::_tick::hot_gdscript	15
 addons/gs_weapon/behaviour/gs_weapon_hitscan.gd::_tick_gate_holds::hot_gdscript	7
-addons/gs_weapon/behaviour/gs_weapon_hitscan.gd::_use::hot_gdscript	35
 addons/gs_weapon/behaviour/gs_weapon_hitscan.gd::accuracy_class::hot_gdscript	1
 addons/gs_weapon/behaviour/gs_weapon_hitscan.gd::bloom_delay_ticks::hot_gdscript	1
 addons/gs_weapon/behaviour/gs_weapon_hitscan.gd::idle_native::hot_gdscript	3
@@ -70,17 +68,12 @@ addons/gs_weapon/behaviour/gs_weapon_hitscan_native_rows.gd::rules_row::hot_gdsc
 addons/gs_weapon/behaviour/gs_weapon_hitscan_native_rows.gd::seal_gate::hot_gdscript	8
 addons/gs_weapon/behaviour/gs_weapon_hitscan_native_rows.gd::tuning_into::hot_gdscript	17
 addons/gs_weapon/behaviour/gs_weapon_hitscan_native_rows.gd::tuning_row::hot_gdscript	3
-addons/gs_weapon/behaviour/gs_weapon_hitscan_native_shot.gd::fire::hot_gdscript	12
 addons/gs_weapon/behaviour/gs_weapon_hitscan_native_shot.gd::recoil_row::hot_gdscript	28
 addons/gs_weapon/behaviour/gs_weapon_hitscan_renew.gd::plain::hot_gdscript	3
 addons/gs_weapon/behaviour/gs_weapon_hitscan_renew.gd::renew::hot_gdscript	4
-addons/gs_weapon/behaviour/gs_weapon_hitscan_round.gd::stamp::hot_gdscript	17
 addons/gs_weapon/behaviour/gs_weapon_melee.gd::_ballistics::hot_gdscript	3
-addons/gs_weapon/behaviour/gs_weapon_melee.gd::_use::hot_gdscript	20
 addons/gs_weapon/behaviour/gs_weapon_projectile.gd::_ballistics::hot_gdscript	3
-addons/gs_weapon/behaviour/gs_weapon_projectile.gd::_use::hot_gdscript	27
 addons/gs_weapon/behaviour/gs_weapon_thrown.gd::_ballistics::hot_gdscript	3
-addons/gs_weapon/behaviour/gs_weapon_thrown.gd::_use::hot_gdscript	31
 addons/gs_weapon/bridge/gs_weapon_bullet_bridge.gd::_cast::hot_gdscript	13
 addons/gs_weapon/bridge/gs_weapon_bullet_bridge.gd::_flown::hot_gdscript	6
 addons/gs_weapon/bridge/gs_weapon_bullet_bridge.gd::_restore::hot_gdscript	2

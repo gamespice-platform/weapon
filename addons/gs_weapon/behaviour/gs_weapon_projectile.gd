@@ -22,36 +22,7 @@ func _ballistics() -> GSWeaponBallistics:
 
 
 func _use(ctx: GSWeaponContext) -> GSWeaponOutcome:
-	var b := _ballistics()
-
-	var speed := b.speed_at(ctx.charge) if b != null else tune_float(&"speed", 60.0)
-	var damage := b.damage_at(ctx.charge) if b != null else tune_float(&"damage", 50.0)
-
 	var out := GSWeaponOutcome.of(GSWeaponOutcome.KIND_SPAWN)
-
-	var spawn := GSWeaponSpawn.make(
-		StringName(tune(&"projectile_id", def.id)),
-		ctx.origin,
-		ctx.direction * speed,
-		ctx.entity
-	)
-	spawn.tick = ctx.tick
-	spawn.damage = damage
-
-	if b != null:
-		spawn.damage_type = b.damage_type
-		spawn.gravity_scale = b.gravity_scale
-		spawn.radius = b.radius
-		spawn.life_ticks = scaled_ticks(b.life_ticks)
-		spawn.splash_radius = b.splash_radius
-		spawn.splash_damage = b.splash_damage
-		var rr := GSWeaponRecoilRules.of(arsenal)
-		if rr != null:
-			spawn.velocity = GSWeaponRecoilRules.offset_direction(ctx.direction, rr.apply(out, b, state, ctx, def.id, running_tick_rate())) * speed
-		else:
-			out.recoil = Vector2(b.recoil_pitch, b.recoil_yaw)
-
-	spawn.meta["charge"] = ctx.charge
-	out.add_spawn(spawn)
-
+	if _native_use != null:
+		_native_use.projectile(self, ctx, out, GSWeaponSpawn.new(), _ballistics())  # perf-lint: allow dynamic_call optional native class, one call per use
 	return out

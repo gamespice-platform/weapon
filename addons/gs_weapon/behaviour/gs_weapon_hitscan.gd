@@ -45,9 +45,7 @@ var _settled: GSWeaponContext = null
 
 const _NO_POSTURE: PackedFloat64Array = []
 const _Rows := preload("gs_weapon_hitscan_native_rows.gd")
-const _Shot := preload("gs_weapon_hitscan_native_shot.gd")
 const _Renew := preload("gs_weapon_hitscan_renew.gd")
-const _Round := preload("gs_weapon_hitscan_round.gd")
 
 # One native twin per behaviour, with the numbers it was last given and what they were made from: the ballistics
 # (object and accuracy_revision), the definition's tick fields, the class and the running rate for the tuning row; the
@@ -434,49 +432,16 @@ func _native_spread_ready(b: GSWeaponBallistics) -> bool:
 
 
 func _use(ctx: GSWeaponContext) -> GSWeaponOutcome:
-	var b := _ballistics()
-
-	var damage := b.damage_at(ctx.charge) if b != null else tune_float(&"damage", 20.0)
-	var max_range := b.max_range if b != null else tune_float(&"max_range", 200.0)
-	var pellets := b.pellets if b != null else tune_int(&"pellets", 1)
-
-	# The library fires the whole use (cones, recoil, pellets); without it the authored cone alone is left.
-	var whole := b != null and _native_spread_ready(b)
-	var spread := b.spread if b != null else tune_float(&"spread", 0.0)
 	var out := GSWeaponOutcome.of(GSWeaponOutcome.KIND_SHOT)
-
-	var shot := GSShot.make(def.id, ctx.entity, ctx.tick, ctx.index)
-	shot.origin = ctx.origin
-	shot.direction = ctx.direction
-	shot.spread = spread
-	shot.pellet_count = pellets
-	shot.damage = damage
-	shot.max_range = max_range
-	shot.replayed = ctx.replayed
-
+	if _native_use == null:
+		return out
+	var b := _ballistics()
+	var cones: Object = null
 	if b != null:
-		shot.damage_type = b.damage_type
-		shot.fixed_pattern = b.fixed_pattern
-		shot.splash_radius = b.splash_radius
-		shot.splash_damage = b.splash_damage
-		shot.splash_type = b.splash_type
-		shot.splash_hurts_owner = b.splash_hurts_owner
-
-	var rr := GSWeaponRecoilRules.of(arsenal)
-	if not whole or not _Shot.fire(self, out, shot, b, rr, ctx):
-		shot.scatter()
-
-	_Round.stamp(shot, arsenal, def.id, b)
-	out.add_shot(shot)
-
-	if b != null:
-		if rr == null:
-			var scale := recoil_posture(b, ctx)
-			var flat := arsenal.get(&"recoil_rules") as GSWeaponRecoilRules if arsenal != null else null
-			if flat != null:
-				scale *= flat.scale
-			out.recoil = Vector2(b.recoil_pitch, b.recoil_yaw) * scale
-
+		_class_of(b)
+		if _native_spread_ready(b):
+			cones = _native
+	_native_use.hitscan(self, ctx, out, GSShot.new(), b, cones)  # perf-lint: allow dynamic_call optional native class, one call per use
 	return out
 
 

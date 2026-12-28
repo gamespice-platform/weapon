@@ -108,6 +108,9 @@ func _renew() -> bool:
 	return script != null and _MEMBERLESS.has(script.resource_path)
 
 
+## The stock behaviours' [method _use], one call each.
+static var _native_use: Object = GSNativeHooks.make(&"GSSimWeaponUse", "weapons outside the native world do not fire")
+
 const _Epoch := preload("res://addons/gs_weapon/core/gs_weapon_tuning_epoch.gd")
 
 const _MEMBERLESS: PackedStringArray = [

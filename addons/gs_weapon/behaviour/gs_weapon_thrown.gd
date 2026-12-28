@@ -23,49 +23,7 @@ func _ballistics() -> GSWeaponBallistics:
 
 
 func _use(ctx: GSWeaponContext) -> GSWeaponOutcome:
-	var b := _ballistics()
-
-	# Both in running ticks: the charge is a fraction of the SCALED charge time, and the
-	# game flies the spawn's fuse at its own rate. A fuse left in authored ticks went off
-	# in half its time on a 128 Hz server, still in the air.
-	var fuse := scaled_ticks(tune_int(&"fuse_ticks", 256))
-	var cooked := int(round(ctx.charge * float(scaled_ticks(def.charge_ticks))))
-	var left := maxi(0, fuse - cooked)
-
 	var out := GSWeaponOutcome.of(GSWeaponOutcome.KIND_THROW)
-
-	var speed := b.speed_at(ctx.charge) if b != null else tune_float(&"speed", 18.0)
-	# A cooked grenade is not thrown harder. Charge is the cook here, so the launch
-	# speed comes off the tuning's full value rather than scaling with the hold, and a
-	# player who cooks for three seconds does not also lob it twice as far.
-	if tune_bool(&"speed_scales_with_cook", false) == false and b != null:
-		speed = b.speed
-
-	var spawn := GSWeaponSpawn.make(
-		StringName(tune(&"projectile_id", def.id)),
-		ctx.origin,
-		ctx.direction * speed,
-		ctx.entity
-	)
-	spawn.tick = ctx.tick
-	spawn.fuse_ticks = left
-	spawn.damage = b.damage if b != null else tune_float(&"damage", 0.0)
-
-	if b != null:
-		spawn.damage_type = b.damage_type
-		spawn.gravity_scale = maxf(b.gravity_scale, 1.0)
-		spawn.radius = b.radius
-		spawn.life_ticks = maxi(scaled_ticks(b.life_ticks), left + 1)
-		spawn.splash_radius = b.splash_radius
-		spawn.splash_damage = b.splash_damage
-
-	if left <= 0:
-		# It went off in the hand. No velocity, no fuse, at the carrier's own position.
-		spawn.velocity = Vector3.ZERO
-		spawn.origin = ctx.origin
-		out.add_event({"event": "cooked_off", "weapon": String(def.id)})
-
-	spawn.meta["cooked_ticks"] = cooked
-	out.add_spawn(spawn)
-
+	if _native_use != null:
+		_native_use.thrown(self, ctx, out, GSWeaponSpawn.new(), _ballistics())  # perf-lint: allow dynamic_call optional native class, one call per use
 	return out

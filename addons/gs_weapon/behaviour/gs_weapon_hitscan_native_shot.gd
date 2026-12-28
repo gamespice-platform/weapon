@@ -1,4 +1,4 @@
-## A use in one call of gs-sim's [code]GSSimWeaponSpread.fire[/code]: cone, recoil, pellets and bloom.
+## A hitscan weapon's recoil row, as the native weapon world takes it.
 ## Preloaded by path (no class_name) so path loaders parse it too.
 extends RefCounted
 
@@ -6,23 +6,6 @@ extends RefCounted
 ## [method GSWeaponRecoilRules.seed_for]'s by-id seed, per weapon id (it walks the id's bytes).
 static var _seeds: Dictionary = {}
 static var _row := PackedFloat64Array()
-
-
-## The use's arithmetic in one call: its cone, kick and pellets, then the bloom, [code]since_use[/code]
-## and the cone after it, all as [method GSWeaponHitscan._use] leaves them. False when refused, and nothing was changed.
-static func fire(h: Variant, out: GSWeaponOutcome, shot: GSShot, b: GSWeaponBallistics, rr: GSWeaponRecoilRules, ctx: GSWeaponContext) -> bool:
-	var row := recoil_row(h, b, rr, shot.weapon_id) if rr != null else PackedFloat64Array()
-	var r: PackedFloat64Array = h._native.call(&"fire", h.state, h._native_posture(ctx), row, shot.direction, shot.attacker, shot.index, shot.pellet_count, shot.fixed_pattern, shot.pellets)  # perf-lint: allow dynamic_call one call for a whole use
-	if r.size() < 7:
-		return false
-	shot.spread = r[0]
-	h._shown = r[1]
-	if rr != null:
-		out.recoil = Vector2(r[2], r[3])
-		out.recoil_recovery = b.recoil_recovery * rr.recovery
-		out.recoil_signed = true
-		shot.direction = Vector3(r[4], r[5], r[6])
-	return true
 
 
 ## The 18-value row of [code]recoil[/code]: rate, reset, recovery, build, build max, pitch, yaw, share, follow,

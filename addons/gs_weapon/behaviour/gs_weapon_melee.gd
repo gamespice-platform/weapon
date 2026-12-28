@@ -21,32 +21,7 @@ func _ballistics() -> GSWeaponBallistics:
 
 
 func _use(ctx: GSWeaponContext) -> GSWeaponOutcome:
-	var b := _ballistics()
-
-	var reach := b.max_range if b != null else tune_float(&"reach", 2.0)
-	var damage := b.damage_at(ctx.charge) if b != null else tune_float(&"damage", 50.0)
-	var arc := tune_float(&"arc_degrees", 30.0)
-	var rays := maxi(1, tune_int(&"rays", 3))
-
 	var out := GSWeaponOutcome.of(GSWeaponOutcome.KIND_SWING)
-
-	var shot := GSShot.make(def.id, ctx.entity, ctx.tick, ctx.index)
-	shot.origin = ctx.origin
-	shot.direction = ctx.direction
-	shot.damage = damage
-	shot.max_range = reach
-	shot.replayed = ctx.replayed
-	shot.pellet_count = rays
-	# A fixed pattern rather than a hashed one: a swing that scattered differently
-	# every time would be a melee weapon that sometimes misses a target standing still
-	# in front of it, which reads as broken rather than as spread.
-	shot.fixed_pattern = true
-	shot.spread = arc * 0.5
-
-	if b != null:
-		shot.damage_type = b.damage_type
-
-	shot.scatter()
-	out.add_shot(shot)
-
+	if _native_use != null:
+		_native_use.melee(self, ctx, out, GSShot.new(), _ballistics())  # perf-lint: allow dynamic_call optional native class, one call per use
 	return out
