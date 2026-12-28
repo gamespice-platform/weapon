@@ -5,7 +5,7 @@ extends Resource
 ## One thing that can be fitted to a weapon: a scope, a suppressor, a grip, an extended
 ## magazine. A document, like [GSWeaponDef], so a server validates it with no content.
 ##
-## [b]An attachment changes numbers, never behaviour.[/b] It scales and adds to fields of
+## [b]An attachment changes numbers, not code.[/b] It scales and adds to fields of
 ## the definition (or of its tuning) and sets params the presentation reads. What it looks
 ## like is not here: a view or world model puts a model on the socket named by [member mount].
 
