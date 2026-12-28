@@ -113,3 +113,12 @@ func any_in_reach(position: Vector3, radius: float) -> bool:
 	if _rows == null or _entries.is_empty():
 		return false
 	return _rows.any_within(position, radius + REACH_PAD, revision())
+
+
+## The keys of [param players] (key to a player with a [code]controller.state[/code]) that have a drop within
+## [param radius] of a point [param lift] over their feet, in the table's order: only they can take one, so a game asks
+## [method take_for] for them and for nobody else. Empty while nothing lies about.
+func players_in_reach(players: Dictionary, lift: float, radius: float) -> Array:
+	if _rows == null or _entries.is_empty():
+		return []
+	return _rows.players_within(players, lift, radius + REACH_PAD, revision())
