@@ -213,14 +213,9 @@ addons/gs_weapon/drops/gs_weapon_use_hold.gd::step::hot_gdscript	17
 addons/gs_weapon/drops/gs_weapon_use_key.gd::_holds::hot_gdscript	1
 addons/gs_weapon/drops/gs_weapon_use_key.gd::client_progress::hot_gdscript	3
 addons/gs_weapon/drops/gs_weapon_use_key.gd::step::hot_gdscript	16
-addons/gs_weapon/grenade/gs_blind_ledger.gd::tick::hot_gdscript	7
-addons/gs_weapon/grenade/gs_grenade.gd::_bounce::hot_gdscript	4
 addons/gs_weapon/grenade/gs_grenade.gd::bounce_velocity::hot_gdscript	2
 addons/gs_weapon/grenade/gs_grenade.gd::damp_factor::hot_gdscript	1
 addons/gs_weapon/grenade/gs_grenade.gd::settles::hot_gdscript	1
-addons/gs_weapon/grenade/gs_grenade.gd::step::hot_gdscript	22
-addons/gs_weapon/grenade/gs_utility_zones.gd::_burn::hot_gdscript	8
-addons/gs_weapon/grenade/gs_utility_zones.gd::tick::hot_gdscript	14
 addons/gs_weapon/input/gs_weapon_wheel.gd::step_for::hot_gdscript	10
 addons/gs_weapon/math/gs_weapon_ballistics_rules.gd::fields::hot_gdscript	1
 addons/gs_weapon/math/gs_weapon_ballistics_rules.gd::prefix::hot_gdscript	1

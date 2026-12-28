@@ -4,6 +4,8 @@ extends RefCounted
 ## Who is blinded and for how long, on the server: one end time per victim, ticking down with the host's clock.
 ## A second flash extends a blind, never shortens it, and none passes [member max_seconds].
 
+static var _native: Object = GSNativeHooks.make(&"GSSimGrenade", "a flashed player stays blind")
+
 ## Longest a victim stays blind however many flashes land.
 var max_seconds := 10.0
 
@@ -25,12 +27,8 @@ func blind(victim: int, seconds: float, strength: float = 1.0) -> float:
 ## Once per host tick; forgets whoever has come back.
 func tick(delta: float) -> void:
 	_now += delta
-	if _ends.is_empty():
-		return
-	for victim: int in _ends.keys():
-		if float(_ends[victim]) <= _now:
-			var _gone := _ends.erase(victim)
-			var _s := _strengths.erase(victim)
+	if _native != null and not _ends.is_empty():
+		_native.see_again(_ends, _strengths, _now)  # perf-lint: allow dynamic_call optional native class, one call per tick
 
 
 ## How hard [param victim] is blinded: the strongest flash of this stretch, 0 once it has ended. Never lowered by a weaker flash.

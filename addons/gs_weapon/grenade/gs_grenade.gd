@@ -9,6 +9,8 @@ const FLASH := &"flash"
 const SMOKE := &"smoke"
 const FIRE := &"incendiary"
 
+static var _native: Object = GSNativeHooks.make(&"GSSimGrenade", "thrown grenades do not fly and go off at once")
+
 var kind: StringName = FRAG
 var position: Vector3 = Vector3.ZERO
 var velocity: Vector3 = Vector3.ZERO
@@ -41,37 +43,7 @@ static func from_spawn(s: GSWeaponSpawn, def: GSWeaponDef, p_rules: GSGrenadeRul
 
 ## True once it went off. [param trace] is `(from, to) -> {}` for clear air or `{position, normal}` for a hit.
 func step(trace: Callable, tick_rate: int) -> bool:
-	if fuse <= 0 and spawn.velocity == Vector3.ZERO:
-		return true
-	var dt := 1.0 / float(tick_rate)
-	fuse -= 1
-
-	if not stuck:
-		velocity.y -= gravity * dt
-		velocity *= damp_factor(rules, dt)
-		var to := position + velocity * dt
-		var hit: Dictionary = trace.call(position, to)  # perf-lint: allow dynamic_call Callable.call, not a call by name
-		if hit.is_empty():
-			position = to
-		else:
-			position = hit["position"]
-			bounces += 1
-			if explode_on_impact:
-				return true
-			if sticks:
-				stuck = true
-				velocity = Vector3.ZERO
-			else:
-				_bounce(hit["normal"])
-
-	return fuse <= 0
-
-
-func _bounce(normal: Vector3) -> void:
-	velocity = bounce_velocity(velocity, normal, rules)
-	position += normal * 0.02
-	if settles(velocity, bounces, rules):
-		velocity = Vector3.ZERO
+	return _native == null or bool(_native.step(self, trace, tick_rate))  # perf-lint: allow dynamic_call optional native class, one call per grenade and tick
 
 
 ## The velocity off a surface with [param normal]: [member GSGrenadeRules.bounce] of the speed into it comes back,

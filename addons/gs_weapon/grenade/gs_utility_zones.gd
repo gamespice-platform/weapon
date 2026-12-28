@@ -7,7 +7,7 @@ extends RefCounted
 ## What an [signal effect] shows. Wire values, so only ever appended to.
 enum Fx { SMOKE, FIRE, BLIND }
 
-## Seconds between a fire zone's damage pulses.
+## Seconds between a fire zone's damage pulses. Each is damage as the thrower, so the host's rules decide who it hurts.
 const FIRE_PULSE := 0.5
 ## How far above or below a fire's origin a body still stands in it.
 const FIRE_HEIGHT := 2.0
@@ -16,6 +16,8 @@ const UTILITY_KINDS: Array[StringName] = [&"flash", &"smoke", &"incendiary"]
 
 ## `{fx, position, radius, seconds, victim}`: for the host to send and an offline client to show.
 signal effect(info: Dictionary)
+
+static var _native: Object = GSNativeHooks.make(&"GSSimGrenade", "fire does not burn and smoke does not clear")
 
 var rules: GSGrenadeRules = GSGrenadeRules.new()
 var ledger := GSBlindLedger.new()
@@ -85,21 +87,8 @@ func detonate(g: GSGrenade, def: GSWeaponDef) -> Array[Dictionary]:
 ## Once per game tick, server side.
 func tick(delta: float) -> void:
 	ledger.tick(delta)
-
-	for i in range(_smokes.size() - 1, -1, -1):
-		_smokes[i]["left"] = float(_smokes[i]["left"]) - delta
-		if float(_smokes[i]["left"]) <= 0.0:
-			_smokes.remove_at(i)
-
-	for i in range(_fires.size() - 1, -1, -1):
-		var zone := _fires[i]
-		zone["left"] = float(zone["left"]) - delta
-		zone["pulse"] = float(zone["pulse"]) - delta
-		if float(zone["pulse"]) <= 0.0:
-			zone["pulse"] = FIRE_PULSE
-			_burn(zone)
-		if float(zone["left"]) <= 0.0:
-			_fires.remove_at(i)
+	if _native != null and not (_smokes.is_empty() and _fires.is_empty()):
+		_native.zones(self, delta, FIRE_PULSE, FIRE_HEIGHT, FIRE_TYPE)  # perf-lint: allow dynamic_call optional native class, one call per tick
 
 
 func active_fires() -> int:
@@ -118,18 +107,6 @@ func clear() -> void:
 
 func describe() -> Dictionary:
 	return {"fires": _fires.size(), "smokes": _smokes.size(), "blinded": ledger.count()}
-
-
-## Each pulse is damage as the thrower, so the host's rules decide who it hurts.
-func _burn(zone: Dictionary) -> void:
-	if not damage.is_valid() or not victims.is_valid():
-		return
-	var at: Vector3 = zone["position"]
-	for v: Dictionary in victims.call():
-		var feet: Vector3 = v["position"]
-		if Vector2(feet.x - at.x, feet.z - at.z).length() >= float(zone["radius"]) or absf(feet.y - at.y) > FIRE_HEIGHT:
-			continue
-		damage.call(int(zone["owner"]), int(v["id"]), float(zone["dps"]) * FIRE_PULSE, FIRE_TYPE, &"")
 
 
 func _open(_from: Vector3, _to: Vector3) -> bool:
