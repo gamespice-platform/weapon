@@ -8,7 +8,6 @@
 extends RefCounted
 
 const _Defs := preload("res://addons/gs_weapon/runtime/gs_weapon_native_defs.gd")
-const _Rows := preload("res://addons/gs_weapon/behaviour/gs_weapon_hitscan_native_rows.gd")
 const _Epoch := preload("res://addons/gs_weapon/core/gs_weapon_tuning_epoch.gd")
 
 const CHANNEL := &"weapon"
@@ -52,7 +51,8 @@ func open(p_world: Object) -> bool:
 		_say_once("native weapon turns need the GameSpice Sim library, API 205 or newer: the script keeps them")
 		return false
 	world = p_world
-	return true
+	_seat = GSNativeHooks.make(&"GSSimWeaponSeat", "native weapon turns cannot be seated")
+	return _seat != null
 
 
 func has(id: int) -> bool:
@@ -69,11 +69,11 @@ func seat(id: int, arsenal: GSWeaponArsenal) -> bool:
 	if script != GSWeaponArsenal:
 		_say_once("%s extends GSWeaponArsenal: its owners keep the script turn" % script.resource_path)  # perf-lint: allow string_build only when a script wrote to an arsenal or a def, not per tick
 		return false
-	if not _arsenals.is_empty() and not _same_rules(arsenal):
+	if not _arsenals.is_empty() and not _seat.call(&"same_rules", self, arsenal):  # perf-lint: allow dynamic_call once per seated arsenal
 		_say_once("an arsenal with other spread rules or tick rate than the rest keeps the script turn")
 		return false
 	if _arsenals.is_empty():
-		_send_spread(arsenal)
+		_seat.call(&"send_spread", self, arsenal)  # perf-lint: allow dynamic_call once per roster
 	if _arsenals.has(id):
 		unseat(id)
 	_arsenals[id] = arsenal
@@ -116,12 +116,8 @@ func lane_stale(id: int) -> void:
 func refresh() -> void:
 	if _epoch != _Epoch.value:
 		_epoch = _Epoch.value
-		_resend_tuned()
-	if _stale.is_empty():
-		return
-	if _seat == null:
-		_seat = GSNativeHooks.make(&"GSSimWeaponSeat", "script writes do not reach the native weapon turns")
-	if _seat != null:
+		_seat.call(&"resend_tuned", self)  # perf-lint: allow dynamic_call one native call, only when a tuning field moved
+	if not _stale.is_empty():
 		_seat.call(&"refresh", self)  # perf-lint: allow dynamic_call one native call sends every stale arsenal
 
 
@@ -156,131 +152,6 @@ func outcomes(fired: PackedFloat64Array, into: Dictionary[int, GSWeaponOutcome],
 			return
 		_fired.call(&"setup", GSWeaponOutcome, GSShot, GSWeaponSpawn)  # perf-lint: allow dynamic_call gs-sim is reached by name, once
 	_fired.call(&"outcomes", fired, world.call(&"rays"), world.call(&"stopped"), _arsenals, defs.defs, defs.types, defs.projectiles, into, rows)  # perf-lint: allow dynamic_call one native call builds every outcome
-
-
-# --- Over ------------------------------------------------------------------------------------------------------------
-
-## Sends the weapons met since the last time; the numbers already given stay. The first ones replace whatever the world
-## held: a host keeps one world and opens a new one of these on it for every roster, and the numbers start at 0 again.
-func _send_defs(arsenal: GSWeaponArsenal) -> bool:
-	if _sent.size() == defs.defs.size():
-		return true
-	var fresh: Array[Dictionary] = []  # perf-lint: allow alloc only when a script wrote to an arsenal or a def, not per tick
-	for i in range(_sent.size(), defs.defs.size()):
-		fresh.append(defs.row_of(defs.defs[i], arsenal))
-	_send_types()
-	if not _take_rows(fresh):
-		return false
-	for row in fresh:
-		_stamps.append(_stamp(defs.defs[_sent.size()]))
-		_sent.append(row)
-	return true
-
-
-## Whether the world numbered [param fresh] as [member defs] did. Its table is as it was when not.
-func _take_rows(fresh: Array[Dictionary]) -> bool:
-	if _sent.is_empty():
-		if world.call(&"set_weapons", fresh):  # perf-lint: allow dynamic_call gs-sim is reached by name
-			return true
-		_say_once("gs-sim did not take the first %d weapon rows" % fresh.size())  # perf-lint: allow string_build only when a script wrote to an arsenal or a def, not per tick
-		return false
-	# No rows adds nothing and answers the next number.
-	var none: Array[Dictionary] = []  # perf-lint: allow alloc only when a script wrote to an arsenal or a def, not per tick
-	var next: int = world.call(&"append_weapons", none)  # perf-lint: allow dynamic_call gs-sim is reached by name
-	if next == _sent.size() and int(world.call(&"append_weapons", fresh)) == next:  # perf-lint: allow dynamic_call gs-sim is reached by name
-		return true
-	_say_once("gs-sim did not take %d weapon rows (next number %d, %d expected)" % [fresh.size(), next, _sent.size()])  # perf-lint: allow string_build only when a script wrote to an arsenal or a def, not per tick
-	return false
-
-
-func _send_types() -> void:
-	if _types_sent == defs.types.size():
-		return
-	_types_sent = defs.types.size()
-	if not world.call(&"set_damage_types", defs.type_rows(), hit_groups):  # perf-lint: allow dynamic_call gs-sim is reached by name
-		_say_once("gs-sim did not take the damage types")
-
-
-func _stamp(def: GSWeaponDef) -> int:
-	var b := def.tuning as GSWeaponBallistics
-	return def.revision + (b.accuracy_revision[0] if b != null else 0)
-
-
-## A tuning field moved somewhere. Only a weapon whose own numbers did is worked out again, and only a row that came
-## out different is sent: aiming on a client in this process scales a field and puts it back every tick.
-func _resend_tuned() -> void:
-	var arsenal: GSWeaponArsenal = null
-	for id: int in _arsenals:
-		if is_instance_valid(_arsenals[id]):
-			arsenal = _arsenals[id]
-			break
-	if arsenal == null:
-		return
-	if not _same_rules(arsenal):
-		_send_spread(arsenal)
-	for i in _sent.size():
-		var stamp := _stamp(defs.defs[i])
-		if stamp == _stamps[i]:
-			continue
-		_stamps[i] = stamp
-		var row := defs.row_of(defs.defs[i], arsenal)
-		if row == _sent[i]:
-			continue
-		_send_types()
-		if world.call(&"replace_weapon", i, row):  # perf-lint: allow dynamic_call gs-sim is reached by name
-			_sent[i] = row
-		else:
-			_say_once("gs-sim did not take the new numbers of %s" % defs.defs[i].id)  # perf-lint: allow string_build only when a script wrote to an arsenal or a def, not per tick
-
-
-func _same_rules(arsenal: GSWeaponArsenal) -> bool:
-	return arsenal.tick_rate == _rate and arsenal.crosshair_cone == _cone \
-		and _Rows.rules_row(arsenal.spread_rules, arsenal.tick_rate) == _spread
-
-
-func _send_spread(arsenal: GSWeaponArsenal) -> void:
-	_rate = arsenal.tick_rate
-	_cone = arsenal.crosshair_cone
-	_spread = _Rows.rules_row(arsenal.spread_rules, _rate)
-	if not world.call(&"set_spread", _spread, _cone, _rate):  # perf-lint: allow dynamic_call gs-sim is reached by name
-		_say_once("gs-sim did not take the spread rules")
-
-
-# --- Back ------------------------------------------------------------------------------------------------------------
-
-## The world's write_back asks for this when a turn moved, added or dropped a weapon: lays the weapons of
-## [param arsenal] out as [param rows] ([constant HELD] each) say; false when the catalogue cannot make one. The world fills in their numbers.
-func _rebuild(rows: PackedFloat64Array, arsenal: GSWeaponArsenal) -> bool:
-	var spare: Array[GSWeaponSlot] = []  # perf-lint: allow alloc only when a turn moved a weapon
-	spare.assign(arsenal._slots.values())
-	for list: Array in arsenal._shelf.values():
-		spare.append_array(list)
-	var slots := {}  # perf-lint: allow alloc only when a turn moved a weapon
-	var shelf := {}  # perf-lint: allow alloc only when a turn moved a weapon
-	for at in range(0, rows.size(), HELD):
-		var def := defs.defs[int(rows[at + 2])]
-		var piece: GSWeaponSlot = null
-		for s in spare:
-			if s.def == def:
-				piece = s
-				break
-		if piece != null:
-			spare.erase(piece)
-		else:
-			var made: GSResult = arsenal.catalogue.instantiate(def.id, arsenal)
-			if not made.ok:
-				return false
-			piece = GSWeaponSlot.make(def, made.value)
-			piece.revision_box = arsenal._revision_box
-		var number := int(rows[at])
-		if rows[at + 1] == 0.0:
-			slots[number] = piece
-		else:
-			shelf.get_or_add(number, []).append(piece)  # perf-lint: allow alloc only when a turn moved a weapon
-	arsenal._slots = slots
-	arsenal._shelf = shelf
-	arsenal._bump_revision()
-	return true
 
 
 func _say_once(text: String) -> void:
