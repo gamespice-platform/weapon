@@ -104,7 +104,8 @@ func row_of(def: GSWeaponDef, arsenal: GSWeaponArsenal) -> Dictionary:  # perf-l
 		"reload_per_round": def.reload_per_round, "use_interval_ticks": def.use_interval_ticks,
 		"fire_buffer_seconds": def.fire_buffer_seconds, "burst_count": def.burst_count,
 		"burst_interval_ticks": def.burst_interval_ticks, "charge_ticks": def.charge_ticks,
-		"min_charge": def.min_charge, "charge_requires_min": def.charge_requires_min, "reload_ticks": def.reload_ticks,
+		"min_charge": def.min_charge, "charge_requires_min": def.charge_requires_min,
+		"charge_hold_seconds": float(def.params.get("charge_max_hold_sec", 0.0)), "reload_ticks": def.reload_ticks,
 		"reload_start_ticks": def.reload_start_ticks, "deploy_ticks": def.deploy_ticks,
 		"holster_ticks": def.holster_ticks, "weight": def.weight, "action": action,
 	}
