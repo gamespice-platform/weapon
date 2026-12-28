@@ -104,7 +104,6 @@ func _run() -> void:
 			beh.tick(moving))
 		_time("  ballistics.accuracy(spread_hip)", rounds, func() -> void: b.accuracy("spread_hip", "rifle"))
 		_time("  _class_ticks_of(settle)", rounds, func() -> void: beh._class_ticks_of(b, b.settle_ticks, "settle"))
-		_time("  _settle_ticks_of", rounds, func() -> void: beh._settle_ticks_of(b))
 		_time("  tick_needs_context", rounds, func() -> void: beh.tick_needs_context())
 		player.ctrl.velocity = Vector3.ZERO
 		_time("(empty callable call)", rounds, func() -> void: pass)

@@ -6,11 +6,7 @@ Details of `GSWeaponHitscan`'s native tick (API 42 and later): the rows it trade
 
 ## When the rows are re-sent
 
-`_native_ready` brings both rows up to date before a native tick runs. The tuning row is re-sent when the ballistics (the object or any of its fields), the definition's tick fields, the accuracy class or the running rate changed. The frame row is re-sent when the spread rules (the object or a field), the crosshair setting or the rate changed. The native tick runs only when GameSpice Sim is loaded and both rows were accepted.
-
-## An equal row is kept
-
-A caller that scales the ballistics for a tick and puts it back (aim down sights does, every aimed tick) writes the same numbers again and again. When only a field write happened, the twin already holds a row that compares equal, so it keeps it and the native call and its row parse are skipped. Equal under `==` means at most the sign of a zero term differs, which no sum of spread terms can show.
+The twin (`GSSimWeaponSpread`, gs-sim) brings both rows up to date before it runs a tick. The tuning row is made again when the ballistics (the object or any of its fields), the definition's tick fields, the accuracy class or the running rate changed. The frame row is made again when the spread rules (the object or a field), the crosshair setting or the rate changed. The tick runs only when GameSpice Sim is loaded and both rows were accepted.
 
 ## Simulated bullets
 

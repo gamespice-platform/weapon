@@ -93,9 +93,10 @@ func row_of(def: GSWeaponDef, arsenal: GSWeaponArsenal) -> Dictionary:  # perf-l
 	h.setup(def, arsenal)
 	var b := def.tuning as GSWeaponBallistics
 	var action: int = STOCK.get(def.behaviour_path, Action.SCRIPT)
-	var tuning := _Rows.tuning_row()
-	if b != null:
-		_Rows.tuning_into(h, b, tuning)
+	var tuning := PackedFloat64Array()
+	tuning.resize(16)
+	if b != null and h._native_made():
+		tuning = h._native.call(&"tuning_row", h, b)  # perf-lint: allow dynamic_call only when a script wrote to an arsenal or a def, not per tick
 	var row := {  # perf-lint: allow alloc only when a script wrote to an arsenal or a def, not per tick
 		"name": String(def.id), "id": defs.find(def), "slot": def.slot, "mode": int(def.fire_mode),
 		"modes": PackedInt64Array(def.allowed_fire_modes()), "authored_rate": def.authored_tick_rate, "tuning": tuning,

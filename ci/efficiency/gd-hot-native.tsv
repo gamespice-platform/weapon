@@ -65,9 +65,6 @@ addons/gs_weapon/behaviour/gs_weapon_hitscan.gd::tick_needs_context::hot_gdscrip
 addons/gs_weapon/behaviour/gs_weapon_hitscan.gd::tick_needs_context_posed::hot_gdscript	1
 addons/gs_weapon/behaviour/gs_weapon_hitscan_native_rows.gd::posture_into::hot_gdscript	10
 addons/gs_weapon/behaviour/gs_weapon_hitscan_native_rows.gd::rules_row::hot_gdscript	6
-addons/gs_weapon/behaviour/gs_weapon_hitscan_native_rows.gd::seal_gate::hot_gdscript	8
-addons/gs_weapon/behaviour/gs_weapon_hitscan_native_rows.gd::tuning_into::hot_gdscript	17
-addons/gs_weapon/behaviour/gs_weapon_hitscan_native_rows.gd::tuning_row::hot_gdscript	3
 addons/gs_weapon/behaviour/gs_weapon_hitscan_native_shot.gd::recoil_row::hot_gdscript	28
 addons/gs_weapon/behaviour/gs_weapon_hitscan_renew.gd::plain::hot_gdscript	3
 addons/gs_weapon/behaviour/gs_weapon_hitscan_renew.gd::renew::hot_gdscript	4

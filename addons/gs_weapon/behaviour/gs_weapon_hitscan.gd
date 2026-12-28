@@ -32,6 +32,7 @@ var _pre_sprint: float = 1.0
 var _pre_flinch: float = 0.0
 var _pre_crouch: float = 1.0
 var _pre_aim: float = 1.0
+var _pre_delay: float = 0.0
 var _pre_settle: float = 0.0
 var _pre_recoil_aim: float = 1.0
 var _pre_recoil_crouch: float = 1.0
@@ -43,7 +44,6 @@ var _shown_stale: bool = false
 var _settled: GSWeaponContext = null
 
 
-const _NO_POSTURE: PackedFloat64Array = []
 const _Rows := preload("gs_weapon_hitscan_native_rows.gd")
 const _Renew := preload("gs_weapon_hitscan_renew.gd")
 
@@ -63,17 +63,12 @@ var _native_rules: GSWeaponSpreadRules = null
 var _native_rules_rev: int = -1
 var _native_cone: bool = false
 var _native_frame_rate: int = 0
-# The field agreements _tick_gate_holds relies on, decided when _native_ready last succeeded (_Rows.seal_gate, API 72).
+# The field agreements _tick_gate_holds relies on, decided when the native twin last brought its rows up to date.
 var _gate_ok: bool = false
 var _gate_def_rev: int = -1
 var _gate_class_gen: int = -1
 var _class_gen: int = 0
 var _native_row := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
-# The tuning row last sent to the twin, and the one a field write is built into to be compared with it (both 16 long).
-var _native_sent := _Rows.tuning_row()
-var _native_check := _Rows.tuning_row()
-# How many field writes left the sent row standing (the selftest proves the skip runs).
-var _native_kept: int = 0
 var _plain := -1  # 1 stock script, 0 subclass, -1 unknown (see _plain_hitscan)
 
 
@@ -87,78 +82,25 @@ func _tick(ctx: GSWeaponContext) -> void:
 	var b := _ballistics()
 	if b == null:
 		return
-	if _shown_stale:
-		if ctx == null:
-			_refresh_shown(b)
-		else:
-			_shown_stale = false
-	var rules_object := _rules_object()
-	if not _native_ready(b, rules_object, rules_object != null and bool(arsenal.get(&"crosshair_cone"))):
-		return
-	if ctx == null:
-		# No posture: gs-sim counts the tick and sheds bloom; the shown cone stays as it was.
-		_native.call(&"tick", state, _NO_POSTURE)  # perf-lint: allow dynamic_call optional native class, one call per tick
-		return
-	_shown = _native.call(&"tick", state, _native_posture(ctx))  # perf-lint: allow dynamic_call optional native class, one call per tick
+	if _loan != null:
+		_recall()
+	if _shown_stale and ctx == null:
+		_refresh_shown(b)
+	if _native_made():
+		# gs-sim brings its rows up to date, reads the posture from the context and keeps the cone.
+		_native.call(&"advance", self, b, _rules_object(), ctx)  # perf-lint: allow dynamic_call optional native class, one call per tick
 
 
 ## Whether the native twin can run this context tick, its rows brought up to date first: GameSpice Sim loaded, and the
 ## tuning and frame rows accepted. When each row is re-sent: docs/native-tick.md#when-the-rows-are-re-sent.
 func _native_ready(b: GSWeaponBallistics, rules_object: GSWeaponSpreadRules, cone: bool) -> bool:
+	return _native_made() and bool(_native.call(&"ready", self, b, rules_object, cone))
+
+
+func _native_made() -> bool:
 	if _native == null:
 		_native = GSNativeHooks.make(&"GSSimWeaponSpread", "weapons have no bloom, cone growth or recoil")
-		if _native == null:
-			return false
-	_gate_ok = false
-	var rate := running_tick_rate()
-	var klass := _class_of(b)
-	var built := false
-	if (
-		b == _native_b and b.accuracy_revision[0] != _native_b_rev and def == _native_def and rate == _native_rate
-		and def.use_interval_ticks == _native_interval and def.authored_tick_rate == _native_authored and klass == _native_class
-	):
-		# Only a field write (aim down sights rescales and restores every aimed tick): the twin keeps its equal row
-		# and the native call is skipped. Why equal under == is safe: docs/native-tick.md#an-equal-row-is-kept.
-		_Rows.tuning_into(self, b, _native_check)
-		if _native_check == _native_sent:
-			_native_b_rev = b.accuracy_revision[0]
-			_native_kept += 1
-		else:
-			# Changed: the row just built is the one to send. Swapped, not copied, so neither row is reallocated.
-			var sent := _native_sent
-			_native_sent = _native_check
-			_native_check = sent
-			built = true
-	if (
-		b != _native_b or b.accuracy_revision[0] != _native_b_rev or def != _native_def or rate != _native_rate
-		or def.use_interval_ticks != _native_interval or def.authored_tick_rate != _native_authored or klass != _native_class
-	):
-		if not built:
-			_Rows.tuning_into(self, b, _native_sent)
-		if not _native.call(&"set_tuning", _native_sent):
-			_native_b = null
-			return false
-		_native_b = b
-		_native_b_rev = b.accuracy_revision[0]
-		_native_def = def
-		_native_rate = rate
-		_native_interval = def.use_interval_ticks
-		_native_authored = def.authored_tick_rate
-		_native_class = klass
-	if (
-		not _native_framed or rules_object != _native_rules or cone != _native_cone or rate != _native_frame_rate
-		or (rules_object != null and rules_object.revision[0] != _native_rules_rev)
-	):
-		_native_framed = false
-		if not _native.call(&"set_frame", _Rows.rules_row(rules_object, rate), cone, rate):
-			return false
-		_native_framed = true
-		_native_rules = rules_object
-		_native_rules_rev = rules_object.revision[0] if rules_object != null else -1
-		_native_cone = cone
-		_native_frame_rate = rate
-	_Rows.seal_gate(self, b)
-	return true
+	return _native != null
 
 
 ## This context as the native posture row, written into the one row the behaviour keeps.
@@ -247,19 +189,6 @@ func idle_row_framed(row: PackedFloat64Array, rest: bool, rules: GSWeaponSpreadR
 	if idle_gate == 0 or not _tick_gate_holds(rules, cone, rate):
 		return idle_row(row, rest)
 	return _native_idle_call(row, rest, cone)
-
-
-## [method tick] handed the arsenal's rules, crosshair and rate: while [member GSWeaponBehaviour.idle_gate] is on and the
-## cached native rows provably hold ([method _tick_gate_holds]), gs-sim's tick runs straight away, with no arsenal reads
-## and no row checks; state, and shown cone end as [method _tick]'s native path leaves them. Else [method tick].
-func tick_framed(ctx: GSWeaponContext, rules: GSWeaponSpreadRules, crosshair: bool, rate: int) -> void:
-	if _loan != null:
-		_recall()
-	if ctx == null or not _plain_hitscan() or not _tick_gate_holds(rules, crosshair and rules != null, rate):
-		tick(ctx)
-		return
-	_shown_stale = false
-	_shown = _native.call(&"tick", state, _native_posture(ctx))
 
 
 ## Every member back to its initial value, stock script only (API 56, [method GSWeaponBehaviour.renew]; see [code]gs_weapon_hitscan_renew.gd[/code]).
@@ -358,6 +287,7 @@ func _class_of(b: GSWeaponBallistics) -> String:
 	_pre_flinch = GSWeaponAccuracyClass.preset(_class, "spread_flinch")
 	_pre_crouch = GSWeaponAccuracyClass.preset(_class, "bloom_crouch")
 	_pre_aim = GSWeaponAccuracyClass.preset(_class, "spread_aim")
+	_pre_delay = GSWeaponAccuracyClass.preset(_class, "bloom_delay")
 	_pre_settle = GSWeaponAccuracyClass.preset(_class, "settle")
 	_pre_recoil_aim = GSWeaponAccuracyClass.preset(_class, "recoil_aim")
 	_pre_recoil_crouch = GSWeaponAccuracyClass.preset(_class, "recoil_crouch")
@@ -387,17 +317,6 @@ func _class_ticks_of(b: GSWeaponBallistics, own: int, key: String) -> int:
 	if rate <= 0:
 		rate = def.authored_tick_rate if def != null and def.authored_tick_rate > 0 else 64
 	return roundi(GSWeaponAccuracyClass.preset(_class_of(b), key) * float(rate))
-
-
-## _class_ticks_of(b, b.settle_ticks, "settle") with the kept preset: a slowing carrier asks it every tick.
-func _settle_ticks_of(b: GSWeaponBallistics) -> int:
-	if b.settle_ticks >= 0:
-		return scaled_ticks(b.settle_ticks)
-	var rate := running_tick_rate()
-	if rate <= 0:
-		rate = def.authored_tick_rate if def != null and def.authored_tick_rate > 0 else 64
-	_class_of(b)
-	return roundi(_pre_settle * float(rate))
 
 
 func _rules_object() -> GSWeaponSpreadRules:

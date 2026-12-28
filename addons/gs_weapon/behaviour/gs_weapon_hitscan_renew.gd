@@ -34,6 +34,7 @@ static func reset(h: Object) -> void:
 	h._pre_flinch = 0.0
 	h._pre_crouch = 1.0
 	h._pre_aim = 1.0
+	h._pre_delay = 0.0
 	h._pre_settle = 0.0
 	h._pre_recoil_aim = 1.0
 	h._pre_recoil_crouch = 1.0
@@ -59,7 +60,4 @@ static func reset(h: Object) -> void:
 	h._gate_class_gen = -1
 	h._class_gen = 0
 	h._native_row = PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
-	h._native_sent = _Rows.tuning_row()
-	h._native_check = _Rows.tuning_row()
-	h._native_kept = 0
 	h._plain = -1

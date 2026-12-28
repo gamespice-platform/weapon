@@ -106,7 +106,6 @@ func _run_sections() -> void:
 	_test_accuracy_classes()
 	_test_accuracy_bloom()
 	_test_accuracy_settle_flinch()
-	_test_accuracy_cone_reads()
 	_test_accuracy_scale_profile()
 	_test_accuracy_recoil()
 	_test_accuracy_prediction()

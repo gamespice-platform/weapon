@@ -76,33 +76,6 @@ func _test_accuracy_classes() -> void:
 
 
 ## The settle ticks kept with a class equal the ones read by name: every class, with the preset and with own fields.
-func _test_accuracy_cone_reads() -> void:
-	_section("the kept settle ticks equal the class preset by name")
-	var a := _heavy_arsenal()
-	var beh := a.current().behaviour as GSWeaponHitscan
-	var b := a.current().def.tuning as GSWeaponBallistics
-	var classes: Array = GSWeaponAccuracyClass.PRESETS.keys()
-	var cases := 0
-	var wrong: Array = []
-	for own in [false, true]:
-		b.spread_hip = 0.7 if own else -1.0
-		b.spread_slide = 1.3 if own else -1.0
-		b.spread_sprint = 1.6 if own else -1.0
-		b.spread_flinch = 2.0 if own else -1.0
-		b.bloom_crouch = 0.5 if own else -1.0
-		b.spread_aim = 0.4 if own else -1.0
-		b.settle_ticks = 9 if own else -1
-		for klass: String in classes:
-			b.accuracy_class = klass
-			beh.state[&"bloom"] = 1.2
-			if beh._settle_ticks_of(b) != beh._class_ticks_of(b, b.settle_ticks, "settle"):
-				wrong.append("settle %s own=%s" % [klass, own])
-			cases += 1
-	_check(wrong.is_empty() and cases == 2 * classes.size(), "%d settle reads over %d classes, own fields and presets" % [cases, classes.size()], str(wrong.slice(0, 5)))
-	_drop(a)
-	_done()
-
-
 ## Fires [param shots] at full auto in [param key]; returns every shot's cone.
 func _burst_cones(key: String, shots: int, aim: bool = false) -> Array:
 	var a := _heavy_arsenal()
