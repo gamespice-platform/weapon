@@ -118,10 +118,8 @@ addons/gs_weapon/core/gs_weapon_command.gd::read::hot_gdscript	4
 addons/gs_weapon/core/gs_weapon_command.gd::sanitise::hot_gdscript	8
 addons/gs_weapon/core/gs_weapon_command.gd::set_button::hot_gdscript	4
 addons/gs_weapon/core/gs_weapon_command.gd::write::hot_gdscript	4
-addons/gs_weapon/drops/gs_weapon_drop_key.gd::_current_id::hot_gdscript	4
 addons/gs_weapon/drops/gs_weapon_drop_key.gd::client_progress::hot_gdscript	3
 addons/gs_weapon/drops/gs_weapon_drop_key.gd::hold_time_for::hot_gdscript	1
-addons/gs_weapon/drops/gs_weapon_drop_key.gd::step::hot_gdscript	21
 addons/gs_weapon/drops/gs_weapon_drop_rules.gd::_class_float::hot_gdscript	6
 addons/gs_weapon/drops/gs_weapon_drop_rules.gd::follow_cvars::hot_gdscript	11
 addons/gs_weapon/drops/gs_weapon_drop_rules.gd::key_hold_for::hot_gdscript	1
@@ -209,10 +207,8 @@ addons/gs_weapon/drops/gs_weapon_pickup_view.gd::_t::hot_gdscript	1
 addons/gs_weapon/drops/gs_weapon_pickup_view.gd::show_prompt::hot_gdscript	16
 addons/gs_weapon/drops/gs_weapon_use_hold.gd::cancel::hot_gdscript	3
 addons/gs_weapon/drops/gs_weapon_use_hold.gd::is_holding::hot_gdscript	1
-addons/gs_weapon/drops/gs_weapon_use_hold.gd::step::hot_gdscript	17
 addons/gs_weapon/drops/gs_weapon_use_key.gd::_holds::hot_gdscript	1
 addons/gs_weapon/drops/gs_weapon_use_key.gd::client_progress::hot_gdscript	3
-addons/gs_weapon/drops/gs_weapon_use_key.gd::step::hot_gdscript	16
 addons/gs_weapon/grenade/gs_grenade.gd::bounce_velocity::hot_gdscript	2
 addons/gs_weapon/grenade/gs_grenade.gd::damp_factor::hot_gdscript	1
 addons/gs_weapon/grenade/gs_grenade.gd::settles::hot_gdscript	1

@@ -7,6 +7,8 @@ extends RefCounted
 
 enum Event { NONE, TAP, HOLD }
 
+static var _native: Object = GSNativeHooks.make(&"GSSimWeaponKeys", "a held use or drop key does nothing")
+
 var hold_time: float = 0.6
 ## 0..1, how full the circle is.
 var progress: float = 0.0
@@ -17,23 +19,7 @@ var _fired: bool = false
 
 ## [param pressed] is whether the key is down now; [param active] false (nothing to use) cancels.
 func step(pressed: bool, delta: float, active: bool = true) -> Event:
-	if not active:
-		cancel()
-		return Event.NONE
-	if pressed:
-		if _down < 0.0:
-			_down = 0.0
-			_fired = false
-		_down += delta
-		progress = clampf(_down / maxf(hold_time, 0.01), 0.0, 1.0)
-		if _down >= hold_time and not _fired:
-			_fired = true
-			return Event.HOLD
-		return Event.NONE
-	var was_down := _down >= 0.0
-	var tapped := was_down and not _fired
-	cancel()
-	return Event.TAP if tapped else Event.NONE
+	return Event.NONE if _native == null else _native.hold(self, pressed, delta, active) as Event  # perf-lint: allow dynamic_call optional native class, one call per player and tick
 
 
 ## Drops the press without an event.

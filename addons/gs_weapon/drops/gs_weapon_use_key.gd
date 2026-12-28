@@ -4,6 +4,8 @@ extends RefCounted
 ## One player's use key over a dropped weapon. Keep one per player and call [method step] every tick with the key state.
 ## Over a free slot the press takes at once; over a different weapon it replaces at once unless [member GSWeaponDropRules.swap_hold]; over the weapon in hand (or with swap_hold) a tap takes its ammo and a hold of [member GSWeaponDropRules.hold_time] replaces it; looking away or letting go cancels.
 
+static var _native: Object = GSNativeHooks.make(&"GSSimWeaponKeys", "the use key takes no dropped weapon")
+
 var hold := GSWeaponUseHold.new()
 var _was_down: bool = false
 
@@ -16,22 +18,8 @@ static func _holds(info: Dictionary) -> bool:
 ## Server side. Returns true while the key is busy with a drop (so nothing else should act on it).
 func step(drops: GSWeaponDrops, arsenal: Object, position: Vector3, direction: Vector3, taker_id: int,
 		pressed: bool, delta: float, source: Object = null, taker_team: int = 0) -> bool:
-	var edge := pressed and not _was_down
-	_was_down = pressed
-	var info := drops.prompt_for(arsenal, position, direction, source, taker_team) if drops.count() > 0 else {}
-	hold.hold_time = drops.rules.hold_time   # not a class key: what resolve would give
-	if info.is_empty() or not bool(info.get("can_take", true)):
-		hold.cancel()
-		return false
-	if not _holds(info):
-		hold.cancel()
-		if edge:
-			var _taken := drops.use(arsenal, position, direction, taker_id, source, false)
-		return pressed
-	var event := hold.step(pressed, delta)
-	if event != GSWeaponUseHold.Event.NONE:
-		var _used := drops.use(arsenal, position, direction, taker_id, source, event == GSWeaponUseHold.Event.HOLD)
-	return pressed or event != GSWeaponUseHold.Event.NONE
+	return _native != null and bool(_native.use_key(self, drops, arsenal, position, direction,  # perf-lint: allow dynamic_call optional native class, one call per player and tick
+		Vector2i(taker_id, taker_team), pressed, delta, source))
 
 
 ## Client side, for the progress ring: 0..1 while the key is held over the weapon in hand, else 0.

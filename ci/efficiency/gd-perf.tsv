@@ -60,7 +60,6 @@ addons/gs_weapon/bridge/gs_weapon_player.gd::give_class_loadout::untyped_array	1
 addons/gs_weapon/core/gs_weapon_command.gd::button_names::alloc	1
 addons/gs_weapon/core/gs_weapon_command.gd::button_names::string_build	1
 addons/gs_weapon/core/gs_weapon_command.gd::describe::untyped_array	1
-addons/gs_weapon/drops/gs_weapon_drop_key.gd::_current_id::dynamic_call	2
 addons/gs_weapon/drops/gs_weapon_drop_rules.gd::bind_cvars::untyped_array	2
 addons/gs_weapon/drops/gs_weapon_drop_rules.gd::describe::untyped_array	1
 addons/gs_weapon/drops/gs_weapon_drop_rules.gd::follow_cvars::dynamic_call	2
