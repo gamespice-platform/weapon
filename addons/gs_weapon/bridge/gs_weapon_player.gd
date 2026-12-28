@@ -21,6 +21,9 @@ extends RefCounted
 
 const CHANNEL := "weapon.player"
 
+static var _native_reads: Object
+static var _spare: GSWeaponContext
+
 
 ## A stable, non-negative entity number for a player key.
 ##
@@ -59,29 +62,13 @@ static func context_for(
 	if player == null:
 		return ctx
 
-	var key := str(player.get("player_key"))
-	ctx.entity = entity_of(key)
-
-	# The controllers are looked up once for both the eye and the motion: a server does this
-	# for every player every tick.
-	var controllers := _controllers_of(player)
-	var eye := _eye_from(player, controllers)
-	ctx.origin = eye.origin
-	# -Z is Godot's forward, and a basis column rather than a rotated vector so that a
-	# rig with a non-uniform scale still aims where it looks.
-	ctx.direction = -eye.basis.z
-
-	var motion := _motion_from(controllers)
-	ctx.speed = float(motion.get("speed", 0.0))
-	ctx.airborne = not bool(motion.get("on_floor", true))
-	ctx.crouched = bool(motion.get("crouched", false))
-	ctx.sliding = bool(motion.get("sliding", false))
-	ctx.wall_running = bool(motion.get("wall_running", false))
-	ctx.sprinting = bool(motion.get("sprinting", false))
-	ctx.sprint_blocks_aim = bool(motion.get("sprint_blocks_aim", false))
-	ctx.sprint_blocks_fire = bool(motion.get("sprint_blocks_fire", false))
-	ctx.sprint_shot_follows_barrel = bool(motion.get("sprint_shot_follows_barrel", false))
-
+	var bridge := _reads()
+	if bridge != null and not bridge.call(&"aim_into", ctx, player):  # perf-lint: allow dynamic_call optional native class, one call per player
+		GSLog.debug(
+			CHANNEL,
+			"no controller or character to take an eye position from; using the body",
+			{"player": str(player.get("player_key"))}
+		)
 	return ctx
 
 
@@ -92,112 +79,41 @@ static func posture_for(player: Node, tick: int = 0) -> GSWeaponContext:
 	ctx.tick = tick
 	if player == null:
 		return ctx
-	var motion := _motion_from(_controllers_of(player))
-	ctx.speed = float(motion.get("speed", 0.0))
-	ctx.airborne = not bool(motion.get("on_floor", true))
-	ctx.crouched = bool(motion.get("crouched", false))
-	ctx.sliding = bool(motion.get("sliding", false))
-	ctx.wall_running = bool(motion.get("wall_running", false))
-	ctx.sprinting = bool(motion.get("sprinting", false))
+	var bridge := _reads()
+	if bridge != null:
+		bridge.call(&"posture_into", ctx, player)  # perf-lint: allow dynamic_call optional native class, one call per player
 	return ctx
 
 
-## The switch's active controller, then the player's controller: the nodes asked for an eye and
-## a motion, in that order. Either may be missing.
-static func _controllers_of(player: Node) -> Array:
-	var out: Array = []
-	var switch: Variant = _component(player, "GSPlayerControllerSwitch")
+## gs-sim's reader of a player's eye and motion (the controller's and character's own methods answer it), or null.
+static func _reads() -> Object:
+	if _native_reads == null:
+		_native_reads = GSNativeHooks.make(&"GSSimWeaponBridge", "weapons read no eye or motion")
+	return _native_reads
 
-	if switch != null and (switch as Node).has_method(&"active_controller"):
-		var active: Variant = (switch as Node).call(&"active_controller")
-		if active is Node:
-			out.append(active)
-
-	var controller: Variant = _component(player, "GSPlayerController")
-
-	if controller is Node:
-		out.append(controller)
-
-	return out
-
-
-## Where a player's eyes are, falling back sensibly twice.
-##
-## The controller first, because in third person the viewpoint is the camera and is
-## nowhere near the character's head. Then the character's own eye height, which is what
-## a server with no camera has. Then the body, which is wrong and is better than
-## nothing — and is the case a game should notice, so it is logged.
-static func _eye_of(player: Node) -> Transform3D:
-	return _eye_from(player, _controllers_of(player))
-
-
-static func _eye_from(player: Node, controllers: Array) -> Transform3D:
-	for node: Node in controllers:
-		if node.has_method(&"eye_transform"):
-			return node.call(&"eye_transform") as Transform3D
-
-	var character: Variant = _component(player, "GSPlayerChar")
-
-	if character is Node and (character as Node).has_method("eye_height"):
-		var feet := _body_transform(player)
-		return Transform3D(
-			feet.basis,
-			feet.origin + Vector3.UP * float((character as Node).call("eye_height"))
-		)
-
-	GSLog.debug(
-		CHANNEL,
-		"no controller or character to take an eye position from; using the body",
-		{"player": str(player.get("player_key"))}
-	)
-	return _body_transform(player)
-
-
-static func _motion_of(player: Node) -> Dictionary:
-	return _motion_from(_controllers_of(player))
-
-
-static func _motion_from(controllers: Array) -> Dictionary:
-	for node: Node in controllers:
-		if node.has_method(&"motion"):
-			return node.call(&"motion") as Dictionary
-
-	return {}
 
 ## Whether [method posture_for] would return the settled posture: speed 0, on the ground, not crouched, sliding, wall
 ## running or sprinting. The cheap question [member GSWeaponArsenal.idle_still] asks; it builds no context.
 static func still_for(player: Node) -> bool:
-	if player == null:
-		return true
-	var motion := _motion_from(_controllers_of(player))
-	return float(motion.get("speed", 0.0)) == 0.0 and bool(motion.get("on_floor", true)) \
-		and not bool(motion.get("crouched", false)) and not bool(motion.get("sliding", false)) \
-		and not bool(motion.get("wall_running", false)) and not bool(motion.get("sprinting", false))
+	var bridge := _reads() if player != null else null
+	return bridge == null or bool(bridge.call(&"still", player))  # perf-lint: allow dynamic_call optional native class, one call per player
 
 
 ## [method posture_for] unless [method still_for] says true, then null: both answers from one motion read, with
 ## nothing kept between calls (API 74). An arsenal whose [member GSWeaponArsenal.idle_posture] is [method posture_for]
 ## bound to a player asks this on an idle tick at rest instead of the two calls.
 static func posture_unless_still(player: Node, tick: int = 0) -> GSWeaponContext:
-	if player == null:
+	var bridge := _reads() if player != null else null
+	if bridge == null:
 		return null
-	var motion: Dictionary = _motion_from(_controllers_of(player))  # perf-lint: allow untyped_array motion() hands back a plain Dictionary
-	var speed := float(motion.get("speed", 0.0))
-	var airborne := not bool(motion.get("on_floor", true))
-	var crouched := bool(motion.get("crouched", false))
-	var sliding := bool(motion.get("sliding", false))
-	var wall_running := bool(motion.get("wall_running", false))
-	var sprinting := bool(motion.get("sprinting", false))
-	if speed == 0.0 and not airborne and not crouched and not sliding and not wall_running and not sprinting:
+	# The context is handed out only for a moving carrier, so a resting one costs no allocation.
+	if _spare == null:
+		_spare = GSWeaponContext.new()
+	if not bridge.call(&"posture_into", _spare, player):  # perf-lint: allow dynamic_call optional native class, one call per player
 		return null
-	var ctx := GSWeaponContext.new()
+	var ctx := _spare
+	_spare = null
 	ctx.tick = tick
-	ctx.speed = speed
-	ctx.airborne = airborne
-	ctx.crouched = crouched
-	ctx.sliding = sliding
-	ctx.wall_running = wall_running
-	ctx.sprinting = sprinting
 	return ctx
 
 
@@ -283,15 +199,3 @@ static func _component(player: Node, type_name: String) -> Object:
 		return null
 
 	return player.call("component", StringName(type_name)) as Object
-
-
-static func _body_transform(player: Node) -> Transform3D:
-	if player.has_method("body"):
-		var body: Variant = player.call("body")
-		if body is Node3D:
-			return (body as Node3D).global_transform
-
-	if player is Node3D:
-		return (player as Node3D).global_transform
-
-	return Transform3D.IDENTITY
