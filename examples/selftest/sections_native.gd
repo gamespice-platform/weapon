@@ -115,6 +115,10 @@ func _cooling_stream_checks() -> int:
 ## The same seeded shots through use() with the native cones and with the GDScript ones: twins on shared tuning, rules
 ## and recoil rules, ticked each way between, fire at random postures; every outcome (cone, directions, pellets, recoil)
 ## and the state and shown cone after must match bit for bit, with gates 0 and 1.
+func _native_class_roll(rng: RandomNumberGenerator) -> String:
+	return ["", "rifle", "smg", "lmg", "sniper", "shotgun", "pistol"][rng.randi_range(0, 6)]
+
+
 ## recoil_posture reads the field or the class preset as the ballistics' accuracy() does, for every class and posture.
 func _check_recoil_posture() -> void:
 	var rng := RandomNumberGenerator.new()
