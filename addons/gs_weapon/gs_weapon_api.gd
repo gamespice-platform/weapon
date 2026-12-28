@@ -166,5 +166,7 @@ extends RefCounted
 ## 105: gs-sim's `GSSimWorld` writes every turn back and emits the arsenals' signals itself (gs-sim API 205); the script write-back of
 ## `runtime/gs_weapon_native_world.gd` and its `native_back` switch are gone. An older gs-sim leaves the turns to the arsenal's
 ## script. [method GSWeaponDrops.positions_of] is native too, so the drops need API 205. No pack or game named what went, so OLDEST stays 1.
-const LEVEL := 105
+## 106: an attachment may name another [member GSWeaponDef.behaviour_path]: [method GSWeaponArsenal.fit] and the native world build the
+## weapon that behaviour, and [method GSWeaponCatalogue.instantiate] takes the fitted definition. Additive. OLDEST stays 1.
+const LEVEL := 106
 const OLDEST := 1

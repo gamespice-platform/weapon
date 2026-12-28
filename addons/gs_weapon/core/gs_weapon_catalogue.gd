@@ -370,8 +370,10 @@ func categories() -> PackedStringArray:
 ## [b]This is where the path is resolved[/b], and where a weapon delivered in a content
 ## pack that has not been mounted fails — by name, with the path in the message, rather
 ## than as a null somewhere later.
-func instantiate(id: StringName, arsenal: Object = null) -> GSResult:
-	var def := get_def(id)
+## [br][param fitted] is the weapon's fitted copy, when it has one: an attachment may name another
+## [member GSWeaponDef.behaviour_path] (40 mm buckshot makes a launcher a hitscan).
+func instantiate(id: StringName, arsenal: Object = null, fitted: GSWeaponDef = null) -> GSResult:
+	var def := fitted if fitted != null else get_def(id)
 	if def == null:
 		return GSResult.fail(
 			GSError.CODE_INVALID, "No weapon called %s." % String(id)
