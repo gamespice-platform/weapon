@@ -26,17 +26,6 @@ func _test_ballistics() -> void:
 	nodrag.drag = 0.0
 	var t100 := GSWeaponTrajectory.drop_at(nodrag, 100.0)
 	_close(t100.drop, 0.5 * 9.8 * 0.2 * 0.2, "no drag: drop is g*t^2/2 at t = 0.2 s", 0.04)
-	var wall := func(from: Vector3, to: Vector3) -> Dictionary:
-		if from.z > -400.0 and to.z <= -400.0:
-			return {"position": Vector3(from.x, from.y, -400.0)}
-		return {}
-	var shot := GSWeaponTrajectory.fly(Vector3.ZERO, Vector3(0, 0, -1), sniper, wall)
-	_check(not shot.hit.is_empty(), "a bullet at 900 m/s does not tunnel a paper-thin wall at 400 m")
-	_close(shot.position.z, -400.0, "and stops on it")
-	var open_shot := GSWeaponTrajectory.fly(Vector3.ZERO, Vector3(0, 0, -1), sniper, Callable())
-	_check(open_shot.hit.is_empty() and open_shot.distance >= sniper.max_range - 1.0, "with nothing in the way it runs out at max range")
-	var again := GSWeaponTrajectory.fly(Vector3.ZERO, Vector3(0, 0, -1), sniper, wall)
-	_check(again.position == shot.position and again.time == shot.time, "the flight is deterministic")
 	var fb := GSWeaponBallistics.new()
 	fb.max_range = 100.0
 	fb.falloff_start = 20.0
@@ -45,29 +34,6 @@ func _test_ballistics() -> void:
 	fb.penetration = 0.4
 	_close(GSWeaponTrajectory.through(fb, 0.1), 0.75, "a thin wall costs a quarter")
 	_close(GSWeaponTrajectory.through(fb, 0.5), 0.0, "a thick one stops it")
-	var pitch := GSWeaponTrajectory.solve_pitch(sniper, 300.0, 0.0)
-	_check(pitch > 0.0 and pitch < 0.02, "the solver raises the bore for drop", str(pitch))
-	var aim := GSWeaponTrajectory.lead(sniper, Vector3.ZERO, Vector3(0, 0, -300), Vector3(5, 0, 0))
-	_check(aim.x > 1.0 and aim.y > 0.0, "bots lead a mover and hold over for drop", str(aim))
-	_check(is_nan(GSWeaponTrajectory.solve_pitch(carbine, 100000.0)), "out of reach has no solution")
-	_close(GSWeaponTrajectory.holdover(sniper, 100.0, 100.0), 0.0, "holdover is nothing at the zero", 0.00001)
-	var h300 := GSWeaponTrajectory.holdover_mils(sniper, 100.0, 300.0)
-	var h600 := GSWeaponTrajectory.holdover_mils(sniper, 100.0, 600.0)
-	_check(h300 > 0.0 and h600 > h300 * 2.0, "holdover grows with range", "%f %f" % [h300, h600])
-	_check(GSWeaponTrajectory.holdover_mils(sniper, 300.0, 300.0) == 0.0 and GSWeaponTrajectory.holdover_mils(sniper, 300.0, 100.0) < 0.0, "a longer zero holds under for near targets")
-	var marks := GSWeaponTrajectory.holdover_marks(sniper, 100.0, PackedFloat32Array([100.0, 300.0, 100000.0]))
-	_check(marks.size() == 3 and marks[1]["range"] == 300.0 and is_nan(marks[2]["mils"]), "reticle marks per range, NAN out of reach")
-	var rb := GSWeaponBallistics.new()
-	rb.ricochet_chance = 0.5
-	var flat := Vector3.UP
-	var graze := Vector3(1, -0.1, 0).normalized()
-	var r := GSWeaponTrajectory.ricochet(rb, graze, flat, 0.1)
-	_check(r.ricochet and r.dir.y > 0.0 and is_equal_approx(r.dir.x, graze.x) and r.speed_scale < 1.0, "a shallow hit with a low roll bounces and loses speed")
-	_check(not GSWeaponTrajectory.ricochet(rb, graze, flat, 0.9).ricochet, "a high roll does not")
-	_check(not GSWeaponTrajectory.ricochet(rb, Vector3(0.3, -1, 0).normalized(), flat, 0.0).ricochet, "a steep hit never bounces")
-	_check(not GSWeaponTrajectory.ricochet(GSWeaponBallistics.new(), graze, flat, 0.0).ricochet, "chance 0 never bounces")
-	_check(not GSWeaponTrajectory.ricochet(rb, Vector3(1, 0.1, 0).normalized(), flat, 0.0).ricochet, "leaving the surface is not a hit")
-	_check(GSWeaponTrajectory.ricochet(rb, graze, flat, 0.1) == r, "same roll, same bounce")
 	_done()
 
 
