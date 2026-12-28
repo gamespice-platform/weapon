@@ -23,7 +23,7 @@ const COOLING_REFUSED := GSWeaponCommand.BUTTON_ALT | GSWeaponCommand.BUTTON_REL
 
 ## Whether [method simulate_tick] would only tick the weapon in hand with [member idle_posture] and count a held trigger
 ## inside its cadence (API 59; past it, API 76 one-per-press and API 77 a dry AUTO/HOLD): no other arsenal button or slot,
-## nothing switching, charging or bursting. [method cooling_tick_row] or [method cooling_batch_add] then does the tick.
+## nothing switching, charging or bursting. [method cooling_tick_row] then does the tick.
 func cooling_row_for(command: GSWeaponCommand, previous: GSWeaponCommand, tick: int, sprinting: bool, blocks_fire: bool) -> bool:
 	return idle_posture.is_valid() and lane_for(command, previous, tick, sprinting, blocks_fire, true) == LANE_COOL
 

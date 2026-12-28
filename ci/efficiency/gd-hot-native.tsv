@@ -387,7 +387,6 @@ addons/gs_weapon/runtime/gs_weapon_native_defs.gd::type_of::hot_gdscript	6
 addons/gs_weapon/runtime/gs_weapon_native_defs.gd::type_rows::hot_gdscript	9
 addons/gs_weapon/runtime/gs_weapon_native_world.gd::_clocks::hot_gdscript	7
 addons/gs_weapon/runtime/gs_weapon_native_world.gd::_held_into::hot_gdscript	8
-addons/gs_weapon/runtime/gs_weapon_native_world.gd::_holds_itself::hot_gdscript	8
 addons/gs_weapon/runtime/gs_weapon_native_world.gd::_rebuild::hot_gdscript	30
 addons/gs_weapon/runtime/gs_weapon_native_world.gd::_resend_tuned::hot_gdscript	22
 addons/gs_weapon/runtime/gs_weapon_native_world.gd::_rules_of::hot_gdscript	8

@@ -291,19 +291,9 @@ func idle_tick_row(row: PackedFloat64Array, still: bool) -> GSWeaponOutcome:
 	return _turn.call(&"idle_tick_row", self, row, still) if _turn != null else null  # perf-lint: allow dynamic_call one native call runs the whole step
 
 
-## [method idle_tick_row] joined to a native batch (API 57): appends this arsenal's entry
-## [code][twin, state, behaviour, k, rest_ok][/code] to [param entries] for gs-sim's [code]GSSimWeaponIdleBatch.run[/code]
-## (posture row [param k] of the rows it is handed, the still flag at the row's [code][9][/code]) and returns the idle
-## outcome, or null (nothing appended) when the behaviour has no twin that provably holds or no
-## [member idle_posture] is set: then call [method idle_tick_row]. An entry the batch declines must run [method idle_tick].
-# native-twin: GSSimArsenalTurn.idle_batch_add
-func idle_batch_add(entries: Array, k: int) -> GSWeaponOutcome:
-	return _turn.call(&"idle_batch_add", self, entries, k) if _turn != null else null  # perf-lint: allow dynamic_call one native call runs the whole step
-
-
 ## Lends the held weapon's spread state to player row [param row] of [param table] (gs-sim's
 ## [code]GSSimPlayerState[/code], API 3), so its idle ticks run there with nothing joined per tick; whether it took it.
-## False exactly where [method idle_batch_add] answers null, or when the table refuses. The host then runs
+## False when the behaviour has no twin that provably holds, no [member idle_posture] is set or the table refuses. The host then runs
 ## [code]run_spreads[/code] for each idle tick while [method idle_lent] holds; any other use takes the state back itself.
 func idle_lend(table: Object, row: int) -> bool:
 	return _lend_spread(table, row, false)
@@ -344,18 +334,9 @@ func cooling_tick_row(tick: int, row: PackedFloat64Array) -> GSWeaponOutcome:
 	return _turn.call(&"cooling_tick_row", self, tick, row, GSWeaponBehaviour.idle_gate != 0) if _turn != null else null  # perf-lint: allow dynamic_call one native call runs the whole step
 
 
-## [method cooling_tick_row] joined to a native batch, as [method idle_batch_add] is for an idle tick: appends
-## [code][twin, state, behaviour, k, false][/code] and does the rest of the tick, or returns null (nothing done) when the
-## behaviour has no provable twin or a reload finishes this tick: then call [method cooling_tick_row].
-## An entry the batch declines must run [method cooling_batch_declined].
-# native-twin: GSSimArsenalTurn.cooling_batch_add
-func cooling_batch_add(entries: Array, k: int, tick: int) -> GSWeaponOutcome:
-	return _turn.call(&"cooling_batch_add", self, entries, k, tick) if _turn != null else null  # perf-lint: allow dynamic_call one native call runs the whole step
-
-
 ## [method cooling_tick_row] while [method cooling_lent] holds: the arsenal's part of the tick, the spread state's being
 ## the table's. Null (nothing done) when a reload finishes this tick: then call [method cooling_tick_row]. A tick the
-## table declines must run [method cooling_batch_declined].
+## table declines must run [method cooling_lent_declined].
 # native-twin: GSSimArsenalTurn.cooling_lent_tick
 func cooling_lent_tick(tick: int) -> GSWeaponOutcome:
 	return _turn.call(&"cooling_lent_tick", self, tick) if _turn != null else null  # perf-lint: allow dynamic_call one native call runs the whole step
@@ -369,20 +350,12 @@ func cooling_clock(tick: int) -> int:
 	return _turn.call(&"cooling_clock", self, tick) if _turn != null else tick  # perf-lint: allow dynamic_call one native call runs the whole step
 
 
-## API 86. [method cooling_batch_declined] for a loan's tick [param tick] that the table declined: takes the loan back and
+## API 86. A loan's tick [param tick] that the table declined: takes the loan back and
 ## runs the tick, whichever side was counting.
 # native-twin: GSSimArsenalTurn.cooling_declined
 func cooling_lent_declined(tick: int) -> void:
 	if _turn != null:
 		_turn.call(&"cooling_declined", self, tick, GSWeaponBehaviour.idle_gate != 0)  # perf-lint: allow dynamic_call one native call runs the whole step
-
-
-## The script step for an entry [method cooling_batch_add] joined and the batch declined (a decline changed nothing):
-## the behaviour's tick with the posture context and the held count it would have read.
-# native-twin: GSSimArsenalTurn.cooling_declined
-func cooling_batch_declined() -> void:
-	if _turn != null:
-		_turn.call(&"cooling_declined", self, -1, GSWeaponBehaviour.idle_gate != 0)  # perf-lint: allow dynamic_call one native call runs the whole step
 
 
 var _cooling_tick := -1

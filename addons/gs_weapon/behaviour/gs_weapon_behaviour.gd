@@ -235,7 +235,7 @@ func tick_framed(ctx: GSWeaponContext, _rules: GSWeaponSpreadRules, _crosshair: 
 	tick(ctx)
 
 
-## The native twin an idle tick may join a batch with (API 57): gs-sim's [code]GSSimWeaponIdleBatch[/code] runs, for
+## The native twin an idle tick may join a batch with (API 57): gs-sim's [code]GSSimRigIdle[/code] runs, for
 ## each joined weapon, exactly the call [method idle_row_framed] would make now, then hands the answer to
 ## [method idle_native_took]. Non-null only when that call is provably what [method idle_row_framed] would do this tick
 ## (the stock hitscan with its gate holding); null keeps the plain path. The base has no twin.

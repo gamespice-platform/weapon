@@ -9,12 +9,8 @@ const _CONE_MODES := ["rules", "rules_hurt", "rules_tuning", "rules_restore"]
 
 ## The first arsenal's idle ticks go through [method GSWeaponArsenal.idle_tick_row].
 var _rest_row := false
-## The rest streams' arsenal 0 joins its idle ticks to gs-sim's GSSimWeaponIdleBatch (API 57) when this holds one.
-var _rest_batch: Object = null
-## Idle ticks the batch took for arsenal 0 (an entry it ran, declined or not).
-var _rest_batched := 0
-## The rest streams' arsenal 0 takes a trigger held inside its cadence through the cooling row (API 59) when on: with
-## [member _rest_batch] joined to the batch, else [method GSWeaponArsenal.cooling_tick_row].
+## The rest streams' arsenal 0 takes a trigger held inside its cadence through the cooling row (API 59) when on:
+## [method GSWeaponArsenal.cooling_tick_row].
 var _rest_cool := false
 ## With [member _rest_cool]: hold the trigger as the cooling streams do, but take every tick through the full context tick.
 var _rest_cool_scripted := false
@@ -279,8 +275,7 @@ func _rest_stream(mode: String) -> Dictionary:
 		pass  # This round only counts releases and compares; the usual round made the per-stream checks.
 	elif mode in _CONE_MODES:
 		_check(int(res["skipped"]) == 0, "%s: a kept cone takes every tick, no rest skip" % mode, str(res["skipped"]))
-	elif _rest_batch == null:
-		# A batched rest is one native call with no phase clock to count it; the batch section counts its own entries.
+	else:
 		_check(int(res["skipped"]) > 300, "%s: the skip ran for much of the stream" % mode, str(res["skipped"]))
 	for node in st["arsenals"] + st["players"] + st["controllers"]:
 		_drop(node)
@@ -367,9 +362,7 @@ func _rest_pair_tick(mode: String, tick: int, st: Dictionary, roll: Dictionary, 
 			_rest_widened += 1
 		if lane == GSWeaponArsenal.LANE_IDLE:
 			var rests := GSWeaponArsenal.phase_calls[2]
-			if _rest_batch != null and i == 0:
-				out = _rest_batch_tick(a)
-			elif _rest_row and i == 0:
+			if _rest_row and i == 0:
 				out = a.idle_tick_row(_idle_row_of(a), a.idle_still.is_valid() and bool(a.idle_still.call()))
 			else:
 				out = a.idle_tick()
@@ -387,30 +380,7 @@ func _rest_pair_tick(mode: String, tick: int, st: Dictionary, roll: Dictionary, 
 	return [results, states, spreads]
 
 
-## One idle tick as a server batches it: [method GSWeaponArsenal.idle_batch_add] then one native run over the row (with
-## the still flag at [9]); a declined entry runs [method GSWeaponArsenal.idle_tick], no entry [method GSWeaponArsenal.idle_tick_row].
-func _rest_batch_tick(a: GSWeaponArsenal) -> GSWeaponOutcome:
-	var still := a.idle_still.is_valid() and bool(a.idle_still.call())
-	var row := _idle_row_of(a)
-	var entries: Array = []
-	# Off for the join, so the batch's own clocks stay out of the stream's rest-skip count.
-	var timers := GSWeaponArsenal.phase_timers
-	GSWeaponArsenal.phase_timers = false
-	var out := a.idle_batch_add(entries, 0)
-	GSWeaponArsenal.phase_timers = timers
-	if out == null:
-		return a.idle_tick_row(row, still)
-	_rest_batched += 1
-	row.append(1.0 if still else 0.0)
-	var declined: PackedInt32Array = _rest_batch.call(&"run", entries, row, 10)
-	if not declined.is_empty():
-		return a.idle_tick()
-	return out
-
-
-## One cooling tick as a server takes it: the posture row at [param tick], joined to the batch when [member _rest_batch]
-## holds one ([method GSWeaponArsenal.cooling_batch_add], a declined entry [method GSWeaponArsenal.cooling_batch_declined]),
-## else [method GSWeaponArsenal.cooling_tick_row].
+## One cooling tick as a server takes it: the posture row at [param tick], through [method GSWeaponArsenal.cooling_tick_row].
 func _rest_cool_tick(a: GSWeaponArsenal, tick: int) -> GSWeaponOutcome:
 	_rest_cooled += 1
 	if tick >= a._next_use_tick:
@@ -419,21 +389,7 @@ func _rest_cool_tick(a: GSWeaponArsenal, tick: int) -> GSWeaponOutcome:
 			_rest_cooled_dry += 1
 	var row := _idle_row_of(a)
 	row[7] = tick
-	if _rest_batch == null:
-		return a.cooling_tick_row(tick, row)
-	var entries: Array = []
-	var timers := GSWeaponArsenal.phase_timers
-	GSWeaponArsenal.phase_timers = false
-	var out := a.cooling_batch_add(entries, 0, tick)
-	GSWeaponArsenal.phase_timers = timers
-	if out == null:
-		return a.cooling_tick_row(tick, row)
-	_rest_batched += 1
-	row.append(0.0)
-	var declined: PackedInt32Array = _rest_batch.call(&"run", entries, row, 10)
-	if not declined.is_empty():
-		a.cooling_batch_declined()
-	return out
+	return a.cooling_tick_row(tick, row)
 
 
 ## The arsenal's [member GSWeaponArsenal.idle_posture] context as the row [method GSWeaponArsenal.idle_tick_row] takes.

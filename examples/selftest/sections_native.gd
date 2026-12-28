@@ -6,16 +6,15 @@ extends "sections_knives.gd"
 
 
 func _test_native_tick() -> void:
-	_section("idle rows, batches, cooling rows and lanes leave what a full context tick leaves")
+	_section("idle rows, cooling rows and lanes leave what a full context tick leaves")
 	if not ClassDB.class_exists(&"GSSimWeaponSpread"):
 		var rows := _MODES.size() * 2 - 1 + _CONE_MODES.size()
-		for i in range(rows * 2 + 2 + _batch_stream_checks() + _cooling_stream_checks() + _wide_stream_checks() + 1):
+		for i in range(rows * 2 + 2 + _cooling_stream_checks() + _wide_stream_checks() + 1):
 			_check(_waived(&"GSSimWeaponSpread"), "skip: GSSimWeaponSpread not loaded")
 		_done()
 		return
 	_check_native_rest_streams()
 	_check_native_row_streams()
-	_check_native_batch_streams()
 	_check_native_cooling_streams()
 	_check_wide_streams()
 	_check_recoil_posture()
@@ -48,15 +47,15 @@ func _check_native_row_streams() -> void:
 	_check(all_same, "the rest streams agree with the idle row on one arsenal: outcomes, snapshots, state and cone", detail)
 
 
-## The rest streams again, arsenal 0's idle ticks joined to gs-sim's GSSimWeaponIdleBatch (API 57: idle_batch_add, one
-## native run, idle_tick for a declined entry): the same outcomes, snapshots, state and cone as the script arsenal.
-func _check_native_batch_streams() -> void:
-	if not ClassDB.class_exists(&"GSSimWeaponIdleBatch"):
-		for i in range(_batch_stream_checks()):
-			_check(true, "skip: GSSimWeaponIdleBatch not loaded")
-		return
-	_rest_batch = ClassDB.instantiate(&"GSSimWeaponIdleBatch")
-	_rest_batched = 0
+## The rest streams again with arsenal 0's held-trigger ticks inside the cadence through the cooling row (API 59:
+## cooling_row_for, then cooling_tick_row): the same outcomes, snapshots, state and cone as the script arsenal's full
+## context tick, over every mode.
+func _check_native_cooling_streams() -> void:
+	_rest_cool = true
+	_rest_cooled = 0
+	_rest_cooled_past = 0
+	_rest_cooled_dry = 0
+	_rest_row = true
 	var all_same := true
 	var detail := ""
 	for mode: String in _MODES:
@@ -64,48 +63,12 @@ func _check_native_batch_streams() -> void:
 		if not res["same"] or not res["spread_same"]:
 			all_same = false
 			detail = res["detail"]
-	_rest_batch = null
-	_check(all_same, "the rest streams agree with one native idle batch per tick on one arsenal: outcomes, snapshots, state and cone", detail)
-	_check(_rest_batched > 100, "the batch took most idle ticks (%d)" % _rest_batched)
-
-
-## The checks [method _check_native_batch_streams] makes: each stream's bridge check (all but explicit_still) and a
-## native cone mode's two, then its own two. A skip makes as many, so the total holds with or without GameSpice Sim.
-func _batch_stream_checks() -> int:
-	return _MODES.size() - 1 + _CONE_MODES.size() * 2 + 2
-
-
-## The rest streams again with arsenal 0's held-trigger ticks inside the cadence through the cooling row (API 59:
-## cooling_row_for, then cooling_tick_row; a second pass joins them to GSSimWeaponIdleBatch with cooling_batch_add): the
-## same outcomes, snapshots, state and cone as the script arsenal's full context tick, over every mode.
-func _check_native_cooling_streams() -> void:
-	for batched in [false, true]:
-		if batched and not ClassDB.class_exists(&"GSSimWeaponIdleBatch"):
-			for i in range(_batch_stream_checks() + 2):
-				_check(true, "skip: GSSimWeaponIdleBatch not loaded")
-			continue
-		_rest_cool = true
-		_rest_cooled = 0
-		_rest_cooled_past = 0
-		_rest_cooled_dry = 0
-		_rest_batched = 0
-		_rest_row = not batched
-		_rest_batch = ClassDB.instantiate(&"GSSimWeaponIdleBatch") if batched else null
-		var all_same := true
-		var detail := ""
-		for mode: String in _MODES:
-			var res := _rest_stream(mode)
-			if not res["same"] or not res["spread_same"]:
-				all_same = false
-				detail = res["detail"]
-		_rest_batch = null
-		_rest_row = false
-		_rest_cool = false
-		var how := "joined to the idle batch" if batched else "one row each"
-		_check(all_same, "the rest streams agree with the cooling row (%s) on one arsenal: outcomes, snapshots, state and cone" % how, detail)
-		_check(_rest_cooled > 300, "the cooling row took many held-trigger ticks (%d, %s)" % [_rest_cooled, how])
-		_check(_rest_cooled_past - _rest_cooled_dry > 50, "held SEMI ticks past the cadence took the cooling row too (%d, %s)" % [_rest_cooled_past - _rest_cooled_dry, how])
-		_check(_rest_cooled_dry > 50, "held dry AUTO ticks past the cadence took it, clicking dry alike (%d, %s)" % [_rest_cooled_dry, how])
+	_rest_row = false
+	_rest_cool = false
+	_check(all_same, "the rest streams agree with the cooling row on one arsenal: outcomes, snapshots, state and cone", detail)
+	_check(_rest_cooled > 300, "the cooling row took many held-trigger ticks (%d)" % _rest_cooled)
+	_check(_rest_cooled_past - _rest_cooled_dry > 50, "held SEMI ticks past the cadence took the cooling row too (%d)" % (_rest_cooled_past - _rest_cooled_dry))
+	_check(_rest_cooled_dry > 50, "held dry AUTO ticks past the cadence took it, clicking dry alike (%d)" % _rest_cooled_dry)
 
 
 ## The cooling row streams with [member GSWeaponArsenal.wide_lanes] on and a burst rifle (API 87): a release, a trigger held
@@ -144,10 +107,9 @@ func _wide_stream_checks() -> int:
 	return _MODES.size() * 2 - 1 + _CONE_MODES.size() + 3
 
 
-## The checks [method _check_native_cooling_streams] makes: the row pass's streams (as the row streams) and its four,
-## then the batch pass's (as [method _batch_stream_checks]).
+## The checks [method _check_native_cooling_streams] makes: the row pass's streams (as the row streams) and its four.
 func _cooling_stream_checks() -> int:
-	return _MODES.size() * 2 - 1 + _CONE_MODES.size() + 4 + _batch_stream_checks() + 2
+	return _MODES.size() * 2 - 1 + _CONE_MODES.size() + 4
 
 
 ## The same seeded shots through use() with the native cones and with the GDScript ones: twins on shared tuning, rules
