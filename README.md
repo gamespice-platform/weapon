@@ -4,6 +4,18 @@ What a player holds and uses: a catalogue of weapon definitions that each name a
 
 GameSpice addon, MIT licence, built with Claude Code; run `examples/weapon_selftest.tscn` headless for the tests. Weapons in the games of [Zee's Games](https://zeesgames.com) are defined and fired through it on live servers. Bug reports go to the [issue tracker](https://github.com/gamespice-platform/weapon/issues).
 
+## In game
+
+Weapons run by this addon, in Fatal Contact. The gunsmith screen and HUD are the game's own.
+
+| ![rifle held at the hip](https://raw.githubusercontent.com/zees-games/game-fatal-contact/main/docs/screenshots/hip_view.jpg) | ![aiming through a fitted scope](https://raw.githubusercontent.com/zees-games/game-fatal-contact/main/docs/screenshots/ads_scope.jpg) |
+| --- | --- |
+| Fatal Contact: rifle held at the hip | Fatal Contact: aiming through a fitted scope |
+
+![attachments on a marksman rifle](https://raw.githubusercontent.com/zees-games/game-fatal-contact/main/docs/screenshots/attachments_menu.jpg)
+
+Fatal Contact: attachments on a marksman rifle.
+
 ## Install / Getting started
 
 1. Get [Godot 4.7](https://godotengine.org/download).
