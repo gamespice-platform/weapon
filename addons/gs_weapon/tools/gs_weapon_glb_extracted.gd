@@ -70,11 +70,14 @@ static func extracted(glb: String) -> Array[Dictionary]:
 			continue
 		var view: Dictionary = views[int(im.bufferView)]
 		var at := bin_at + int(view.get("byteOffset", 0))
-		var label := str(im.get("name", ""))
-		var stem := base.get_base_dir().path_join(("%s_%s" % [base.get_file(), label if label != "" else str(i)]).validate_filename())
-		if seen.has(stem):
-			stem += "_%d" % i
-		seen[stem] = true
+		# The importer drops everything after an image name's last dot, so "Material.001_normal" is "Material".
+		var label := str(im.get("name", "")).get_file().get_basename().validate_filename()
+		if label.is_empty():
+			label = str(i)
+		while seen.has(label):
+			label += "_%d" % i
+		seen[label] = true
+		var stem := "%s_%s" % [base, label]
 		var ext := ".jpg" if str(im.get("mimeType", "")) == "image/jpeg" else ".png"
 		out.append({"index": i, "path": stem + ext, "bytes": b.slice(at, at + int(view.byteLength))})
 	return out
