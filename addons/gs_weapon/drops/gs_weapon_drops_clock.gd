@@ -66,10 +66,6 @@ func _first_allowed(arsenal: Object, found: PackedInt64Array, taker_team: int, e
 	return 0
 
 
-func _delay_of(id: int) -> float:
-	return _rows.delay_of(id) if _rows != null else 0.0
-
-
 ## Refreshes [member _entries]'s times for a reader of all of them (a joiner's snapshot, the cap's pick).
 func _sync_times() -> void:
 	if _rows != null:
