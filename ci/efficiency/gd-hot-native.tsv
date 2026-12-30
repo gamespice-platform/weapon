@@ -121,7 +121,6 @@ addons/gs_weapon/drops/gs_weapon_drops.gd::_fall_again::hot_gdscript	13
 addons/gs_weapon/drops/gs_weapon_drops.gd::_ground::hot_gdscript	10
 addons/gs_weapon/drops/gs_weapon_drops.gd::_make::hot_gdscript	34
 addons/gs_weapon/drops/gs_weapon_drops.gd::_nearest::hot_gdscript	5
-addons/gs_weapon/drops/gs_weapon_drops.gd::_physics_process::hot_gdscript	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::_put_down::hot_gdscript	4
 addons/gs_weapon/drops/gs_weapon_drops.gd::_put_out::hot_gdscript	7
 addons/gs_weapon/drops/gs_weapon_drops.gd::_remove::hot_gdscript	14
