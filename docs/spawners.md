@@ -1,3 +1,5 @@
+<p align="right"><a href="../README.md">← Back to README</a></p>
+
 # Weapon spawners
 
 A generic "something appears here, is taken, and comes back" layer: weapon spawners on a map, ammo and health pickups, a trader's shelf. It lives in `addons/gs_weapon/spawner/` because it draws from the weapon catalogue's ids and tags; nothing in it names a weapon, an entry id is any string the game understands and `kind` says what the game does with it. It places nothing in the world: the server's `GSWeaponSpawner` emits events, the game makes and removes the pickup.

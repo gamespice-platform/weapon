@@ -1,3 +1,5 @@
+<p align="right"><a href="../README.md">← Back to README</a></p>
+
 `GSWeaponKnives` (API 27, `thrown/gs_weapon_knives.gd`) is the thrown-knife layer FC and Zombie Zone share. The code comments link here.
 
 ## The layer

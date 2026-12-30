@@ -157,6 +157,8 @@ The whole collection is at [zeesgames.com](https://zeesgames.com).
 - [`docs/spawners.md`](docs/spawners.md): weapon spawners.
 - [`docs/knives.md`](docs/knives.md): `GSWeaponKnives`.
 - [`docs/native-tick.md`](docs/native-tick.md): the native hitscan tick.
+- [`docs/anim-sidecar.md`](docs/anim-sidecar.md): Nightly's asset viewer plays <asset>.anim.json beside a weapon model.
+- [`docs/history.md`](docs/history.md): Bug stories worth keeping because the bug could come back.
 
 ## Status
 

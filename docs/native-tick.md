@@ -1,3 +1,5 @@
+<p align="right"><a href="../README.md">← Back to README</a></p>
+
 Details of `GSWeaponHitscan`'s native tick (API 42 and later): the rows it trades with GameSpice Sim's `GSSimWeaponSpread` and when it may skip work. The code comments link here; the API levels are in the addon's [CLAUDE.md](../CLAUDE.md).
 
 ## The tuning row

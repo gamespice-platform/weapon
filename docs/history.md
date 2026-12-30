@@ -1,3 +1,5 @@
+<p align="right"><a href="../README.md">← Back to README</a></p>
+
 # GameSpice Weapon history
 
 Bug stories worth keeping because the bug could come back. The rules they left are in [CLAUDE.md](../CLAUDE.md) and [design.md](design.md).

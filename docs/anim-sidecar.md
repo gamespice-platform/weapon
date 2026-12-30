@@ -1,3 +1,5 @@
+<p align="right"><a href="../README.md">← Back to README</a></p>
+
 Nightly's asset viewer plays `<asset>.anim.json` beside a weapon model. Packs bake it from the code the game runs; this addon owns the writer so a track means the same thing in every pack.
 
 ## Document (version 1)
