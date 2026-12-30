@@ -241,8 +241,6 @@ func _draw_corners(centre: Vector2, radius: float, colour: Color) -> void:
 		draw_colored_polygon(points, colour)
 
 
-## What [method follow] writes each frame before the style; a style holding one of these is taken every frame.
-const FOLLOWED: PackedStringArray = ["fraction", "lens_scale", "mode", "clear", "lens_zoom"]
 ## The hash of the style last taken from a view: a style is copied when it changes, not every frame.
 var _style_hash := {}.hash()
 var _style_every_frame := false
@@ -255,28 +253,12 @@ var _rest_style: Dictionary = {}
 ## Takes the scope's look from [param view] for this frame: nothing for a weapon without a scope.
 ## The view model is duck-typed: one without a `scope_mode` or `scope_clear()` (an older
 ## ZeeViewModel) keeps the lens look and no walk-clear.
+# native-twin: GSSimScopeLens.follow
 func follow(view: Object) -> void:
-	var shown: float = view.scope_fraction()
-	var style: Dictionary = view.scope_style()
-	if shown <= 0.0 and fraction <= 0.0 and not _style_every_frame and _rest_view == view.get_instance_id() and is_same(style, _rest_style):
-		mode = view.scope_mode if "scope_mode" in view else mode
-		return
-	_rest_view = view.get_instance_id()
-	_rest_style = style
-	fraction = shown
-	lens_scale = view.scope_lens_scale()
-	mode = view.scope_mode if "scope_mode" in view else mode
-	clear = view.scope_clear() if view.has_method(&"scope_clear") else 0.0
-	lens_zoom = view.aim_fov_scale()
-	var style_hash := style.hash()
-	if style_hash == _style_hash and not _style_every_frame:
-		return
-	_style_hash = style_hash
-	_style_every_frame = false
-	for key: Variant in style:
-		if key is String and key in self:
-			set(key, style[key])
-			_style_every_frame = _style_every_frame or FOLLOWED.has(key)
+	if _lens == null:
+		_lens = GSNativeHooks.make(&"GSSimScopeLens", "the scope lens and its redraw need gs-sim")
+	if _lens != null:
+		_lens.follow(self, view)
 
 
 func describe() -> Dictionary:

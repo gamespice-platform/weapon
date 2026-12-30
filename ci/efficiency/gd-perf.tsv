@@ -85,7 +85,6 @@ addons/gs_weapon/drops/gs_weapon_drops.gd::snapshot::untyped_array	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::spawn::untyped_array	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::throw::dynamic_call	1
 addons/gs_weapon/drops/gs_weapon_drops.gd::throw::untyped_array	1
-addons/gs_weapon/drops/gs_weapon_drops.gd::tick::alloc	1
 addons/gs_weapon/drops/gs_weapon_drops_bodies.gd::<members>::untyped_array	3
 addons/gs_weapon/drops/gs_weapon_drops_bodies.gd::_bounds::alloc	1
 addons/gs_weapon/drops/gs_weapon_drops_bodies.gd::_bounds::dynamic_call	1
@@ -219,7 +218,6 @@ addons/gs_weapon/spawner/gs_weapon_spawner.gd::snapshot::untyped_array	3
 addons/gs_weapon/spawner/gs_weapon_spawner.gd::take::alloc	2
 addons/gs_weapon/spawner/gs_weapon_spawner.gd::take::string_build	1
 addons/gs_weapon/spawner/gs_weapon_spawner.gd::take::untyped_array	2
-addons/gs_weapon/spawner/gs_weapon_spawner.gd::tick::alloc	1
 addons/gs_weapon/spawner/gs_weapon_spawner_config.gd::<members>::untyped_array	2
 addons/gs_weapon/spawner/gs_weapon_spawner_config.gd::load_dictionary::untyped_array	1
 addons/gs_weapon/spawner/gs_weapon_spawner_config.gd::map_keys::untyped_array	1

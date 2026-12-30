@@ -168,5 +168,7 @@ extends RefCounted
 ## script. [method GSWeaponDrops.positions_of] is native too, so the drops need API 205. No pack or game named what went, so OLDEST stays 1.
 ## 106: an attachment may name another [member GSWeaponDef.behaviour_path]: [method GSWeaponArsenal.fit] and the native world build the
 ## weapon that behaviour, and [method GSWeaponCatalogue.instantiate] takes the fitted definition. Additive. OLDEST stays 1.
-const LEVEL := 106
+## 107: [method GSWeaponDrops.tick], [method GSWeaponSpawner.tick] and the scope overlay's `follow` run in gs-sim only (gs-sim API 330); the
+## script copies are gone. A slot whose group is full asks again when an item goes, or every half second. OLDEST stays 1.
+const LEVEL := 107
 const OLDEST := 1

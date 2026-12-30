@@ -5,6 +5,7 @@ extends RefCounted
 ## It places nothing: it says "item X now lies at P" through [signal changed] and the game makes the pickup. Time is whatever clock the game passes to [method tick].
 ## Usage and determinism: docs/spawners.md.
 
+const _Native := preload("../core/gs_weapon_native.gd")
 const CHANNEL := "weapon.spawner"
 ## The classname a marker entity uses when the config's `classes` names no other.
 const ENTITY_CLASS := "gs_weapon_spawn"
@@ -38,6 +39,7 @@ var _next_instance: int = 1
 var _now: float = 0.0
 ## No slot is due before this: [method tick] returns at once until then.
 var _due: float = -INF
+var _ticks: Object = _Native.make(&"GSSimWeaponTicks", &"spawner", 330)
 var _warned: Dictionary = {}
 
 
@@ -116,21 +118,10 @@ func begin_round(now: float, p_round: int) -> void:
 
 
 ## Spawns what is due and expires what has lain too long. Call every server tick with the game clock.
+# native-twin: GSSimWeaponTicks.spawner
 func tick(now: float) -> void:
-	_now = now
-	if now < _due:
-		return
-	_due = INF
-	for sid in _order:
-		var site: GSWeaponSpawnSite = _sites[sid]
-		for slot: Dictionary in _slots.get(sid, []):
-			if int(slot["inst"]) != 0:
-				if float(slot["until"]) > 0.0 and now >= float(slot["until"]):
-					_remove(int(slot["inst"]), &"")
-					_schedule(site, slot)
-			elif float(slot["ready"]) >= 0.0 and now >= float(slot["ready"]):
-				_try_spawn(site, slot)
-			_note_due(slot)
+	if _ticks != null:
+		_ticks.spawner(self, now)
 
 
 ## Lowers the next wake-up to when [param slot] next wants something; a slot at rest wants nothing.
@@ -253,11 +244,12 @@ func _schedule(site: GSWeaponSpawnSite, slot: Dictionary) -> void:
 	_note_due(slot)
 
 
-func _try_spawn(site: GSWeaponSpawnSite, slot: Dictionary) -> void:
+## False when the site's group is full, so the slot waits.
+func _try_spawn(site: GSWeaponSpawnSite, slot: Dictionary) -> bool:
 	if site.group != &"":
 		var cap: Variant = (_structure.get("groups", {}) as Dictionary).get(String(site.group))
 		if cap != null and _group_alive(site.group) >= maxi(roundi(float(cap) * config.max_scale()), 1 if float(cap) > 0.0 else 0):
-			return
+			return false
 	var n: int = _draws.get(site.id, 0)
 	var entry := roll(site.id, n)
 	_draws[site.id] = n + 1
@@ -271,7 +263,7 @@ func _try_spawn(site: GSWeaponSpawnSite, slot: Dictionary) -> void:
 			slot["ready"] = _now + EMPTY_RETRY_SECONDS
 		else:
 			slot["ready"] = -1.0
-		return
+		return true
 	slot["retries"] = 0
 	var inst := _next_instance
 	_next_instance += 1
@@ -283,6 +275,7 @@ func _try_spawn(site: GSWeaponSpawnSite, slot: Dictionary) -> void:
 	_live[inst] = {"site": site.id, "item": entry["id"], "kind": kind, "data": data, "slot": slot}
 	spawned.emit(inst, site.id, entry["id"], kind, site.position)
 	changed.emit(_spawn_event(inst))
+	return true
 
 
 func _spawn_event(inst: int) -> Array:
@@ -302,5 +295,7 @@ func _group_alive(group: StringName) -> int:
 func _remove(inst: int, taker: StringName) -> void:
 	var info: Dictionary = _live[inst]
 	_live.erase(inst)
+	# A group that was full has room now: the next tick looks at every slot.
+	_due = -INF
 	taken.emit(inst, info["site"], info["item"], taker)
 	changed.emit([EV_TAKE, inst, taker])

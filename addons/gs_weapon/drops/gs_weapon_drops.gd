@@ -20,8 +20,6 @@ const RESCUE_DEPTH := 40.0
 const NO_HIT := {}
 ## Times one drop is put back on a floor it fell through before it is frozen on that floor.
 const RESCUE_MAX := 3
-## Seconds between checks that a resting drop still has something under it ([method _check_support]).
-const SUPPORT_EVERY := 0.5
 ## A resting drop that could move this far straight down has lost what held it (a prop broken or moved, a door
 ## opened, a body gone) and falls again.
 const SUPPORT_GAP := 0.04
@@ -51,6 +49,7 @@ var _next_id: int = 1
 var _order: int = 0
 var _scan_left: float = 0.0
 var _support_left: float = 0.0
+var _ticks: Object = _Native.make(&"GSSimWeaponTicks", &"drops", 330)
 
 
 func count() -> int:
@@ -400,27 +399,19 @@ func clear() -> void:
 
 
 ## Ages, settles and expires the drops. Call every physics frame (the node does when added to a tree).
+# native-twin: GSSimWeaponTicks.drops
 func tick(delta: float) -> void:
-	_clock += delta
+	if _ticks != null:
+		_ticks.drops(self, delta)
+
+
+## Whether [method GSWeaponDropRules.problems] finds the rules invalid: said as an error, and nothing ticks.
+# hot-script: rules asked only when a strict rule is out of range or the game has its own problems()
+func _refused() -> bool:
 	var bad := rules.problems()
 	if not bad.is_empty():
-		# Fail loudly, never clamp: a negative limit is a caller bug, and the drops stay as they were.
 		GSLog.error(CHANNEL, "drop rules invalid; tick skipped", {"problems": "; ".join(bad)})
-		return
-	if _rows != null:
-		_act_on(_rows.tick(delta, _clock, rules.sleep_time, rules.settle_max_sec, rules.rescue, is_authority, collision_mask))
-	# A moving drop's pose changes in the physics step after this tick.
-	if active_count() > 0:
-		_revision += 1
-	if is_authority:
-		_support_left -= delta
-		if _support_left <= 0.0:
-			_support_left = SUPPORT_EVERY
-			var _woke := check_support()
-		_scan_left = minf(_scan_left, rules.scan_interval) - delta
-		if _scan_left <= 0.0:
-			_scan_left = rules.scan_interval
-			scan()
+	return not bad.is_empty()
 
 
 ## What the native walk left to the script, in drop order.
@@ -502,7 +493,7 @@ func _rescue_lost(id: int, e: Dictionary, body: RigidBody3D) -> bool:
 
 
 ## Authority: wakes every resting drop whose support is gone or moved, so it falls onto what is there now. [method tick]
-## runs it every [constant SUPPORT_EVERY] (a game removing level geometry may call it at once); a drop losing its support
+## runs it twice a second (a game removing level geometry may call it at once); a drop losing its support
 ## [member GSWeaponDropRules.refall_max] times is put down on the floor under it instead. Returns how many it woke.
 func check_support() -> int:
 	# Colliding with nothing, a drop has no support to lose (it rests wherever it was put).

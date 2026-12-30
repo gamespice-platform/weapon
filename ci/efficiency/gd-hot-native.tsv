@@ -150,7 +150,6 @@ addons/gs_weapon/drops/gs_weapon_drops.gd::snapshot::hot_gdscript	6
 addons/gs_weapon/drops/gs_weapon_drops.gd::spawn::hot_gdscript	19
 addons/gs_weapon/drops/gs_weapon_drops.gd::take_for::hot_gdscript	5
 addons/gs_weapon/drops/gs_weapon_drops.gd::throw::hot_gdscript	12
-addons/gs_weapon/drops/gs_weapon_drops.gd::tick::hot_gdscript	18
 addons/gs_weapon/drops/gs_weapon_drops.gd::use::hot_gdscript	4
 addons/gs_weapon/drops/gs_weapon_drops_bodies.gd::_bounds::hot_gdscript	13
 addons/gs_weapon/drops/gs_weapon_drops_bodies.gd::_centre::hot_gdscript	9
@@ -389,7 +388,6 @@ addons/gs_weapon/spawner/gs_weapon_spawner.gd::site::hot_gdscript	1
 addons/gs_weapon/spawner/gs_weapon_spawner.gd::site_ids::hot_gdscript	1
 addons/gs_weapon/spawner/gs_weapon_spawner.gd::snapshot::hot_gdscript	9
 addons/gs_weapon/spawner/gs_weapon_spawner.gd::take::hot_gdscript	7
-addons/gs_weapon/spawner/gs_weapon_spawner.gd::tick::hot_gdscript	14
 addons/gs_weapon/spawner/gs_weapon_spawner_config.gd::_literals::hot_gdscript	5
 addons/gs_weapon/spawner/gs_weapon_spawner_config.gd::enabled::hot_gdscript	1
 addons/gs_weapon/spawner/gs_weapon_spawner_config.gd::get_setting::hot_gdscript	1
