@@ -410,7 +410,7 @@ func tick(delta: float) -> void:
 func _refused() -> bool:
 	var bad := rules.problems()
 	if not bad.is_empty():
-		GSLog.error(CHANNEL, "drop rules invalid; tick skipped", {"problems": "; ".join(bad)})
+		GSLog.error(CHANNEL, "drop rules invalid; tick skipped", {"problems": "; ".join(bad)})  # perf-lint: allow alloc only while the rules are invalid
 	return not bad.is_empty()
 
 

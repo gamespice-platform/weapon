@@ -258,11 +258,8 @@ func _try_spawn(site: GSWeaponSpawnSite, slot: Dictionary) -> bool:
 			_warned[site.id] = true
 			GSLog.warn(CHANNEL, "a spawner site has nothing to draw", {"site": String(site.id), "pool": String(site.pool)})
 		var tries: int = int(slot.get("retries", 0))
-		if tries < EMPTY_RETRIES:
-			slot["retries"] = tries + 1
-			slot["ready"] = _now + EMPTY_RETRY_SECONDS
-		else:
-			slot["ready"] = -1.0
+		slot["retries"] = tries + 1
+		slot["ready"] = _now + EMPTY_RETRY_SECONDS if tries < EMPTY_RETRIES else -1.0
 		return true
 	slot["retries"] = 0
 	var inst := _next_instance
@@ -295,7 +292,5 @@ func _group_alive(group: StringName) -> int:
 func _remove(inst: int, taker: StringName) -> void:
 	var info: Dictionary = _live[inst]
 	_live.erase(inst)
-	# A group that was full has room now: the next tick looks at every slot.
-	_due = -INF
 	taken.emit(inst, info["site"], info["item"], taker)
 	changed.emit([EV_TAKE, inst, taker])
