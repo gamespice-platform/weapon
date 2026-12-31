@@ -469,7 +469,7 @@ func _test_ammo_hitzones() -> void:
 	var ap := GSWeaponAmmoType.from_flat(&"ap", {"damage": 1.5, "velocity": 0.5, "armour_pierce": 2.0})
 	types.add(ap)
 	types.add(GSWeaponAmmoType.from_flat(&"ball", {}))
-	_check(ap.armour_pierce == 1.0 and types.ids() == [&"ap", &"ball"], "pierce clamps, ids sorted")
+	_check(ap.armour_pierce == 1.0 and types.get_type(&"ap") == ap and types.get_type(&"ball") != null, "pierce clamps, both types are kept")
 	_check(GSWeaponAmmoTypes.schema().size() == 20 and GSWeaponAmmoTypes.profile_schemas().has("ammo"), "ammo is a profile kind")
 	_check(types.get_type(&"nope") == null, "an unknown round is null")
 	var base := GSWeaponBallistics.new()

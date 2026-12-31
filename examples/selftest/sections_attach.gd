@@ -487,7 +487,7 @@ func _test_native_shots() -> void:
 				a.select(1, t)
 			_drive(a, t, 1, t % 3 != 0)
 			var fresh: bool = a.lane_row[GSWeaponArsenal.LANE_SLOT_REV] == a.revision()
-			var pays := 1 if a.current() != null and a._can_pay(a.current()) else 0
+			var pays := 1 if a.current() != null and GSSimArsenalTurn.can_pay(a) else 0
 			if fresh and a.lane_row[GSWeaponArsenal.LANE_CAN_PAY] != pays and bad == "":
 				bad = "trial %d tick %d: the row says it can pay %d" % [trial, t, 1 - pays]
 		_drop(a)

@@ -731,7 +731,7 @@ func _test_reach() -> void:
 		miss += 1 if brute != drops.any_in_reach(at, radius) else 0
 		near += 1 if brute else 0
 		var dir := Vector3(rng.randf_range(-1.0, 1.0), 0.0, rng.randf_range(-1.0, 1.0))
-		var want := drops._nearest(null, at, dir, drops.rules.use_radius)
+		var want := GSSimWeaponTicks.nearest_drop(drops, at, dir, drops.rules.use_radius)
 		prompt_off += 0 if int(drops.prompt_for(null, at, dir).get("id", 0)) == want else 1
 	_check(miss == 0 and near > 20 and near < 380, "any_in_reach is right on all 400 (%d near, %d wrong)" % [near, miss])
 	_check(prompt_off == 0, "prompt_for gives what the scan alone gives (%d differ)" % prompt_off)

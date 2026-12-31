@@ -44,7 +44,7 @@ func _test_native_rays() -> void:
 	_done()
 
 
-## [method GSWeaponDrops._nearest] and [method GSWeaponDrops.bounds] against a plain look at every drop (API 98).
+## The nearest drop and [method GSWeaponDrops.bounds] against a plain look at every drop (API 98).
 func _check_native_picks(drops: GSWeaponDrops, rng: RandomNumberGenerator) -> void:
 	drops.is_authority = true
 	drops.rules.shootable = true
@@ -62,7 +62,7 @@ func _check_native_picks(drops: GSWeaponDrops, rng: RandomNumberGenerator) -> vo
 			if away.length() <= 3.0 and score < best_score:
 				best = id
 				best_score = score
-		off += 0 if drops._nearest(null, at, dir, 3.0) == best else 1
+		off += 0 if GSSimWeaponTicks.nearest_drop(drops, at, dir, 3.0) == best else 1
 		found += 1 if best != 0 else 0
 	var none := _waived(&"GSSimDropClock")
 	_check((off == 0 and found > 50) or none, "the best drop in reach is picked (%d of 400 picks, %d wrong)" % [found, off])
