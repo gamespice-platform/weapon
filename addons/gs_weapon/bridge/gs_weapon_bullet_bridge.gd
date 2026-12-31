@@ -42,36 +42,25 @@ func setup(manager: GSCombatManager, rules: GSWeaponBallisticsRules, tick_rate: 
 		bullets.use_world(GSWeaponBulletWorld.of(manager), _cast)
 	bullets.rewind_fn = _rewind
 	bullets.restore_fn = _restore
-	bullets.hit.connect(_on_hit)
-	bullets.rewinding.connect(func(o: int) -> void: rewinding.emit(o))
-	bullets.expired.connect(func(id: int) -> void:
-		_shots.erase(id)
-		_ammo.erase(id))
+	if bullets._native != null:
+		var hooks: Object = bullets._native
+		if GSNativeHooks.overridden(self, GSWeaponBulletBridge, PackedStringArray(["_on_hit"]), "bullet hits"):
+			bullets.hit.connect(_on_hit)
+		else:
+			bullets.hit.connect(Callable(hooks, &"bridge_hit").bind(self))
+		bullets.rewinding.connect(Callable(hooks, &"bridge_rewinding").bind(self))
+		bullets.expired.connect(Callable(hooks, &"bridge_expired").bind(self))
 	add_child(bullets)
 
 
 ## Resolve [param shot] fired by a weapon with [param tuning]. Returns the shot either way.
 func resolve_shot(shot: GSShot, tuning: GSWeaponBallistics, view_tick: float = -1.0) -> GSShot:
-	var res := combat.resolve_shot(shot, view_tick)
-	if bullets == null or not shot.deferred or not GSWeaponBallisticsRules.simulates(bullets.rules, tuning):
-		return res
-	var lag := maxf(float(shot.tick) - view_tick, 0.0) if view_tick >= 0.0 else 0.0
-	var ammo: GSWeaponAmmoType = ammo_types.get_type(shot.get_meta(&"ammo", &"")) if ammo_types != null else null
-	var flown := _flown(tuning, ammo)
-	for dir in shot.pellets:
-		var id := bullets.spawn(shot.attacker, shot.origin, dir, flown, lag)
-		if id > 0:
-			_shots[id] = shot
-			bullet_spawned.emit(id, shot.attacker, shot.weapon_id, shot.origin, bullets.velocity_of(id))
-			if ammo != null:
-				_ammo[id] = ammo
-	return res
+	return GSSimBullets.bridge_resolve(self, shot, tuning, view_tick)
 
 
 ## Advance every bullet; call once per server tick.
 func tick(now_tick: float) -> void:
-	if bullets != null:
-		bullets.step(now_tick)
+	GSSimBullets.bridge_tick(self, now_tick)
 
 
 ## The tuning a round flies with; one copy per (tuning, round) so the bullet node's cache holds.
@@ -85,19 +74,7 @@ func _flown(tuning: GSWeaponBallistics, ammo: GSWeaponAmmoType) -> GSWeaponBalli
 
 
 func _cast(from: Vector3, to: Vector3, owner_id: int) -> Dictionary:
-	var offset := to - from
-	var dist := offset.length()
-	if dist <= 0.0:
-		return _NO_CAST
-	var shooter := combat.hitboxes_of(owner_id)
-	_exclude.clear()
-	if shooter != null:
-		_exclude.append(shooter)
-	combat.trace.exclude = _exclude
-	var hit := combat.trace.ray(from, offset / dist, dist, combat.hitbox_sets())
-	if not hit.ok():
-		return _NO_CAST
-	return {"position": hit.point, "trace": hit}
+	return GSSimBullets.bridge_cast(self, from, to, owner_id)
 
 
 func _rewind(tick_value: float) -> void:
@@ -111,28 +88,6 @@ func _restore() -> void:
 
 
 func _on_hit(id: int, owner_id: int, info: Dictionary, distance: float, mult: float, _tuning: GSWeaponBallistics) -> void:
-	var shot: GSShot = _shots.get(id)
-	var ammo: GSWeaponAmmoType = _ammo.get(id)
-	_shots.erase(id)
-	_ammo.erase(id)
-	var hit: Variant = info.get("trace")
-	if shot == null or hit == null or hit.blocked or hit.entity == null:
-		return
-	var victim := combat.entity_id_of(hit.entity)
-	if victim == 0:
-		return
-	var type := shot.damage_type if shot.damage_type != null else combat.damage_type(&"")
-	var scale := mult * (ammo.damage if ammo != null else 1.0)
-	if hitzones != null:
-		scale *= hitzones.multiplier(hit.group, hit.entity, ammo.armour_pierce if ammo != null else 0.0)
-	var damage := GSDamage.make(owner_id, victim, shot.damage * scale * combat.config.damage_scale, type)
-	damage.hit_group = hit.group
-	damage.limb = hit.limb
-	damage.context["entity"] = hit.entity
-	damage.point = hit.point
-	damage.distance = distance
-	damage.weapon_id = shot.weapon_id
-	damage.tick = shot.tick
-	if hit.hitbox != null:
-		damage.scale_by(hit.hitbox.damage_scale, "hitbox")
-	bullet_hit.emit(id, combat.apply_damage(damage))
+	bullets._native.call(&"bridge_hit", id, owner_id, info, distance, mult, _tuning, self)
+
+

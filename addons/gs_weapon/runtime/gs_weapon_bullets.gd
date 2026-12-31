@@ -98,29 +98,14 @@ func despawn(id: int) -> bool:
 ## Starts a bullet; returns its id, or 0 when rules are off, the weapon is hitscan, or the cap is hit.
 # hot-script: once per shot fired, not per tick
 func spawn(owner_id: int, origin: Vector3, dir: Vector3, b: GSWeaponBallistics, lag_ticks: float = 0.0) -> int:
-	if _native == null or not GSWeaponBallisticsRules.simulates(rules, b) or count() >= int(rules.max_bullets):
-		return 0
-	var key := b.get_instance_id()
-	if not _scaled.has(key):
-		_scaled[key] = rules.scaled(b)
-		if not rules.changed.is_connected(_drop_cache):
-			rules.changed.connect(_drop_cache)
-	var eff: GSWeaponBallistics = _scaled[key]
-	var n := int(_shots.get(owner_id, 0)) + 1
-	_shots[owner_id] = n
-	var traced := eff.tracer_interval > 0 and n % eff.tracer_interval == 0
-	return _native.spawn(owner_id, origin, dir.normalized() * eff.muzzle_velocity, eff, lag_ticks, traced)
+	return 0 if _native == null else GSSimBullets.spawn_node(self, owner_id, origin, dir, b, lag_ticks)
 
 
 ## Advances every bullet by one game tick at [param now_tick]. Call from the physics tick on the server.
 # native-twin: GSSimBullets.step
 func step(now_tick: float) -> void:
-	if _native == null:
-		return
-	var subs := maxi(1, roundi(1.0 / (float(tick_rate) * GSWeaponTrajectory.STEP)))
-	var air := wind * rules.wind if rules != null else wind
-	var world := _world if cast_fn == _world_cast else null
-	_native.step(self, now_tick, subs, GSWeaponTrajectory.STEP, air, world, _hooked)
+	if _native != null:
+		GSSimBullets.step_node(self, now_tick)
 
 
 ## Flies the bullet in row [param i] through this tick by [member cast_fn]; true when it ended. Only a subclass that
