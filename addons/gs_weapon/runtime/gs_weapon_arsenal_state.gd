@@ -65,7 +65,8 @@ var _lane_dirty: bool = true:
 var clock_waits: bool = false:
 	set(value):
 		clock_waits = value
-		_lane_wait()
+		lane_row[LANE_SLOT_REV] = -1
+		_lane_dirty = true
 
 @export_group("Simulation")
 
@@ -246,19 +247,22 @@ var _switch_done_tick: int = -1:
 	set(value):
 		_switch_done_tick = value
 		lane_row[LANE_SWITCH_DONE] = value
-		_lane_wait()
+		lane_row[LANE_SLOT_REV] = -1
+		_lane_dirty = true
 var _holstering: bool = false
 
 ## Reloading: the tick the reload (or the next round of it) completes on.
 var _reload_done_tick: int = -1:
 	set(value):
 		_reload_done_tick = value
-		_lane_wait()
+		lane_row[LANE_SLOT_REV] = -1
+		_lane_dirty = true
 var _reloading: bool = false:
 	set(value):
 		_reloading = value
 		lane_row[LANE_RELOADING] = 1 if value else 0
-		_lane_wait()
+		lane_row[LANE_SLOT_REV] = -1
+		_lane_dirty = true
 
 ## Burst: uses left in the burst, and the tick the next one is due.
 var _burst_left: int = 0:
@@ -329,11 +333,6 @@ func max_hold_ticks(def: GSWeaponDef) -> int:
 	return ticks
 
 
-## The tick the charge being held began on, or -1: nothing is charging (not pressed, refused, or already gone).
-func charging_since() -> int:
-	return _charge_started
-
-
 func carries(id: StringName) -> bool:
 	for slot: GSWeaponSlot in _slots.values():
 		if slot.id() == id:
@@ -389,11 +388,6 @@ func revision() -> int:
 	return int(_revision_box[0])
 
 
-## Weapons one slot may hold.
-func slot_capacity() -> int:
-	return carry.slot_capacity if carry != null else 1
-
-
 ## Every weapon in [param slot], the one in hand first.
 func weapons_in(slot: int) -> Array[GSWeaponSlot]:
 	var out: Array[GSWeaponSlot] = []
@@ -411,11 +405,6 @@ func carried_weight() -> float:
 ## The most this carrier may carry now; INF with no carry rules.
 func capacity() -> float:
 	return GSSimArsenalTurn.capacity(self)
-
-
-## Weight over [method capacity], 0 when under.
-func over_by() -> float:
-	return maxf(carried_weight() - capacity(), 0.0)
 
 
 ## Speed multiplier for the weight carried (1 unless the carry rule is SLOW and this is over).
@@ -448,25 +437,6 @@ func _shelf_has(slot: int, id: StringName) -> bool:
 	return false
 
 
-func _shelf_drop(slot: int, id: StringName) -> void:
-	var behind := _shelf_of(slot)
-	for i in behind.size():
-		if (behind[i] as GSWeaponSlot).id() == id:
-			behind.remove_at(i)
-			return
-
-
 ## Takes a lent spread state back into its behaviour ([method GSWeaponArsenal.idle_lend]); nothing when none is out.
 func idle_recall() -> void:
 	GSSimArsenalTurn.idle_recall(self)
-
-
-## Writes [constant LANE_WAIT_UNTIL] from the two timers.
-func _lane_wait() -> void:
-	var due := -1
-	if clock_waits:
-		due = _reload_done_tick if _reloading else -1
-		if _switch_done_tick >= 0 and (due < 0 or _switch_done_tick < due):
-			due = _switch_done_tick
-	lane_row[LANE_WAIT_UNTIL] = due
-	_lane_dirty = true

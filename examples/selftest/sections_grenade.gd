@@ -121,7 +121,7 @@ func _test_max_hold() -> void:
 		previous = cmd
 	_check(fired_at == [limit], "it fires once, at the limit, while the trigger stays down", str(fired_at))
 	_check(not a.simulate_tick(_cmd(false), _ctx(100 + limit * 3), previous).used, "and letting go adds nothing")
-	_check(a.charging_since() == -1, "nothing is left charging")
+	_check(a._charge_started == -1, "nothing is left charging")
 
 	held.params[&"charge_max_hold_sec"] = 0.001
 	held.charge_requires_min = true
