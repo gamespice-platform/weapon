@@ -1,5 +1,5 @@
 class_name GSWeaponTracers
-extends MeshInstance3D
+extends GSSimWeaponTracersNode
 
 ## Draws bullet tracers from [signal GSWeaponBullets.tracer] as camera-facing ribbons in one mesh, rebuilt each frame
 ## (no node per tracer; fine for the browser). Clients only: hits stay server authority. A tracer is a streak
@@ -99,13 +99,3 @@ func count() -> int:
 	if _native != null:
 		return _native.call(&"count")  # perf-lint: allow dynamic_call optional native class, not called per frame
 	return 0
-
-
-# native-twin: GSSimTracers.step
-func _process(delta: float) -> void:
-	if not _flying:
-		return
-	var view := get_viewport().get_camera_3d()
-	var from_eye := view.global_position if view != null else Vector3.ZERO
-	var left: int = _native.call(&"step", delta, from_eye)  # perf-lint: allow dynamic_call optional native class, one call a frame while a tracer flies
-	_flying = left > 0

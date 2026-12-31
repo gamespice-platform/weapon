@@ -1,5 +1,5 @@
 class_name GSWeaponKnives
-extends Node3D
+extends GSSimWeaponKnivesNode
 ## Thrown knives: the server flies each on the tick, hurts the first body, sticks it in a body it kills, bounces it off the
 ## world and returns it to whoever walks over it; clients mirror the events ([GSWeaponKnifeWire]). A game owns one as a child:
 ## [method input] before players simulate, [method tick] after, forward [signal changed]. Charge and boomerang: docs/knives.md.
@@ -379,23 +379,10 @@ func _rider(id: int):
 	return p if p != null and p.is_alive() else null
 
 
-## Client: flies the mirrors between events, against the world only; the server's next event corrects it.
-# native-twin: GSSimKnives.mirror_tick
-func _physics_process(delta: float) -> void:
-	if not is_authority and _native != null and not _knives.is_empty():
-		_native.call(&"mirror_tick", self, delta)  # perf-lint: allow dynamic_call optional native class, once a tick
-
-
 ## Client: where the ragdolls and the blood are. Cheap; called every frame.
 func bind_view(ragdoll_layer: Node, blood_layer: Node) -> void:
 	ragdolls = ragdoll_layer
 	blood = blood_layer
-
-
-# native-twin: GSSimKnives.draw
-func _process(delta: float) -> void:
-	if draws and _native != null and not _knives.is_empty():
-		_native.call(&"draw", self, delta)  # perf-lint: allow dynamic_call optional native class, once a frame
 
 
 ## A knife drawn in a body for the first time: the wound round the blade, and the blood behind it.

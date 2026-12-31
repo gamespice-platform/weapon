@@ -1,5 +1,5 @@
 @tool
-extends Control
+extends GSSimWeaponScopeNode
 
 ## What a player sees through a scope: the world through a circle, black around it, and a reticle; drawn, no texture.
 ## [b]A Control a game places, not something the view model adds[/b] (that is a 3D node that knows nothing of the HUD): put
@@ -103,11 +103,6 @@ func bind_camera(camera: Camera3D, hide_layers: int = 0) -> void:
 func lens_active() -> bool:
 	return mode == 1 and fraction > 0.0 and clear < 1.0 and is_instance_valid(_source) \
 		and DisplayServer.get_name() != "headless"
-
-
-func _process(_delta: float) -> void:
-	if _lens != null:
-		_lens.call(&"frame", self)  # perf-lint: allow dynamic_call one native call a frame
 
 
 func _draw() -> void:

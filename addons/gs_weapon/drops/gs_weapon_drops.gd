@@ -549,12 +549,6 @@ func _put_down(id: int, body: RigidBody3D, landed: Transform3D, fell: float) -> 
 	settled.emit(id, body.global_transform)
 
 
-# native-twin: GSSimWeaponTicks.drops
-func _physics_process(delta: float) -> void:
-	if _ticks != null:
-		_ticks.drops(self, delta)
-
-
 ## Everything lying, for a joiner: [code]{id, state, at, rest}[/code] each.
 func snapshot() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []

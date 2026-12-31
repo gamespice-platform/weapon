@@ -1,4 +1,4 @@
-extends Node3D
+extends GSSimWeaponDropsNode
 
 ## The bodies half of [GSWeaponDrops]: building, fitting and parking the rigid bodies a dropped weapon is.
 ## The drops layer extends this; use [GSWeaponDrops].
