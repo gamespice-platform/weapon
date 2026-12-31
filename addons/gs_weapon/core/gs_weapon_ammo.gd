@@ -78,10 +78,6 @@ func take(pool: StringName, amount: int) -> int:
 	return got
 
 
-func has(pool: StringName, amount: int) -> bool:
-	return count(pool) >= amount
-
-
 func set_count(pool: StringName, value: int) -> void:
 	var clamped := maxi(0, value)
 	if count(pool) != clamped or not _pools.has(pool):
@@ -97,11 +93,6 @@ func pools() -> Array[StringName]:
 	# By the pool's text, not sort(): StringNames sort by interning, which differs per process.
 	out.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
 	return out
-
-
-func clear() -> void:
-	_pools.clear()
-	_bump()
 
 
 func snapshot() -> Dictionary:

@@ -88,26 +88,10 @@ func setup(p_def: GSWeaponDef, p_arsenal: Object = null) -> void:
 	_setup()
 
 
-## Returns this behaviour to what its script's [code]new()[/code] makes, unbound, so [method setup] can bind it
-## again; false when its script cannot vouch for that and a new one must be built. API 56: with
-## [member GSWeaponArsenal.reuse_behaviours] a respawn's re-give reuses a renewed behaviour instead of building one.
-func renew() -> bool:
-	_loan = null
-	_loan_ran = 0
-	if not _renew():
-		return false
-	def = null
-	arsenal = null
-	state = {}
-	_needs_context = -1
-	return true
-
-
-## Resets every member the script itself declares and returns true. The default vouches only for the stock scripts
-## that declare none; any other script (a subclass with members of its own) is rebuilt unless it overrides this.
+## A subclass with members of its own overrides this to reset them and return true, so a respawn's re-give reuses the
+## behaviour ([member GSWeaponArsenal.reuse_behaviours]). gs-sim renews the stock scripts itself; any other is rebuilt.
 func _renew() -> bool:
-	var script := get_script() as Script
-	return script != null and _MEMBERLESS.has(script.resource_path)
+	return false
 
 
 var _outcome_type: Script = GSWeaponOutcome
@@ -115,14 +99,6 @@ var _outcome_type: Script = GSWeaponOutcome
 static var _native_use: RefCounted = GSNativeHooks.make(&"GSSimWeaponUse", "weapons outside the native world do not fire")
 
 const _Epoch := preload("res://addons/gs_weapon/core/gs_weapon_tuning_epoch.gd")
-
-const _MEMBERLESS: PackedStringArray = [
-	"res://addons/gs_weapon/behaviour/gs_weapon_beam.gd",
-	"res://addons/gs_weapon/behaviour/gs_weapon_melee.gd",
-	"res://addons/gs_weapon/behaviour/gs_weapon_projectile.gd",
-	"res://addons/gs_weapon/behaviour/gs_weapon_thrown.gd",
-]
-
 
 ## Brought up and now usable.
 func deploy(ctx: GSWeaponContext) -> void:

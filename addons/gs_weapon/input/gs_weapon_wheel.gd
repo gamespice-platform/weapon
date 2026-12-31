@@ -1,12 +1,8 @@
 class_name GSWeaponWheel
 extends Resource
 
-## Previous/next weapon from the mouse wheel or a gamepad: one shared walk over a ring of slots.
-
-const CHANNEL := "weapon.wheel"
-
-## Emitted with the ring entry to switch to (a slot number for an arsenal, an id for a tool ring).
-signal chosen(target: Variant)
+## Previous/next weapon from the mouse wheel or a gamepad: the settings of one shared walk over a ring of slots.
+## GameSpice Sim reads these fields and takes the step on each input event; nothing here runs per event.
 
 ## InputMap actions; the defaults are GameSpice Menu's rebindable rows, named by string so nothing is required.
 @export var next_action: StringName = &"gs_menu_weapon_next"
@@ -31,53 +27,6 @@ static func from_arsenal(arsenal: Object) -> GSWeaponWheel:
 	w.ring_provider = func() -> Array: return arsenal.call("slots")
 	w.current_provider = func() -> Variant: return arsenal.call("current_slot")
 	return w
-
-
-## -1, 0 or 1 for an event: previous, not a wheel event, next.
-func step_for(event: InputEvent) -> int:
-	if InputMap.has_action(next_action) and event.is_action_pressed(next_action):
-		return 1
-	if InputMap.has_action(previous_action) and event.is_action_pressed(previous_action):
-		return -1
-	if event is InputEventJoypadButton and event.pressed:
-		if next_joy_button >= 0 and event.button_index == next_joy_button:
-			return 1
-		if previous_joy_button >= 0 and event.button_index == previous_joy_button:
-			return -1
-	return 0
-
-
-## The entry [param step] places from the one in hand, or null when there is nowhere to go.
-func target(step: int, from: Variant = null) -> Variant:
-	if not ring_provider.is_valid():
-		return null
-	var ring: Array = ring_provider.call()
-	if ring.size() < 2:
-		return null
-	if from == null:
-		from = current_provider.call() if current_provider.is_valid() else null
-	var at := ring.find(from)
-	if at < 0:
-		return ring[0]
-	var to := at + step
-	if not wrap and (to < 0 or to >= ring.size()):
-		return null
-	return ring[posmod(to, ring.size())]
-
-
-## True when the event was a wheel step the wheel took (even with nowhere to go, so a caller
-## does not also read it as a key). Emits [signal chosen] when there is somewhere to go.
-func handle_event(event: InputEvent) -> bool:
-	var step := step_for(event)
-	if step == 0:
-		return false
-	if blocked.is_valid() and bool(blocked.call()):
-		return false
-	var to: Variant = target(step)
-	if to != null:
-		GSLog.debug(CHANNEL, "wheel step", {"step": step, "to": str(to)})
-		chosen.emit(to)
-	return true
 
 
 func describe() -> Dictionary:

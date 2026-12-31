@@ -4,7 +4,7 @@ Details of `GSWeaponHitscan`'s native tick (API 42 and later): the rows it trade
 
 ## The tuning row
 
-`behaviour/gs_weapon_hitscan_native_rows.gd` writes the row `GSSimWeaponSpread.set_tuning` reads: the ballistics numbers the tick reads, its per-tick and tick-count terms at the running tick rate, and each accuracy term already resolved (the field when it is 0 or more, else the accuracy class preset). The row is 16 long and is one of the two rows the behaviour keeps, so a re-send allocates nothing.
+gs-sim (`gs_weapon/spread.rs`, `gs_weapon/tuned.rs`) makes the row `GSSimWeaponSpread.set_tuning` reads: the ballistics numbers the tick reads, its per-tick and tick-count terms at the running tick rate, and each accuracy term already resolved (the field when it is 0 or more, else the accuracy class preset). The row is 16 long and is one of the two rows the behaviour keeps, so a re-send allocates nothing.
 
 ## When the rows are re-sent
 

@@ -44,9 +44,6 @@ var _shown_stale: bool = false
 var _settled: GSWeaponContext = null
 
 
-const _Rows := preload("gs_weapon_hitscan_native_rows.gd")
-const _Renew := preload("gs_weapon_hitscan_renew.gd")
-
 # One native twin per behaviour, with the numbers it was last given and what they were made from: the ballistics
 # (object and accuracy_revision), the definition's tick fields, the class and the running rate for the tuning row; the
 # rules (object and revision), the crosshair setting and the rate for the frame. Any change re-sends that row.
@@ -69,7 +66,7 @@ var _gate_def_rev: int = -1
 var _gate_class_gen: int = -1
 var _class_gen: int = 0
 var _native_row := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
-var _plain := -1  # 1 stock script, 0 subclass, -1 unknown (see _plain_hitscan)
+var _plain := -1
 
 
 func _ballistics() -> GSWeaponBallistics:
@@ -82,40 +79,9 @@ func _tick(ctx: GSWeaponContext) -> void:
 	GSSimWeaponUse.stock_tick(self, ctx)
 
 
-## Whether the native twin can run this context tick, its rows brought up to date first: GameSpice Sim loaded, and the
-## tuning and frame rows accepted. When each row is re-sent: docs/native-tick.md#when-the-rows-are-re-sent.
-func _native_ready(b: GSWeaponBallistics, rules_object: GSWeaponSpreadRules, cone: bool) -> bool:
-	return _native_use != null and bool(_native_use.ready_hitscan(self, b))  # perf-lint: allow dynamic_call optional native class, one call
-
-
-## This context as the native posture row, written into the one row the behaviour keeps.
-func _native_posture(ctx: GSWeaponContext) -> PackedFloat64Array:
-	return _Rows.posture_into(ctx, _native_row)
-
-
 ## A crosshair gets the cone the last tick computed, so it cannot disagree with the shot.
 func spread_now() -> float:
-	if _loan != null: _recall()
-	if _shown_stale:
-		var b := _ballistics()
-		if b != null:
-			_refresh_shown(b)
-	return _shown if _shown >= 0.0 else float(state.get(_NOW, 0.0))
-
-
-## The cone the skipped rest ticks would have computed: the settled posture over today's state, rules and tuning.
-# native-twin: GSSimWeaponUse.shown_hitscan
-func _refresh_shown(b: GSWeaponBallistics) -> void:
-	_shown_stale = false
-	if _native_use != null:
-		_shown = _native_use.shown_hitscan(self, b, _native_posture(_settled_ctx()), _shown)  # perf-lint: allow dynamic_call optional native class, one call per tick
-
-
-## A carrier that stands still on the ground, unhurt and not aiming: what [member GSWeaponArsenal.idle_still] stands for.
-func _settled_ctx() -> GSWeaponContext:
-	if _settled == null:
-		_settled = GSWeaponContext.new()
-	return _settled
+	return GSSimWeaponUse.stock_spread(self)
 
 
 ## Nothing to recover (no bloom shedding, no motion settling, no spread factor moving) and a settled carrier: the
@@ -151,26 +117,21 @@ func idle_row(row: PackedFloat64Array, rest: bool) -> int:
 
 ## [method idle_row] with the arsenal's rules, crosshair and rate handed in. When all the native rows were made from is
 ## provably unchanged (def, ballistics and rules at the same revision, tick fields, class key, crosshair, rate),
-## [method _native_ready] would send nothing. The native call also handles invalidation.
+## nothing needs sending. The native call also handles invalidation.
 func idle_row_framed(row: PackedFloat64Array, rest: bool, rules: GSWeaponSpreadRules, crosshair: bool, rate: int) -> int:
 	return GSSimWeaponUse.stock_idle(self, row, rest)
 
 
-## Every member back to its initial value, stock script only (API 56, [method GSWeaponBehaviour.renew]; see [code]gs_weapon_hitscan_renew.gd[/code]).
-func _renew() -> bool:
-	return _Renew.renew(self)
-
-
 ## Whether this behaviour is the stock hitscan itself, not a subclass: only then is [method tick] the one gated above.
 func _plain_hitscan() -> bool:
-	return _plain == 1 if _plain >= 0 else _Renew.plain(self)
+	return (get_script() as Script).resource_path.get_file() == "gs_weapon_hitscan.gd"
 
 
 ## The native rows hold for the arsenal's [param rules], [param cone] and [param rate] (the idle gate's test without its
 ## idle check): same def, ballistics and revision, tick fields, class key, rules and revision, crosshair and rate, so
-## [method _native_ready] would send nothing.
+## nothing needs sending.
 func _tick_gate_holds(rules: GSWeaponSpreadRules, cone: bool, rate: int) -> bool:
-	# _gate_ok holds the per-field agreements from _native_ready; a write to any of those fields moves
+	# _gate_ok holds the per-field agreements gs-sim sealed; a write to any of those fields moves
 	# def._gate_revision, the ballistics' accuracy_revision or _class_gen, so these few compares say the same.
 	if not _gate_ok or def != _native_def or rate != _native_rate:
 		return false
@@ -181,43 +142,12 @@ func _tick_gate_holds(rules: GSWeaponSpreadRules, cone: bool, rate: int) -> bool
 	return rules == null or rules.revision[0] == _native_rules_rev
 
 
-## The twin [method idle_row_framed] would call straight away (the gate holding), else null.
-## A subclass may override the tick, so only the stock hitscan joins a batch.
-func idle_native(rules: GSWeaponSpreadRules, crosshair: bool, rate: int) -> Object:
-	if idle_gate == 0 or not _tick_gate_holds(rules, crosshair and rules != null, rate):
-		return null
-	return _native if _plain_hitscan() else null
-
-
 func idle_native_took(shown: float) -> void:
 	if shown == -2.0:
 		_shown_stale = true
 		return
 	_shown_stale = false
 	_shown = shown
-
-
-## Needs a context while enabled spread rules follow the carrier, a crosshair follows an idle player
-## ([member GSWeaponArsenal.crosshair_cone]) or the cone settles, unless the arsenal has an
-## [member GSWeaponArsenal.idle_posture] to stand in for it.
-func tick_needs_context() -> bool:
-	# A provided posture answers every want below, so a server (which sets one) skips the arsenal reads.
-	if _posture_provided():
-		return super.tick_needs_context()
-	var wants := float(state.get(_MOTION, 0.0)) > 0.0
-	if not wants:
-		var rules_object := _rules_object()
-		wants = rules_object != null and (rules_object.enabled or bool(arsenal.get(&"crosshair_cone")))
-	return wants or super.tick_needs_context()
-
-
-## With a posture provided every want of [method tick_needs_context] is answered, so this skips straight to the base.
-func tick_needs_context_posed() -> bool:
-	return super.tick_needs_context()
-
-
-func _posture_provided() -> bool:
-	return arsenal != null and (arsenal.get(&"idle_posture") as Callable).is_valid()
 
 
 ## The accuracy class of this weapon (see [GSWeaponAccuracyClass]).
@@ -251,10 +181,6 @@ func _class_ticks_of(b: GSWeaponBallistics, own: int, key: String) -> int:
 	if rate <= 0:
 		rate = def.authored_tick_rate if def != null and def.authored_tick_rate > 0 else 64
 	return roundi(GSWeaponAccuracyClass.preset(_class_of(b), key) * float(rate))
-
-
-func _rules_object() -> GSWeaponSpreadRules:
-	return arsenal.get(&"spread_rules") as GSWeaponSpreadRules if arsenal != null else null
 
 
 ## The weapon's own recoil multiplier for this posture (aim, crouch, moving or airborne).
