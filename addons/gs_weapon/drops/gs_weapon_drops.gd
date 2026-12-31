@@ -60,53 +60,6 @@ func has_drop(drop_id: int) -> bool:
 	return _entries.has(drop_id)
 
 
-## Client side: the authority's drop [param drop_id] came to rest at [param at].
-func mirror_settled(drop_id: int, at: Transform3D) -> void:
-	if not _entries.has(drop_id):
-		return
-	var e: Dictionary = _entries[drop_id]
-	var body: RigidBody3D = e["body"]
-	body.freeze = true
-	body.global_transform = at
-	e["rest"] = true
-	if _rows != null: _rows.rested(drop_id)
-	_revision += 1
-
-
-## Client side: the authority's drop [param drop_id] was pushed; wake it and simulate on from there.
-func mirror_pushed(drop_id: int, at: Transform3D, velocity: Vector3, spin: Vector3) -> void:
-	if not _entries.has(drop_id):
-		return
-	var e: Dictionary = _entries[drop_id]
-	var body: RigidBody3D = e["body"]
-	body.freeze = false
-	body.global_transform = at
-	body.linear_velocity = velocity
-	body.angular_velocity = spin
-	e["rest"] = false
-	e["origin"] = at.origin
-	e["last"] = at.origin
-	if _rows != null: _rows.pushed(drop_id, at.origin)
-	_revision += 1
-
-
-## The state, pose and rest flag of a drop, for re-announcing it: {state, at, velocity, rest}, or empty.
-func pose_of(drop_id: int) -> Dictionary:
-	if not _entries.has(drop_id):
-		return {}
-	var e: Dictionary = _entries[drop_id]
-	var body: RigidBody3D = e["body"]
-	return {"state": e["state"], "at": body.global_transform, "velocity": body.linear_velocity, "rest": bool(e.get("rest", false))}
-
-
-## Client side: ammunition left on a dropped weapon changed.
-func mirror_ammo(drop_id: int, state: Dictionary) -> void:
-	if _entries.has(drop_id):
-		_entries[drop_id]["state"] = state
-		_revision += 1
-		_contents_revision += 1
-
-
 ## Takes [param drop_id] off the map and tells everyone ([signal removed] with taker 0). False when it is not there.
 func remove(drop_id: int) -> bool:
 	if not _entries.has(drop_id):
@@ -201,33 +154,6 @@ func _refused() -> bool:
 ## [member GSWeaponDropRules.refall_max] times is put down on the floor under it instead. Returns how many it woke.
 func check_support() -> int:
 	return GSSimWeaponTicks.check_support(self)
-
-
-## Everything lying, for a joiner: [code]{id, state, at, rest}[/code] each.
-func snapshot() -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	_sync_times()
-	for id: int in _entries:
-		var e: Dictionary = _entries[id]
-		out.append({"id": id, "state": e["state"], "at": (e["body"] as Node3D).global_transform, "rest": e["rest"], "team": e["team"], "life": maxf(float(e["life"]) - float(e["age"]), 0.0) if float(e["life"]) > 0.0 else 0.0})
-	return out
-
-
-## Client side: the authority dropped a weapon.
-func mirror_drop(drop_id: int, state: Dictionary, at: Transform3D, velocity: Vector3, life: float = 0.0, rest: bool = false, team: int = 0) -> void:
-	if _entries.has(drop_id):
-		# Seen already: this is the authority re-announcing it after a push or an ammunition change.
-		mirror_ammo(drop_id, state)
-		if not rest:
-			mirror_pushed(drop_id, at, velocity, Vector3.ZERO)
-		return
-	_make(drop_id, state, at, velocity, 0, life, 0.0, team)
-	if rest:
-		mirror_settled(drop_id, at)
-
-
-func mirror_removed(drop_id: int) -> void:
-	_remove(drop_id, -1, false)
 
 
 func describe() -> Dictionary:
