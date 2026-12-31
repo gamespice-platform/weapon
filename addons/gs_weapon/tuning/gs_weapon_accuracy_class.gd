@@ -63,24 +63,9 @@ const WORDS := [
 ## The class of a weapon: [param explicit] when set (an unknown name, such as "none", is the neutral row),
 ## else its tags, else words in its id, else "".
 static func resolve(explicit: String, tags: Array, id: StringName) -> String:
-	if explicit != "":
-		return explicit if PRESETS.has(explicit) else ""
-	for tag: Variant in tags:
-		var key := StringName(str(tag))
-		if TAGS.has(key):
-			return String(TAGS[key])
-	var text := String(id).to_lower()
-	for pair: Array in WORDS:
-		if text.contains(String(pair[0])):
-			return String(pair[1])
-	return ""
+	return GSSimWeaponUse.accuracy_class(explicit, tags, id)
 
 
 ## The preset [param key] for [param klass] (the neutral row for an unknown class).
 static func preset(klass: String, key: String) -> float:
-	# Every spread read lands here: look the neutral row up only when it is needed.
-	var row: Variant = PRESETS.get(klass)
-	var value: Variant = (row as Dictionary).get(key) if row != null else null
-	if value == null:
-		value = (PRESETS[""] as Dictionary).get(key, 0.0)
-	return float(value)
+	return GSSimWeaponUse.accuracy_preset(klass, key)
