@@ -143,6 +143,10 @@ const _SPECS := [
 ]
 
 
+var _rules_type: Script = GSWeaponDropRules
+var _specs: Array = _SPECS
+
+
 ## A copy of these rules with [param source]'s drop_* properties laid over them; [param source] is
 ## a player class def (duck-typed, so this addon needs no dependency on it) or null.
 func resolve(source: Object) -> GSWeaponDropRules:

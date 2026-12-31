@@ -27,22 +27,6 @@ var _kept: Dictionary = {}
 var behaviours_reused: int = 0
 
 
-## A behaviour for [param id]: a kept one when [member reuse_behaviours] is on and its script is still the one the
-## catalogue names, else a new one from [method GSWeaponCatalogue.instantiate].
-func _behaviour_for(id: StringName) -> GSResult:
-	if reuse_behaviours and _kept.has(id):
-		var kept: GSWeaponBehaviour = _kept[id]
-		_kept.erase(id)
-		var def := catalogue.get_def(id)
-		if def != null:
-			var script := catalogue._script_for(def)
-			if script.ok and script.value == kept.get_script():
-				kept.setup(def, self)
-				behaviours_reused += 1
-				return GSResult.success(kept)
-	return catalogue.instantiate(id, self)
-
-
 func _keep_behaviours() -> void:
 	# A renewed behaviour forgets its loan, and with it the held ticks gs-sim counted.
 	idle_recall()
@@ -85,52 +69,17 @@ func enforce_limit() -> Array[StringName]:
 ## Returns `{id, magazine, reserve}` plus `fit` and `fm` when set; empty when nothing may be dropped.
 ## [param keep_slots] (a permanent melee weapon) are never dropped; the reserve goes only when no other weapon shares its pool.
 func drop_current(keep_slots: Array[int] = []) -> Dictionary:
-	return drop_from_slot(_current, keep_slots)
+	return GSSimArsenalTurn.drop_current(self, keep_slots)
 
 
 ## [method drop_current] for the weapon at the front of [param slot_number], held or not.
 func drop_from_slot(slot_number: int, keep_slots: Array[int] = []) -> Dictionary:
-	var held: GSWeaponSlot = _slots.get(slot_number, null)
-	if held == null or keep_slots.has(slot_number) or disabled:
-		return {}
-	var state := {"id": held.id(), "magazine": held.magazine, "reserve": 0}
-	if held.fitting != null and not held.fitting.is_empty():
-		state["fit"] = held.fitting.to_dictionary()
-	if held.fire_mode_index != 0:
-		state["fm"] = held.fire_mode_index
-	if slot_number == _current:
-		_cancel_transient()
-	if _shelf_of(slot_number).is_empty():
-		var _taken := take(slot_number)
-	else:
-		_slots[slot_number] = _shelf_of(slot_number).pop_front()
-		if _shelf_of(slot_number).is_empty():
-			_shelf.erase(slot_number)
-		if slot_number == _current:
-			var to := current()
-			_switch_to = slot_number
-			_holstering = false
-			_switch_done_tick = -1
-			if to != null:
-				switched.emit(slot_number, slot_number)
-		carried_changed.emit()
-	var pool := held.def.ammo_type
-	if pool != &"" and not held.def.infinite_reserve:
-		var shared := false
-		for s: int in _slots:
-			for w in weapons_in(s):
-				if w.def.ammo_type == pool:
-					shared = true
-		if not shared:
-			state["reserve"] = _ammo.take(pool, _ammo.count(pool))
-			ammo_changed.emit(pool, _ammo.count(pool))
-	return state
+	return GSSimArsenalTurn.drop_slot(self, slot_number, keep_slots)
 
 
 ## Brings [param slot] into hand at once, with no holster or deploy delay: a pickup that replaced the weapon in hand puts the new one there, not the next slot's.
 func bring_to_hand(slot: int) -> void:
-	if _slots.has(slot):
-		_force_select(slot)
+	GSSimArsenalTurn.bring_to_hand(self, slot)
 
 
 ## Lowers whatever is in hand at once and leaves the hand empty (slot 0), with no holster delay: a thrower whose
@@ -146,22 +95,7 @@ func empty_hand() -> bool:
 ## Puts the ammunition, attachments and fire mode of a [method drop_current] state back on the weapon
 ## [param state] names, which must already be carried (given with `full = false`).
 func apply_dropped(state: Dictionary) -> void:
-	var def := catalogue.get_def(StringName(state.get("id", &"")))
-	if def == null:
-		return
-	var fit_state: Variant = state.get("fit", null)
-	if fit_state is Dictionary and attachments != null:
-		var parsed := GSWeaponFitting.from_dictionary(fit_state as Dictionary)
-		if parsed.ok:
-			var _fitted: Variant = call("fit", def.slot, parsed.value)
-	for w in weapons_in(def.slot):
-		if w.id() == def.id:
-			w.magazine = clampi(int(state.get("magazine", 0)), 0, maxi(w.def.magazine, 0))
-			if state.has("fm"):
-				w.fire_mode_index = clampi(int(state["fm"]), 0, maxi(w.def.allowed_fire_modes().size() - 1, 0))
-	if def.ammo_type != &"" and int(state.get("reserve", 0)) > 0:
-		var _added := add_ammo(def.ammo_type, int(state["reserve"]))
-	carried_changed.emit()
+	GSSimArsenalTurn.apply_dropped(self, state)
 
 
 ## Brings the next weapon of the current slot into hand (pressing the slot key again). False when

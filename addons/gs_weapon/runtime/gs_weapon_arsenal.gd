@@ -20,6 +20,9 @@ extends "gs_weapon_arsenal_lanes.gd"
 ## behaviour; it does not touch this.
 
 
+var _slot_type: Script = GSWeaponSlot
+var _result_type: Script = GSResult
+var _fitting_type: Script = GSWeaponFitting
 var _clock_config: Script = preload("gs_weapon_arsenal_state.gd")
 const _LaneConfig := preload("gs_weapon_arsenal_lanes.gd")
 const _Epoch := preload("res://addons/gs_weapon/core/gs_weapon_tuning_epoch.gd")
@@ -69,64 +72,7 @@ func ammo_of(weapon_id: StringName) -> StringName:
 ## Gives the carrier a weapon, in the slot its definition names. [param full] fills the magazine and
 ## tops the reserve pool up to [member GSWeaponDef.reserve]; a pickup off the floor usually wants it false.
 func give(id: StringName, full: bool = true) -> GSResult:
-	if not _ready_for_use:
-		return GSResult.fail(GSError.CODE_STATE, "setup() has not been called.")
-
-	var made := _behaviour_for(id)
-	if not made.ok:
-		return made
-
-	var def := catalogue.get_def(id)
-
-	if def.slot > max_slots:
-		return GSResult.fail(
-			GSError.CODE_INVALID,
-			"%s wants slot %d but this arsenal has %d." % [
-				String(id), def.slot, max_slots
-			],
-			String(id)
-		)
-
-	var slot := GSWeaponSlot.make(def, made.value)
-	slot.revision_box = _revision_box
-	slot.magazine = def.magazine if full else 0
-
-	var held: GSWeaponSlot = _slots.get(def.slot, null)
-	var stow := held != null and held.id() != id and weapons_in(def.slot).size() < slot_capacity() \
-		and not _shelf_has(def.slot, id)
-	var gone := held if (held != null and not stow) else null
-	if carry != null and carry.enabled:
-		var after: float = carried_weight() + carry.weight_of(def) - (carry.weight_of(gone.def) if gone != null else 0.0)
-		if after > capacity() and carry.weight_of(def) > carry.weight_of(gone.def if gone != null else null):
-			return GSResult.fail(
-				GSError.CODE_QUOTA,
-				"Too heavy: %s weighs %.1f and you carry %.1f of %.1f." % [
-					def.display_name if def.display_name != "" else String(id),
-					carry.weight_of(def), carried_weight(), capacity()
-				],
-				String(id)
-			)
-
-	if stow:
-		_shelf_of(def.slot).append(held)
-	elif held != null:
-		_shelf_drop(def.slot, id)
-	_slots[def.slot] = slot
-
-	if def.ammo_type != &"":
-		if _ammo.cap(def.ammo_type) <= 0 and def.reserve_cap() > 0:
-			_ammo.set_cap(def.ammo_type, def.reserve_cap())
-		if full and def.reserve > 0:
-			var added := _ammo.add(def.ammo_type, def.reserve)
-			if added > 0:
-				ammo_changed.emit(def.ammo_type, _ammo.count(def.ammo_type))
-
-	carried_changed.emit()
-
-	if _current == 0:
-		_force_select(def.slot)
-
-	return GSResult.success(slot)
+	return GSSimArsenalTurn.give(self, id, full)
 
 
 ## Puts [param slot] in the hand at once, for a hand-out (spawn loadout). Unlike [method select] it works

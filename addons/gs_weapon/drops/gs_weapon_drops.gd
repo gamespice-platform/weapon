@@ -47,6 +47,7 @@ var _next_id: int = 1
 var _order: int = 0
 var _scan_left: float = 0.0
 var _support_left: float = 0.0
+var _log_type: Script = GSLog
 var _fitting_type: Script = GSWeaponFitting
 var _ticks: Object = _Native.make(&"GSSimWeaponTicks", &"drops", 330)
 
@@ -119,57 +120,19 @@ func remove(drop_id: int) -> bool:
 ## [param source] is a player class def or null.
 func throw(arsenal: Object, origin: Vector3, aim: Vector3, owner_id: int, source: Object = null,
 		inherit: Vector3 = Vector3.ZERO) -> int:
-	var r := rules.resolve(source)
-	if not is_authority or not r.enabled or not r.key_enabled:
-		return 0
-	var state: Dictionary = arsenal.call(&"drop_current", keep_slots)
-	if state.is_empty():
-		return 0
-	var dir := aim.normalized() if aim.length() > 0.001 else Vector3.FORWARD
-	var velocity := inherit + dir * r.throw_force + Vector3.UP * r.throw_up
-	var id := spawn(state, origin + dir * REACH, velocity, owner_id, r)
-	if r.swap:
-		var _took := _take_near(arsenal, origin, owner_id, rules.resolve(source))
-	return id
+	return GSSimWeaponTicks.throw_drop(self, arsenal, origin, aim, owner_id, source, inherit)
 
 
 ## Drops [param state] where a player died (no throw, a small tumble).
 func drop_dead(arsenal: Object, origin: Vector3, velocity: Vector3, owner_id: int, source: Object = null) -> int:
-	var r := rules.resolve(source)
-	if not is_authority or not r.enabled or not r.on_death:
-		return 0
-	var state: Dictionary = arsenal.call(&"drop_current", keep_slots)
-	if state.is_empty():
-		return 0
-	return spawn(state, origin, velocity, owner_id, r)
+	return GSSimWeaponTicks.drop_dead(self, arsenal, origin, velocity, owner_id, source)
 
 
 ## Puts a weapon in the world. [param r] is the rules in force (class overrides applied).
 ## [param face] points the barrel; zero faces it along [param velocity].
 func spawn(state: Dictionary, origin: Vector3, velocity: Vector3, owner_id: int, r: GSWeaponDropRules = null,
 		face: Vector3 = Vector3.ZERO) -> int:
-	r = r if r != null else rules
-	var id := _next_id
-	_next_id += 1
-	var facing := velocity.normalized() if velocity.length() > 0.1 else Vector3.FORWARD
-	if face.length() > 0.001:
-		facing = face.normalized()
-	if r.lie_flat:
-		# Its long axis starts horizontal, rolled onto its side, so a throw straight up lands flat, not on end.
-		facing = Vector3(facing.x, 0.0, facing.z)
-		facing = facing.normalized() if facing.length() > 0.05 else Vector3.FORWARD
-	# A drop thrown straight up is colinear with the default up vector and warns.
-	var up := Vector3.FORWARD if absf(facing.dot(Vector3.UP)) > 0.999 else Vector3.UP
-	var basis := Basis.looking_at(facing, up)
-	if r.lie_flat:
-		basis = basis.rotated(facing, deg_to_rad(90.0 + rng.randf_range(-25.0, 25.0)))
-	var at := Transform3D(basis, origin)
-	_make(id, state, at, velocity, owner_id, r.lifetime, r.pickup_delay, _team(owner_id))
-	dropped.emit(id, state, at, velocity, owner_id)
-	# A burst of deaths is held to the cap at once; lifetime waits for the scan.
-	_enforce_cap(r.max_count, id)
-	_enforce_active(id)
-	return id
+	return GSSimWeaponTicks.spawn_drop(self, state, origin, velocity, owner_id, r, face)
 
 
 ## The weapon within reach whose slot [param arsenal] has empty goes into it. Returns the drop id, or 0.
@@ -208,11 +171,7 @@ func drop_team(drop_id: int) -> int:
 func _put_out(state: Dictionary, lay: Vector3, taker_at: Vector3, aim: Vector3, taker_id: int, r: GSWeaponDropRules) -> void: # perf-lint: allow untyped_array a drop's state is spawn()'s own shape
 	r = r if r != null else rules
 	if not taker_at.is_finite():
-		var _lain := spawn(state, lay, Vector3.UP * 1.5, taker_id, r)
-		return
-	var dir := aim.normalized() if aim.length() > 0.001 else Vector3.ZERO
-	var moving: Vector3 = velocity_of.call(taker_id) if velocity_of.is_valid() else Vector3.ZERO # perf-lint: allow dynamic_call once per use-key swap
-	var _back := spawn(state, taker_at + Vector3.DOWN * r.swap_drop_below, moving + dir * r.swap_toss, taker_id, r, dir)
+	GSSimWeaponTicks.put_out(self, state, lay, taker_at, aim, taker_id, r)
 
 
 ## Removes every drop (a new round); each says it is gone.
@@ -276,40 +235,7 @@ func describe() -> Dictionary:
 
 
 func _make(id: int, state: Dictionary, at: Transform3D, velocity: Vector3, owner_id: int, life: float, delay: float, team: int = 0) -> void:
-	var weapon := StringName(state["id"])
-	var body: RigidBody3D = null
-	var size := DEFAULT_SIZE
-	var parked: Array = _parked.get(weapon, [])
-	while not parked.is_empty() and body == null:
-		var spare: Array = parked.pop_back()
-		if spare[0].get_meta(&"draws", false) != draws:
-			(spare[0] as Node).free()
-			continue
-		body = spare[0]
-		size = spare[1]
-	if body != null:
-		_configure(body)
-		add_child(body)
-		body.global_transform = at
-		body.freeze = false
-		body.sleeping = false
-	else:
-		var built := _build(weapon, at)
-		body = built[0]
-		size = built[1]
-	body.name = "Drop%d" % id
-	body.continuous_cd = rules.ccd_speed <= 0.0 or velocity.length() >= rules.ccd_speed
-	body.linear_velocity = velocity
-	body.angular_velocity = Vector3(rng.randf_range(-2.0, 2.0), rng.randf_range(-1.0, 1.0), rng.randf_range(-2.0, 2.0)) if is_authority else Vector3.ZERO
-	_order += 1
-	_entries[id] = {"body": body, "state": state, "age": 0.0, "life": life, "delay": delay,
-		"still": 0.0, "rest": false, "size": size, "owner": owner_id, "order": _order, "team": team, "touched": _clock,
-		"origin": at.origin, "last": at.origin}
-	if _rays != null: _rays.add(id, body, _centre(body), _half_extents(body))
-	if _rows != null: _add_row(_rows, id)
-	_revision += 1
-	_contents_revision += 1
-	GSLog.debug(CHANNEL, "weapon dropped", {"id": id, "weapon": String(state.get("id", &""))})
+	GSSimWeaponTicks.make_drop(self, id, state, at, velocity, owner_id, life, delay, team)
 
 
 func _exit_tree() -> void:
