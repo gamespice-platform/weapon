@@ -27,18 +27,7 @@ var rules: GSGrenadeRules = null
 
 ## [param def] supplies the kind and flags; a spawn from GSWeaponThrown carries the fuse left after cooking.
 static func from_spawn(s: GSWeaponSpawn, def: GSWeaponDef, p_rules: GSGrenadeRules = null) -> GSGrenade:
-	var g := GSGrenade.new()
-	g.spawn = s
-	g.rules = p_rules if p_rules != null else GSGrenadeRules.new()
-	g.kind = StringName(def.params.get(&"kind", FRAG))
-	g.explode_on_impact = bool(def.params.get(&"explode_on_impact", false))
-	g.sticks = bool(def.params.get(&"sticks", false))
-	g.position = s.origin
-	g.velocity = s.velocity
-	g.fuse = s.fuse_ticks
-	g.owner_entity = s.owner_entity
-	g.gravity = 9.8 * s.gravity_scale
-	return g
+	return GSSimGrenade.from_spawn(GSGrenade, s, def, p_rules if p_rules != null else GSGrenadeRules.new())
 
 
 ## True once it went off. [param trace] is `(from, to) -> {}` for clear air or `{position, normal}` for a hit.

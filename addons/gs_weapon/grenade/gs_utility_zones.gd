@@ -62,34 +62,14 @@ static func los_from_ray(blocked: Callable) -> Callable:
 
 ## Resolves a utility grenade that went off at its position; returns the blast's events for the host to use further.
 func detonate(g: GSGrenade, def: GSWeaponDef) -> Array[Dictionary]:
-	var out := GSGrenadeBlast.detonate(g, def, victims.call() if victims.is_valid() else [], los if los.is_valid() else _open)
-	var at := g.position
-	for ev in out:
-		match String(ev["event"]):
-			"blind":
-				var left := ledger.blind(int(ev["victim"]), float(ev["seconds"]), float(ev["strength"]))
-				_emit(Fx.BLIND, at, 0.0, left, int(ev["victim"]), ledger.strength(int(ev["victim"])))
-			"smoke":
-				_smokes.append({"left": float(ev["seconds"])})
-				_emit(Fx.SMOKE, at, float(ev["radius"]), float(ev["seconds"]), 0)
-			"fire":
-				_fires.append({
-					"position": at, "radius": float(ev["radius"]), "left": float(ev["seconds"]),
-					"dps": float(ev["dps"]), "owner": int(ev["owner"]), "pulse": 0.0,
-				})
-				_emit(Fx.FIRE, at, float(ev["radius"]), float(ev["seconds"]), 0)
-			"damage":
-				if apply_blast_damage and damage.is_valid():
-					damage.call(g.owner_entity, int(ev["victim"]), float(ev["damage"]), ev["type"], def.id)
-	return out
+	return GSSimGrenade.detonate(self, g, def)
 
 
 ## Once per game tick, server side.
-# native-twin: GSSimGrenade.zones
+# native-twin: GSSimGrenade.utility_tick
 func tick(delta: float) -> void:
-	ledger.tick(delta)
-	if _native != null and not (_smokes.is_empty() and _fires.is_empty()):
-		_native.zones(self, delta, FIRE_PULSE, FIRE_HEIGHT, FIRE_TYPE)  # perf-lint: allow dynamic_call optional native class, one call per tick
+	if _native != null:
+		_native.utility_tick(self, delta)
 
 
 func active_fires() -> int:
@@ -108,10 +88,6 @@ func clear() -> void:
 
 func describe() -> Dictionary:
 	return {"fires": _fires.size(), "smokes": _smokes.size(), "blinded": ledger.count()}
-
-
-func _open(_from: Vector3, _to: Vector3) -> bool:
-	return true
 
 
 func _emit(fx: int, at: Vector3, radius: float, seconds: float, victim_id: int, strength: float = 1.0) -> void:

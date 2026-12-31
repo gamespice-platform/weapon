@@ -25,11 +25,10 @@ func blind(victim: int, seconds: float, strength: float = 1.0) -> float:
 
 
 ## Once per host tick; forgets whoever has come back.
-# native-twin: GSSimGrenade.see_again
+# native-twin: GSSimGrenade.blind_tick
 func tick(delta: float) -> void:
-	_now += delta
-	if _native != null and not _ends.is_empty():
-		_native.see_again(_ends, _strengths, _now)  # perf-lint: allow dynamic_call optional native class, one call per tick
+	if _native != null:
+		_native.blind_tick(self, delta)
 
 
 ## How hard [param victim] is blinded: the strongest flash of this stretch, 0 once it has ended. Never lowered by a weaker flash.
