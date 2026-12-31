@@ -66,16 +66,16 @@ func _ready() -> void:
 
 ## Connect to a [GSWeaponBullets]. Each bullet draws at its own gun's `tracer_width` and `tracer_length`.
 func follow(bullets: GSWeaponBullets) -> void:
-	bullets.tracer.connect(add.bind(bullets))  # perf-lint: allow dynamic_call wired once, not per frame
+	if _native == null or get_script().resource_path != "res://addons/gs_weapon/runtime/gs_weapon_tracers.gd":
+		bullets.tracer.connect(add.bind(bullets))
+		return
+	bullets.tracer.connect(Callable(_native, &"segment").bind(self, bullets))
 
 
 ## One tracer segment from [param from] to [param to]. [param bullets], when given, is where bullet [param id] flies.
 func add(id: int, from: Vector3, to: Vector3, bullets: GSWeaponBullets = null) -> void:
-	var tuning := bullets.tuning_of(id) if bullets != null else null
-	if tuning != null:
-		add_sized(from, to, tuning.tracer_width, tuning.tracer_length)
-	else:
-		add_sized(from, to, 0.0, 0.0)
+	if _native != null:
+		_native.segment(id, from, to, self, bullets)
 
 
 ## One tracer segment [param wide] metres across with a streak of [param long] metres; 0 = [member width] and
