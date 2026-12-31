@@ -1,19 +1,9 @@
 extends "gs_weapon_drops_bodies.gd"
 
 ## The times of [GSWeaponDrops]: how old each lying weapon is, how long it has lain still and when it may be taken.
-## GameSpice Sim's [code]GSSimDropClock[/code] holds them and walks the drops; the script acts on what it names. Bodies, rest flags and states are always true in [member _entries]; read a time through the methods here.
+## GameSpice Sim's [code]GSSimDropClock[/code] holds them and walks the drops; the native drop tick acts on what it names. Bodies, rest flags and states are always true in [member _entries]; read a time through the methods here.
 
 const _Native := preload("../core/gs_weapon_native.gd")
-## What [code]GSSimDropClock.tick[/code] asks the script to do with a drop.
-const _ACT_RESCUE := 1
-const _ACT_SETTLE := 2
-const _ACT_GROUND := 3
-const _ACT_LAND := 4
-const _ACT_LOST := 5
-## What [code]GSSimDropClock.ground[/code] says about a drop (0: it lies well).
-const _PUT_FLOORLESS := 1
-const _PUT_MOVE := 2
-
 ## Seconds this layer has been ticked; stamps `touched`.
 var _clock: float = 0.0
 ## The native rows; null only without the library, which is reported once, and then the drops fall but never settle or expire.

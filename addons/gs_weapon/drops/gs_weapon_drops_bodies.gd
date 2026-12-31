@@ -26,75 +26,6 @@ var _revision_frame: int = -1
 ## Bumped only when a drop is added or removed or its state (weapon, ammunition) changes, never on a move (see
 ## [method GSWeaponDrops.contents_revision]).
 var _contents_revision: int = 0
-## The floor ray, reused (a moving drop asks every tick); its exclusion list is emptied per ask.
-var _floor_q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
-var _floor_skip: Array[RID] = []
-## What [method _floor_hit] returns for no floor: shared and read-only.
-const _NO_FLOOR := {}
-
-
-## The first floor (an upward face of a static body) the ray [param from]->[param to] passes down through, as [code]{position,
-## normal}[/code] with the normal towards [param from]; empty for none. Back faces count (a trimesh wound the other way is still a
-## floor; front-faces-only rays missed every tunnel). Walls, ceilings and moving bodies are passed through.
-func _floor_hit(from: Vector3, to: Vector3) -> Dictionary:
-	var q := _floor_q
-	q.from = from
-	q.to = to
-	q.collision_mask = collision_mask
-	q.hit_back_faces = true
-	if not _floor_skip.is_empty():
-		_floor_skip.clear()
-		q.exclude = _floor_skip
-	var dir := (to - from).normalized()
-	var space := get_world_3d().direct_space_state
-	for _i in 6:
-		var hit := space.intersect_ray(q)
-		if hit.is_empty():
-			return _NO_FLOOR
-		var n: Vector3 = hit["normal"]
-		if n.dot(dir) > 0.0:
-			n = -n
-		var other: Object = hit["collider"]
-		if other is CharacterBody3D or other is RigidBody3D or other is AnimatableBody3D:
-			_floor_skip.append(hit["rid"])
-			q.exclude = _floor_skip
-			continue
-		if n.y < 0.3:
-			q.from = (hit["position"] as Vector3) + dir * 0.002
-			if (to - q.from).dot(dir) <= 0.0:
-				return _NO_FLOOR
-			continue
-		return {"position": hit["position"], "normal": n}
-	return _NO_FLOOR
-
-
-## Where [param body], in its current pose, lies [param gap] above [param floor_at] along [param n].
-func _on_floor(body: RigidBody3D, floor_at: Vector3, n: Vector3, gap: float) -> Transform3D:
-	return Transform3D(body.global_basis, floor_at + n * (_support(body, n) + gap) - body.global_basis * _centre(body))
-
-
-## Half the drop's box measured along [param n], in its current pose.
-func _support(body: RigidBody3D, n: Vector3) -> float:
-	var half := _half_extents(body)
-	var b := body.global_basis
-	return absf(b.x.normalized().dot(n)) * half.x + absf(b.y.normalized().dot(n)) * half.y + absf(b.z.normalized().dot(n)) * half.z
-
-
-## [param b] turned the least way that brings the drop's long axis level.
-func _laid_flat(e: Dictionary, b: Basis) -> Basis:
-	var size: Vector3 = e["size"]
-	var axis := 0 if size.x >= size.y and size.x >= size.z else (1 if size.y >= size.z else 2)
-	var long_world := b[axis].normalized()
-	var level := Vector3(long_world.x, 0.0, long_world.z)
-	if level.length() < 0.01:
-		level = Vector3.RIGHT
-	level = level.normalized()
-	var turn := long_world.cross(level)
-	if turn.length() < 0.0001:
-		return b.orthonormalized()
-	return (Basis(turn.normalized(), long_world.signed_angle_to(level, turn.normalized())) * b.orthonormalized())
-
-
 ## The box is fixed once built, so both reads are cached on the body.
 func _half_extents(body: RigidBody3D) -> Vector3:
 	if body.has_meta(&"half_extents"):
@@ -248,21 +179,3 @@ func _bounds(root: Node3D) -> AABB:
 ## teams in order. A reader that packs rows keeps them and refreshes positions via [method positions_of] (API 68).
 func contents_revision() -> int:
 	return _contents_revision
-
-
-## Nudges a drop propped on end or edge (its long axis steeper than about 20 degrees) so it falls over before it sleeps.
-## Returns true when it nudged; gives up after a few tries so a drop wedged in a corner still sleeps.
-func _topple(e: Dictionary, body: RigidBody3D) -> bool:  # perf-lint: allow untyped_array the drop's row is a plain Dictionary
-	if int(e.get("topples", 0)) >= 4:
-		return false
-	var size: Vector3 = e["size"]
-	var axis := 0 if size.x >= size.y and size.x >= size.z else (1 if size.y >= size.z else 2)
-	var long_world: Vector3 = body.global_transform.basis[axis].normalized()
-	if absf(long_world.y) < 0.35:
-		return false
-	e["topples"] = int(e.get("topples", 0)) + 1
-	var away := Vector3(long_world.x, 0.0, long_world.z)
-	away = away.normalized() if away.length() > 0.01 else Vector3.RIGHT
-	body.apply_torque_impulse(Vector3.UP.cross(away) * body.mass * 0.6)
-	body.sleeping = false
-	return true

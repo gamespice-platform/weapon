@@ -16,8 +16,6 @@ const REACH := 0.5
 ## A moving drop this far below where it was dropped or last pushed fell through the world: it goes back on the floor
 ## under that point (frozen there the second time), or, with no floor there, to the point once and is then removed.
 const RESCUE_DEPTH := 40.0
-## What [method _rescue_lost] sees outside the tree: no floor (read only, so it never allocates).
-const NO_HIT := {}
 ## Times one drop is put back on a floor it fell through before it is frozen on that floor.
 const RESCUE_MAX := 3
 ## A resting drop that could move this far straight down has lost what held it (a prop broken or moved, a door
@@ -414,139 +412,11 @@ func _refused() -> bool:
 	return not bad.is_empty()
 
 
-## What the native walk left to the script, in drop order.
-func _act_on(acts: PackedInt64Array) -> void:
-	for i in range(0, acts.size(), 2):
-		var id := acts[i]
-		if not _entries.has(id):
-			continue
-		var e: Dictionary = _entries[id]  # perf-lint: allow untyped_array the drop's row is a plain Dictionary
-		var body: RigidBody3D = e["body"]
-		match acts[i + 1]:
-			_ACT_RESCUE:
-				e["last"] = _rows.last_of(id)
-				var _moved := _rescue(id, e, body)
-			_ACT_SETTLE:
-				if rules.lie_flat and _topple(e, body):
-					_rows.nudged(id)
-				else:
-					_rest(id, e, body)
-			_ACT_GROUND:
-				_rest_grounded(id, e, body)
-			_ACT_LAND:
-				e.erase("ground_in")
-				_ground(id, e, body)
-			_ACT_LOST:
-				_remove(id, 0)
-
-
-## Puts a moving drop back on the floor its centre passed down through since the last tick (the solver tunnels a few in a
-## hundred on a bumpy trimesh under Jolt), or, once [constant RESCUE_DEPTH] below its drop point, on the floor under that point.
-## [code]last[/code] stays above a floor the centre is only slightly into (contact slop). Returns true when it moved or removed it.
-func _rescue(id: int, e: Dictionary, body: RigidBody3D) -> bool:
-	var pos := body.global_position
-	var last: Vector3 = e["last"]
-	if pos.y < (e["origin"] as Vector3).y - RESCUE_DEPTH:
-		return _rescue_lost(id, e, body)
-	if pos.distance_squared_to(last) < 0.000001 or not is_inside_tree():
-		return false
-	var hit := _floor_hit(last, pos)
-	if hit.is_empty():
-		e["last"] = pos
-		return false
-	var n: Vector3 = hit["normal"]
-	var floor_at: Vector3 = hit["position"]
-	if (floor_at - pos).dot(n) <= _support(body, n) + 0.02:
-		return false
-	var count := int(e.get("rescued", 0)) + 1
-	e["rescued"] = count
-	GSLog.debug(CHANNEL, "drop fell through a floor; put back", {"id": id, "times": count})
-	if count > RESCUE_MAX and is_authority:
-		_place(id, e, body, _on_floor(body, floor_at, n, 0.005))
-		_rest(id, e, body)
-	else:
-		_place(id, e, body, _on_floor(body, floor_at, n, 0.15))
-	return true
-
-
-## A drop [constant RESCUE_DEPTH] below its drop point, its tunnel missed: it goes back on the floor straight under the drop
-## point, and the second time it is frozen on it. With no floor there it goes back to the point once and is then
-## removed (it left the world).
-func _rescue_lost(id: int, e: Dictionary, body: RigidBody3D) -> bool:
-	var lost := int(e.get("lost", 0)) + 1
-	e["lost"] = lost
-	var origin: Vector3 = e["origin"]
-	var hit: Dictionary = _floor_hit(origin, origin + Vector3.DOWN * RESCUE_DEPTH) if is_inside_tree() else NO_HIT
-	GSLog.debug(CHANNEL, "drop fell out of the world; put back", {"id": id, "times": lost, "floor": not hit.is_empty()})
-	if hit.is_empty():
-		if is_authority and lost >= 2:
-			_remove(id, 0)
-		else:
-			_place(id, e, body, Transform3D(body.global_basis, origin))
-		return true
-	if lost >= 2 and is_authority:
-		_place(id, e, body, _on_floor(body, hit["position"], hit["normal"], 0.005))
-		_rest(id, e, body)
-	else:
-		_place(id, e, body, _on_floor(body, hit["position"], hit["normal"], 0.15))
-	return true
-
-
 ## Authority: wakes every resting drop whose support is gone or moved, so it falls onto what is there now. [method tick]
 ## runs it twice a second (a game removing level geometry may call it at once); a drop losing its support
 ## [member GSWeaponDropRules.refall_max] times is put down on the floor under it instead. Returns how many it woke.
 func check_support() -> int:
-	# Colliding with nothing, a drop has no support to lose (it rests wherever it was put).
-	if not is_authority or not is_inside_tree() or collision_mask == 0:
-		return 0
-	var woke := 0
-	if _rows == null:
-		return 0
-	for id: int in _rows.unsupported(SUPPORT_GAP):
-		if _entries.has(id) and _fall_again(id):
-			woke += 1
-	return woke
-
-
-## Resting drop [param id] has nothing under it: wakes it, or has it put on the floor once it fell again too often.
-## Returns true when it woke.
-func _fall_again(id: int) -> bool:
-	var e: Dictionary = _entries[id]  # perf-lint: allow untyped_array the drop's row is a plain Dictionary
-	var body: RigidBody3D = e["body"]
-	var times := int(e.get("refalls", 0)) + 1
-	e["refalls"] = times
-	GSLog.debug(CHANNEL, "drop lost what it rested on; falls again", {"id": id, "times": times})  # perf-lint: allow alloc once a fall
-	if rules.refall_max > 0 and times > rules.refall_max:
-		e["ground_in"] = 1
-		if _rows != null: _rows.ground_in(id, 1)
-		return false
-	_wake(id)
-	body.sleeping = false
-	_announce_push(id)
-	return true
-
-
-## The deferred half of [method _rest_grounded]: a rested drop with no floor right under it goes down onto it, and a
-## drop frozen inside the floor (a stair tread, a crate edge) comes up out of it. Finding no floor within
-## [constant RESCUE_DEPTH] it stays put and is marked floorless, so [method check_support] skips it until it is woken.
-func _ground(id: int, e: Dictionary, body: RigidBody3D) -> void:
-	if _rows == null or not is_inside_tree():
-		return
-	var flat := Transform3D(_laid_flat(e, body.global_basis), body.global_position)
-	var put: Array = _rows.ground(body, flat, RESCUE_DEPTH, SUPPORT_GAP)  # perf-lint: allow untyped_array one drop landing: [what, pose, metres]
-	match int(put[0]):
-		_PUT_FLOORLESS:
-			e["floorless"] = true
-			_rows.floorless(id)
-		_PUT_MOVE:
-			_put_down(id, body, put[1], put[2])
-
-
-func _put_down(id: int, body: RigidBody3D, landed: Transform3D, fell: float) -> void:
-	body.global_transform = landed
-	_revision += 1
-	GSLog.debug(CHANNEL, "drop rested in the air or in the floor; put on the surface", {"id": id, "fell": snappedf(fell, 0.01)})  # perf-lint: allow alloc once a landing
-	settled.emit(id, body.global_transform)
+	return GSSimWeaponTicks.check_support(self)
 
 
 ## Everything lying, for a joiner: [code]{id, state, at, rest}[/code] each.
@@ -628,61 +498,12 @@ func _exit_tree() -> void:
 ## One cleanup pass (server): removes every drop past its lifetime, then the [member GSWeaponDropRules.evict] picks until the cap holds.
 ## [method tick] runs it every [member GSWeaponDropRules.scan_interval]; a game may call it too. Returns how many it removed.
 func scan() -> int:
-	if not is_authority:
-		return 0
-	var gone := 0
-	for id: int in _expired():
-		_remove(id, 0)
-		gone += 1
-	return gone + _enforce_cap(rules.max_count)
+	return GSSimWeaponTicks.scan(self)
 
 
 func _enforce_cap(cap: int, keep: int = 0) -> int:
-	var gone := 0
-	while cap > 0 and _entries.size() > cap:
-		var victim := _victim(keep)
-		if victim == 0:
-			break
-		_remove(victim, 0)
-		gone += 1
-	return gone
-
-
-## The drop the cap removes next under [member GSWeaponDropRules.evict], never [param keep]; 0 when there is none.
-func _victim(keep: int) -> int:
-	var ids: Array = _entries.keys()
-	ids.erase(keep)
-	if not _pinned.is_empty():
-		ids = ids.filter(func(i: int) -> bool: return not _pinned.has(i))
-	if ids.is_empty():
-		return 0
-	if rules.evict == GSWeaponDropRules.EVICT_RANDOM:
-		return int(ids[rng.randi() % ids.size()])
-	if rules.evict != GSWeaponDropRules.EVICT_OLDEST:
-		_sync_times()
-	var best := 0
-	var key := INF
-	for id: int in ids:
-		var e: Dictionary = _entries[id]
-		var k := float(e["order"]) if rules.evict == GSWeaponDropRules.EVICT_OLDEST else float(e["touched"]) + float(e["order"]) * 1e-6
-		if k < key:
-			key = k
-			best = id
-	return best
+	return GSSimWeaponTicks.enforce_cap(self, cap, keep)
 
 
 func _remove(id: int, taker_id: int, tell: bool = true) -> void:
-	var e: Dictionary = _entries.get(id, {})
-	if e.is_empty():
-		return
-	_entries.erase(id)
-	if _rays != null: _rays.remove(id)
-	if _rows != null: _rows.remove(id)
-	_pinned.erase(id)
-	_revision += 1
-	_contents_revision += 1
-	var body: RigidBody3D = e["body"]
-	if is_instance_valid(body):
-		_park(body, body.get_meta(&"weapon", &""), e["size"])
-	if tell:
-		removed.emit(id, taker_id)
+	GSSimWeaponTicks.remove_drop(self, id, taker_id, tell)
