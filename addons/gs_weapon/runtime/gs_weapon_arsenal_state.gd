@@ -374,9 +374,12 @@ func ammo() -> GSWeaponAmmo:
 	return _ammo
 
 
+static var _revision_hook: Object = GSNativeHooks.make(&"GSSimArsenalTurn", "weapon changes do not update the loadout")
+
 func _init() -> void:
 	_ammo.revision_box = _revision_box
-	carried_changed.connect(_bump_revision)
+	if _revision_hook != null:
+		carried_changed.connect(Callable(_revision_hook, &"revision_changed").bind(self))
 
 
 ## API 51. A number that moves whenever what this carrier holds may have changed (a weapon given, taken, dropped, cycled
@@ -384,11 +387,6 @@ func _init() -> void:
 ## HUD) rebuilds only on a change. It does not follow the selected slot, cooldowns or reload timers.
 func revision() -> int:
 	return int(_revision_box[0])
-
-
-func _bump_revision() -> void:
-	GSWeaponSlot.bump(_revision_box)
-	held_changed.emit()
 
 
 ## Weapons one slot may hold.

@@ -52,17 +52,12 @@ var fitting: GSWeaponFitting = null
 ## Counts a change in an arsenal's shared box: the counter, then (API 88) whether a player table wants to hear that its
 ## row is out of date, that table and the row. An empty box is nobody's.
 static func bump(box: Array) -> void:
-	if box.is_empty():
-		return
-	box[0] += 1
-	tell(box)
+	GSSimArsenalTurn.advance_revision(box)
 
 
 ## Tells the box's table, once per row written to it, that the row no longer stands.
 static func tell(box: Array) -> void:
-	if box.size() > 1 and box[1]:
-		box[1] = false
-		box[2].call(&"lane_stale", box[3])  # perf-lint: allow dynamic_call once per row written; gs-sim may be absent
+	GSSimArsenalTurn.stale_lane(box)
 
 
 static func make(p_def: GSWeaponDef, p_behaviour: GSWeaponBehaviour) -> GSWeaponSlot:

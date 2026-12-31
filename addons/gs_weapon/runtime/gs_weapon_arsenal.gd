@@ -286,7 +286,8 @@ func snapshot() -> Dictionary:
 
 ## Restores a snapshot, rebuilding any weapon this carrier is not currently holding.
 func restore(d: Dictionary) -> GSResult:
-	_bump_revision()
+	if _turn != null:
+		_turn.revision_changed(self)
 	return _Io.restore(self, d)
 
 
