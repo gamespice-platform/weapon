@@ -101,19 +101,7 @@ func apply_dropped(state: Dictionary) -> void:
 ## Brings the next weapon of the current slot into hand (pressing the slot key again). False when
 ## the slot holds one weapon.
 func cycle_slot(tick: int) -> bool:
-	var behind := _shelf_of(_current)
-	if disabled or behind.is_empty() or not _slots.has(_current):
-		return false
-	_cancel_transient()
-	behind.append(_slots[_current])
-	_slots[_current] = behind.pop_front()
-	var to := current()
-	_switch_to = _current
-	_holstering = false
-	_switch_done_tick = tick + ticks_for(to.def, to.def.deploy_ticks)
-	switched.emit(_current, _current)
-	carried_changed.emit()
-	return true
+	return GSSimArsenalTurn.cycle_slot(self, tick)
 
 
 ## Adds reserve ammunition. Returns how many rounds actually fitted.
