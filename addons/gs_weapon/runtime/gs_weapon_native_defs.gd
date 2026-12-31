@@ -59,27 +59,5 @@ func number(def: GSWeaponDef) -> int:
 
 ## [param def] as `GSSimWorld` reads it, for the players whose arsenals are set up like [param arsenal]: its recoil
 ## rules are part of the row. Durations go over as authored, with the rate they were authored at.
-func row_of(def: GSWeaponDef, arsenal: GSWeaponArsenal) -> Dictionary:  # perf-lint: allow untyped_array only when a script wrote to an arsenal or a def, not per tick
-	# A plain hitscan answers every tuning question the same way for any behaviour: from the def and its params.
-	var h := GSWeaponHitscan.new()
-	h.setup(def, arsenal)
-	var b := def.tuning as GSWeaponBallistics
-	var action: int = STOCK.get(def.behaviour_path, Action.SCRIPT)
-	var tuning: PackedFloat64Array = _tuning.tuning_row(h, b)  # perf-lint: allow dynamic_call optional native class, one call per definition
-	var row := {  # perf-lint: allow alloc only when a script wrote to an arsenal or a def, not per tick
-		"name": String(def.id), "id": defs.find(def), "slot": def.slot, "mode": int(def.fire_mode),
-		"modes": PackedInt64Array(def.allowed_fire_modes()), "authored_rate": def.authored_tick_rate, "tuning": tuning,
-		"ammo": pool_of(def.ammo_type), "cost": def.cost_per_use, "magazine": def.magazine, "reserve": def.reserve,
-		"reserve_max": def.reserve_max, "infinite_reserve": def.infinite_reserve, "auto_reload": def.auto_reload,
-		"reload_per_round": def.reload_per_round, "use_interval_ticks": def.use_interval_ticks,
-		"fire_buffer_seconds": def.fire_buffer_seconds, "burst_count": def.burst_count,
-		"burst_interval_ticks": def.burst_interval_ticks, "charge_ticks": def.charge_ticks,
-		"min_charge": def.min_charge, "charge_requires_min": def.charge_requires_min,
-		"charge_hold_seconds": float(def.params["charge_max_hold_sec"]) if def.params.has("charge_max_hold_sec") else 0.0, "reload_ticks": def.reload_ticks,
-		"reload_start_ticks": def.reload_start_ticks, "deploy_ticks": def.deploy_ticks,
-		"holster_ticks": def.holster_ticks, "weight": def.weight, "action": action,
-	}
-	_ballistics_into(row, b, action, h)
-	_action_into(row, action, h, def)
-	if b != null:
+func row_of(def: GSWeaponDef, arsenal: GSWeaponArsenal) -> Dictionary:
 	return GSSimWeaponSeat.definition_row(self, def, arsenal)
