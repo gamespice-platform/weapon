@@ -440,7 +440,7 @@ func _ammo_penetration() -> void:
 ## Loads real profile files through make_set and load_set: the dictionary level load_set reads once went wrong.
 func _ammo_profile_files() -> void:
 	var root := OS.get_temp_dir().path_join("dw_ammo_%d" % Time.get_ticks_usec())
-	var dir := root.path_join("addons/demo/ammo")
+	var dir := root.path_join("addon/demo/ammo")
 	DirAccess.make_dir_recursive_absolute(dir)
 	var f := FileAccess.open(dir.path_join("belt.yml"), FileAccess.WRITE)
 	f.store_string("name: \"Belt\"\npenetration: 0.5\nmaterials: \"glass:0.1,concrete:2.5\"\nricochet_materials: \"concrete,metal\"\nricochet_angle: 12\nricochet_keep: 0.4\nguns: \"minigun\"\n")

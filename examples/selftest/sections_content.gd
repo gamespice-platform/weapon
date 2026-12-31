@@ -596,10 +596,10 @@ func _profile_write(path: String, text: String) -> void:
 func _test_overlay() -> void:
 	_section("weapon profile overlay")
 	var root := OS.get_user_data_dir().path_join("overlay_profiles")
-	DirAccess.make_dir_recursive_absolute(root.path_join("addons/ov/weapon/gun/upgrades"))
-	_profile_write(root.path_join("addons/ov/weapon/gun/gun.yml"), "magazine: 30.0\nextra:\n  tuning:\n    damage: 42\n    nope: 1\n  params:\n    bash: 9\n")
-	_profile_write(root.path_join("addons/ov/weapon/gun/upgrades/big.yml"), "cost: 7\nadd:\n  magazine: 5\nmul:\n  tuning.damage: 2.0\n")
-	_profile_write(root.path_join("addons/ov/weapon/ghost.yml"), "slot: 4\n")
+	DirAccess.make_dir_recursive_absolute(root.path_join("addon/ov/weapon/gun/upgrades"))
+	_profile_write(root.path_join("addon/ov/weapon/gun/gun.yml"), "magazine: 30.0\nextra:\n  tuning:\n    damage: 42\n    nope: 1\n  params:\n    bash: 9\n")
+	_profile_write(root.path_join("addon/ov/weapon/gun/upgrades/big.yml"), "cost: 7\nadd:\n  magazine: 5\nmul:\n  tuning.damage: 2.0\n")
+	_profile_write(root.path_join("addon/ov/weapon/ghost.yml"), "slot: 4\n")
 	var gun := GSWeaponDef.new()
 	gun.id = &"gun"
 	gun.magazine = 12
@@ -626,7 +626,7 @@ func _test_overlay() -> void:
 	_check(gun.magazine == 30, "the original definition is not changed by an upgrade")
 	var yml := GSWeaponProfiles.to_yaml(gun, "Demo")
 	_check(yml.contains("magazine: 30") and yml.contains("  tuning:\n") and yml.contains("    damage: 42"), "to_yaml writes the numbers back")
-	_check(GSWeaponProfiles.profile_path("ov", "gun", root) == root.path_join("addons/ov/weapon/gun/gun.yml"), "profile_path finds the folder form")
+	_check(GSWeaponProfiles.profile_path("ov", "gun", root) == root.path_join("addon/ov/weapon/gun/gun.yml"), "profile_path finds the folder form")
 	set.clear_cache()
 	_done()
 
@@ -634,7 +634,7 @@ func _test_overlay() -> void:
 func _test_profiles() -> void:
 	_section("weapon profiles")
 	var root := OS.get_temp_dir().path_join("dw_prof_%d" % Time.get_ticks_usec())
-	var w := root.path_join("addons/demo/weapon")
+	var w := root.path_join("addon/demo/weapon")
 	_profile_write(w.path_join("pistol/pistol.yml"), "name: \"Pistol\"\nslot: 2\nfire_mode: \"auto\"\nmagazine: 12\ntags: [\"gun\"]\nmenu:\n  category: guns\n  sort: 2\nextra:\n  damage: 20.0\n")
 	_profile_write(w.path_join("pistol/upgrades/scope.yml"), "cost: 50\nmul:\n  damage: 1.5\nadd:\n  magazine: 3\nset:\n  slot: 3\n")
 	_profile_write(w.path_join("pistol/upgrades/ghost.yml"), "add:\n  nope: 1\n")
@@ -662,7 +662,7 @@ func _test_profiles() -> void:
 	_check(not GSWeaponProfiles.apply_upgrades(base, ups, ["after"]).ok, "a prerequisite missing fails")
 	_check(not GSWeaponProfiles.apply_upgrades(base, ups, ["ghost"]).ok, "an upgrade naming no key fails")
 
-	_profile_write(root.path_join("addons/other/weapon/zz_rifle.yml"), "name: \"Rifle\"\nextra:\n  damage: 30.0\n")
+	_profile_write(root.path_join("addon/other/weapon/zz_rifle.yml"), "name: \"Rifle\"\nextra:\n  damage: 30.0\n")
 	var group := GSWeaponProfileGroup.make("g", PackedStringArray([root]))
 	var _a := group.add_pack("demo")
 	var _b := group.add_pack("other")

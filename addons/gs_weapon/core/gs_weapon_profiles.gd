@@ -1,7 +1,7 @@
 class_name GSWeaponProfiles
 extends RefCounted
 
-## Loads weapons from `weapon` profiles (the `cfg/addons`, `cfg/game`, `cfg/server/addons` and `cfg/server/game` tiers).
+## Loads weapons from `weapon` profiles (the `cfg/addon`, `cfg/game`, `cfg/server/addon` and `cfg/server/game` tiers).
 ## A pack's own keys go under `extra:`; [method flat] merges them back. A weapon may be a folder with `upgrades/<id>.yml` children ([method apply_upgrades]).
 
 const KIND := "weapon"
@@ -387,7 +387,7 @@ static func _scalar(v: Variant) -> String:
 
 ## Where the shipped yml for [param id] lives under [param root]: the folder form when the weapon has one (for its upgrades).
 static func profile_path(addon: String, id: String, root: String = "res://cfg") -> String:
-	var base := root.path_join("addons").path_join(addon).path_join("weapon")
+	var base := root.path_join("addon").path_join(addon).path_join("weapon")
 	if DirAccess.dir_exists_absolute(base.path_join(id)):
 		return base.path_join(id).path_join("%s.yml" % id)
 	return base.path_join("%s.yml" % id)

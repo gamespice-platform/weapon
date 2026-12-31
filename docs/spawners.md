@@ -39,7 +39,7 @@ Send each `changed` event over the game's channel and call `view.apply(event)`; 
 
 ## Config
 
-`spawner.yml`, layered by GameSpice Core's `GSAddonConfig` (`cfg/addons/gs_weapon/`, `cfg/game/<game>/gs_weapon/`, then `cfg/server/...` for the operator), merged key by key.
+`spawner.yml`, layered by GameSpice Core's `GSAddonConfig` (`cfg/addon/gs_weapon/`, `cfg/game/<game>/gs_weapon/`, then `cfg/server/...` for the operator), merged key by key.
 
 ```yaml
 default_pool: guns
@@ -126,7 +126,7 @@ spawner.begin_round(now, round_number)  # then spawner.tick(now) every server ti
 
 ### GSWeaponSpawnerConfig: layers and format
 
-[b]Two kinds of setting.[/b] The structure (pools, sites, groups) is `spawner.yml` in each `gs-weapon` tier of [GSAddonConfig]: `cfg/addons/gs_weapon/`, `cfg/game/<game>/gs_weapon/`, then the operator's `cfg/server/...` copies, merged weakest first. A top-level `maps:` mapping holds per-map blocks (same keys) under a map id or a glob (`zz_*`, case-insensitive); the more literal characters win. The scalars in [method map_keys] go through GameSpice Map's per-map files instead (`gs_map/map/<name>.yml`), which is where a game's [code]GSGameModule._map_config_get/_set[/code] reach them, so a map can switch spawners off or halve a timer without a block here.
+[b]Two kinds of setting.[/b] The structure (pools, sites, groups) is `spawner.yml` in each `gs-weapon` tier of [GSAddonConfig]: `cfg/addon/gs_weapon/`, `cfg/game/<game>/gs_weapon/`, then the operator's `cfg/server/...` copies, merged weakest first. A top-level `maps:` mapping holds per-map blocks (same keys) under a map id or a glob (`zz_*`, case-insensitive); the more literal characters win. The scalars in [method map_keys] go through GameSpice Map's per-map files instead (`gs_map/map/<name>.yml`), which is where a game's [code]GSGameModule._map_config_get/_set[/code] reach them, so a map can switch spawners off or halve a timer without a block here.
 
 ```
 pools:
