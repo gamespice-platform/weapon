@@ -9,7 +9,6 @@ extends GSSimWeaponKnivesNode
 ## Server: a knife was thrown, bounced, came to rest, stuck or was taken (GONE, [param victim] the taker).
 signal changed(id: int, owner: int, phase: int, victim: int, at: Vector3, motion: Vector3)
 
-const KnifePose := preload("gs_weapon_knife_pose.gd")
 const Native := preload("../core/gs_weapon_native.gd")
 
 enum Phase { FLY, REST, STUCK, GONE }
@@ -100,7 +99,7 @@ var glide_sync_ticks: int = 8
 
 ## gs-sim's GSSimKnives (API 199) flies, bounces, hands over and draws every knife, in one call a tick and one a frame.
 ## Null without it, and then nobody can throw.
-var _native: RefCounted = Native.make(&"GSSimKnives", &"tick", 199)
+var _native: Object = Native.make(&"GSSimKnives", &"tick", 199)
 
 var _knives: Dictionary = {}
 var _next_id: int = 1
@@ -153,104 +152,21 @@ static func is_boomerang(def: GSWeaponDef) -> bool:
 
 ## Server: how full [param id]'s throw meter is (0..1), or -1 when they are not winding up.
 func charge_of(id: int) -> float:
-	if not _charge.has(id):
-		return -1.0
-	return fill_fraction(rules, float(_charge[id]) / float(tick_rate))
+	return GSSimKnives.charge_of(self, id)
 
 
 ## Server, before the player simulates: the aim key's rising edge with the knife in hand throws it, or with
 ## `charge` starts winding up and the release throws. The button is cleared on [param fire] while it is the knife's.
-# native-twin: GSSimKnives.input
+# native-twin: GSSimKnives.command
 func input(id: int, player, fire: GSWeaponCommand) -> void:
-	if _native == null or fire == null or player == null:
-		return
-	var power: float = _native.call(&"input", self, id, player, fire)  # perf-lint: allow dynamic_call optional native class, once a player a tick
-	if power >= 0.0:
-		_release(id, player, player.arsenal.current_def(), fire, power)
-
-
-func _release(id: int, player, def: GSWeaponDef, fire: GSWeaponCommand, power: float) -> void:
-	var boomerang := is_boomerang(def)
-	var state: Dictionary = player.arsenal.drop_from_slot(player.arsenal.current_slot())
-	if state.is_empty():
-		return
-	var _id := throw(id, player.muzzle_position(), fire.aim_direction(), player.controller.state.velocity, power, boomerang, state)
+	if _native != null and fire != null and player != null:
+		_native.command(self, id, player, fire)
 
 
 ## Server: a knife leaves [param from] along [param aim] at the rule's speed times [param power] plus [param carried].
 ## [param state] is the arsenal's drop state, put back on whoever gets it. Returns its id.
 func throw(owner: int, from: Vector3, aim: Vector3, carried: Vector3 = Vector3.ZERO, power: float = 1.0, boomerang: bool = false, state: Dictionary = {}) -> int:
-	var k := Knife.new()
-	k.id = _next_id
-	_next_id += 1
-	k.owner = owner
-	k.at = from
-	_throw_power = power
-	k.velocity = aim.normalized() * float(rules.get("speed", 40.0)) * power + carried
-	k.facing = k.velocity.normalized()
-	k.speed = k.velocity.length()
-	k.state = state
-	if boomerang:
-		_launch_boomerang(k)
-	_knives[k.id] = k
-	if boomerang:
-		_wait_bare_handed(k)
-	_tell(k)
-	if _knives.size() > MAX_KNIVES:
-		var oldest: Knife = _knives[_knives.keys().min()]
-		_finish(oldest, oldest.owner, true)
-	return k.id
-
-
-## Rule `boomerang_empty_hand`: the thrower lowers what the throw drew and waits for the catch with an empty hand.
-func _wait_bare_handed(k: Knife) -> void:
-	if not bool(rules.get("boomerang_empty_hand", true)) or not player_for.is_valid():
-		return
-	var p = player_for.call(k.owner)
-	if p == null or p.arsenal == null or not p.arsenal.has_method(&"empty_hand"):
-		return
-	var _emptied: bool = p.arsenal.empty_hand()
-	_empty_for[k.owner] = k.id
-
-
-## Thrower [param owner] waited bare-handed for a Boomerang that will not come back to the hand (it fell, stuck or was taken)
-## and gets the first weapon they carry up; a catch already put the knife in the hand, a switch of their own ends the wait.
-func _end_bare_hands(owner: int) -> void:
-	_empty_for.erase(owner)
-	var p = player_for.call(owner) if player_for.is_valid() else null
-	if p == null or not p.is_alive() or p.arsenal == null or p.arsenal.current_slot() != 0:
-		return
-	var carried: Array = p.arsenal.slots()
-	if not carried.is_empty():
-		p.arsenal.bring_to_hand(int(carried[0]))
-
-
-## A boomerang flies out `boomerang_distance` metres, turns through radius `boomerang_radius` and returns on the tangent to
-## [member Knife.origin]; its position is a function of the metres flown, so servers agree bit for bit. The path and why
-## the thrower's velocity is not added: docs/knives.md#the-boomerang-path.
-func _launch_boomerang(k: Knife) -> void:
-	k.boomerang = true
-	k.glide = true
-	k.origin = k.at
-	var aim := k.velocity.normalized()
-	var set_speed := float(rules.get("boomerang_speed", 0.0))
-	var speed := set_speed if set_speed > 0.0 else float(rules.get("speed", 40.0)) * _throw_power
-	k.velocity = aim * speed
-	k.speed = speed
-	var out := float(rules.get("boomerang_distance", 18.0))
-	if out <= 0.0 or speed <= 0.0:
-		return
-	var right := aim.cross(Vector3.UP)
-	if right.length() < 0.01:
-		right = Vector3.RIGHT
-	k.path_dir = aim
-	k.path_side = right.normalized() * (-1.0 if bool(rules.get("boomerang_left", false)) else 1.0)
-	k.path_radius = maxf(0.0, float(rules.get("boomerang_radius", 5.0)))
-	k.path_out = maxf(0.0, out - k.path_radius)
-	k.path_angle = PI + 2.0 * atan2(k.path_radius, k.path_out)
-	k.path_len = 2.0 * k.path_out + k.path_radius * k.path_angle
-	k.leg = 0
-	k.turn = Vector3.ZERO
+	return _native.launch(self, owner, from, aim, carried, power, boomerang, state) if _native != null else 0
 
 
 ## Where the boomerang is after [param s] metres of its path, and the unit direction it points there.
@@ -279,61 +195,10 @@ func tick(current_tick: int, delta: float) -> void:
 	_native.call(&"tick", self, delta)  # perf-lint: allow dynamic_call optional native class, once a tick
 
 
-## The first enemy the blade meets dies, and the knife stays in them; a boomerang stays in a survivor too.
-func _kill(k: Knife, hit: GSHitbox.Hit) -> bool:
-	if combat == null or not combat.is_authority or hit.entity == null:
-		return false
-	var victim := combat.entity_id_of(hit.entity)
-	var health := combat.health_of(victim) if victim != 0 else null
-	if victim == k.owner or health == null or not health.alive:
-		return false
-	var damage := GSDamage.make(k.owner, victim, float(rules.get("damage", 10000.0)), combat.damage_type(&"strike"))
-	damage.tick = _tick
-	damage.point = hit.point
-	damage.direction = k.velocity.normalized()
-	damage.weapon_id = weapon_id
-	damage.context = {"why": &"knife_throw"}
-	var _applied := combat.apply_damage(damage)
-	if damage.refused or (health.alive and not k.boomerang):
-		return false
-	k.facing = k.velocity.normalized()
-	k.phase = Phase.STUCK
-	k.victim = victim
-	k.at = hit.point
-	k.velocity = Vector3.ZERO
-	k.glide = false
-	k.turn = Vector3.ZERO
-	var p = player_for.call(victim) if health.alive and player_for.is_valid() else null
-	if p != null:
-		k.riding = true
-		k.offset = hit.point - (p.controller.state.position as Vector3)
-	_tell(k)
-	return true
-
-
 ## Takes [param k] out of the world; [param returning] gives it to [param to] when alive and without one.
 func _finish(k: Knife, to: int, returning: bool) -> void:
-	if returning and player_for.is_valid():
-		var p = player_for.call(to)
-		if p != null and p.is_alive() and p.arsenal != null and not p.arsenal.carries(weapon_id):
-			var _given := _give_back(p, k)
-	k.phase = Phase.GONE
-	k.victim = to
-	_tell(k)
-	_drop_view(k)
-	var _gone := _knives.erase(k.id)
-
-
-## Gives the knife to [param p] with what was fitted to it when it left the hand.
-func _give_back(p, k: Knife) -> bool:
-	var given: GSResult = p.arsenal.give(weapon_id, true)
-	if given.ok and k.state.has("fit"):
-		p.arsenal.apply_dropped(k.state)
-	return given.ok
-
-
-func _tell(k: Knife) -> void:
-	changed.emit(k.id, k.owner, k.phase, k.victim, k.at, k.velocity if k.phase == Phase.FLY else k.facing)
+	if _native != null:
+		_native.finish(self, k, to, returning)
 
 
 ## Client: one knife event from the server. [param motion] is the velocity in flight, else the blade's facing;
@@ -385,40 +250,10 @@ func bind_view(ragdoll_layer: Node, blood_layer: Node) -> void:
 	blood = blood_layer
 
 
-## A knife drawn in a body for the first time: the wound round the blade, and the blood behind it.
-# hot-script: rules once a knife that sticks
-func _mark_wound(k: Knife) -> void:
-	if k.holder.get_child_count() < 2:
-		k.holder.add_child(KnifePose.wound())
-	if not k.bled:
-		k.bled = true
-		KnifePose.bleed(blood, k.at, k.facing)
-
-
-func _make_holder() -> Node3D:
-	var model: Node3D = look_of.call(weapon_id) if look_of.is_valid() else null
-	if model == null:
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3(0.02, 0.04, 0.3)
-		var box := MeshInstance3D.new()
-		box.mesh = mesh
-		model = box
-	var holder := Node3D.new()
-	holder.name = "Knife"
-	holder.add_child(model)
-	add_child(holder)
-	if _model_box.size == Vector3.ZERO:
-		_model_box = KnifePose.bounds(model)
-	return holder
-
-
-# hot-script: once a knife is gone
+## Releases the model and its wound mark when the knife is gone.
 func _drop_view(k: Knife) -> void:
-	if k.holder != null and is_instance_valid(k.holder):
-		k.holder.queue_free()
-	k.holder = null
-	k.part = null
-	k.settled = false
+	if _native != null:
+		_native.drop_view(k)
 
 
 ## Everything gone at once, for a map change or a round reset; owners get theirs back on the server.
