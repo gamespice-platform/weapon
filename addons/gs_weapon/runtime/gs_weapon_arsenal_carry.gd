@@ -27,36 +27,8 @@ var _kept: Dictionary = {}
 var behaviours_reused: int = 0
 
 
-func _keep_behaviours() -> void:
-	# A renewed behaviour forgets its loan, and with it the held ticks gs-sim counted.
-	idle_recall()
-	for held: GSWeaponSlot in _slots.values():
-		_keep_behaviour(held)
-	for behind: Array in _shelf.values():
-		for w: GSWeaponSlot in behind:
-			_keep_behaviour(w)
-
-
-func _keep_behaviour(w: GSWeaponSlot) -> void:
-	var id := w.id()
-	if w.behaviour == null or id == &"" or _kept.has(id):
-		return
-	if w.behaviour.renew():
-		_kept[id] = w.behaviour
-
-
 func clear() -> void:
-	if reuse_behaviours:
-		_keep_behaviours()
-	_slots.clear()
-	_shelf.clear()
-	_current = 0
-	_previous = 0
-	_switch_done_tick = -1
-	_reloading = false
-	_burst_left = 0
-	_charge_started = -1
-	carried_changed.emit()
+	GSSimArsenalTurn.clear_inventory(self)
 
 
 ## Drops the heaviest stowed or held weapons (not the one in hand) until under the limit.

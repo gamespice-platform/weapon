@@ -58,15 +58,17 @@ var arsenal: Object = null
 ## behaviour that keeps its charge in a plain member loses it on the first correction
 ## and nothing reports that it did.
 ## [br]While an idle weapon's state is lent to gs-sim ([method lend]) any read or write of this takes it back first.
-var state: Dictionary = {}:
+var state: Dictionary:
 	get:
 		if _loan != null:
 			_recall()
-		return state
+		return _state_store
 	set(value):
 		if _loan != null:
 			_recall()
-		state = value
+		_state_store = value
+
+var _state_store: Dictionary = {}
 
 ## gs-sim's [code]GSSimPlayerState[/code] while it holds [member state], else null; the row, the loan and the twin.
 var _loan: Object = null
