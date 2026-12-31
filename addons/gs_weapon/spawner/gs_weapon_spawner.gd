@@ -39,6 +39,7 @@ var _next_instance: int = 1
 var _now: float = 0.0
 ## No slot is due before this: [method tick] returns at once until then.
 var _due: float = -INF
+var _log_type: Script = GSLog
 var _ticks: Object = _Native.make(&"GSSimWeaponTicks", &"spawner", 330)
 var _warned: Dictionary = {}
 
@@ -124,13 +125,6 @@ func tick(now: float) -> void:
 		_ticks.spawner(self, now)
 
 
-## Lowers the next wake-up to when [param slot] next wants something; a slot at rest wants nothing.
-func _note_due(slot: Dictionary) -> void:  # perf-lint: allow untyped_array a slot row of _slots
-	var at: float = slot["until"] if int(slot["inst"]) != 0 else slot["ready"]
-	if at > 0.0 or (at == 0.0 and int(slot["inst"]) == 0):
-		_due = minf(_due, at)
-
-
 ## The item [param instance] was used up by [param taker]: frees its slot and starts the respawn timer. Fails (CODE_STATE) for an instance already gone, so two players using one pickup in a tick cannot both win. Value: `{item, kind, site, data}`.
 func take(instance: int, taker: StringName = &"") -> GSResult:
 	if not _live.has(instance):
@@ -144,16 +138,7 @@ func take(instance: int, taker: StringName = &"") -> GSResult:
 
 ## What site [param site_id] gives at draw number [param index], without spawning (a trader's shelf, a preview): `{id, kind, weight, tags, data}`, empty when the site or pool is unknown or the filter leaves nothing.
 func roll(site_id: StringName, index: int) -> Dictionary:
-	if not _sites.has(site_id):
-		return {}
-	var site: GSWeaponSpawnSite = _sites[site_id]
-	if site.item != &"":
-		return {"id": site.item, "kind": site.kind, "data": site.data.duplicate(true)}
-	var pool_id := config.pool_override() if config.pool_override() != &"" else site.pool
-	var pool: GSWeaponSpawnPool = (_structure.get("pools", {}) as Dictionary).get(pool_id)
-	if pool == null:
-		return {}
-	return pool.pick(site.filter, _stream(site_id).unit_at(2 * index))
+	return GSSimWeaponTicks.spawner_roll(self, site_id, index)
 
 
 ## Live items: `instance -> {site, item, kind, at, data}`.
@@ -229,68 +214,13 @@ func _cap(site: GSWeaponSpawnSite) -> int:
 	return want
 
 
-func _stream(site_id: StringName) -> GSRandomStream:
-	return _root.stream(site_id).stream_for(&"round", round_number)
-
-
 func _schedule(site: GSWeaponSpawnSite, slot: Dictionary) -> void:
-	slot["inst"] = 0
-	if site.one_shot:
-		slot["ready"] = -1.0
-		return
-	var n: int = _draws.get(site.id, 0)
-	var jitter := _stream(site.id).unit_at(2 * n + 1) * site.respawn_jitter
-	slot["ready"] = _now + site.respawn_seconds * config.respawn_scale() * (1.0 + jitter)
-	_note_due(slot)
-
-
-## False when the site's group is full, so the slot waits.
-func _try_spawn(site: GSWeaponSpawnSite, slot: Dictionary) -> bool:
-	if site.group != &"":
-		var cap: Variant = (_structure.get("groups", {}) as Dictionary).get(String(site.group))
-		if cap != null and _group_alive(site.group) >= maxi(roundi(float(cap) * config.max_scale()), 1 if float(cap) > 0.0 else 0):
-			return false
-	var n: int = _draws.get(site.id, 0)
-	var entry := roll(site.id, n)
-	_draws[site.id] = n + 1
-	if entry.is_empty():
-		if not _warned.has(site.id):
-			_warned[site.id] = true
-			GSLog.warn(CHANNEL, "a spawner site has nothing to draw", {"site": String(site.id), "pool": String(site.pool)})
-		var tries: int = int(slot.get("retries", 0))
-		slot["retries"] = tries + 1
-		slot["ready"] = _now + EMPTY_RETRY_SECONDS if tries < EMPTY_RETRIES else -1.0
-		return true
-	slot["retries"] = 0
-	var inst := _next_instance
-	_next_instance += 1
-	var data: Dictionary = site.data.duplicate(true)
-	data.merge(entry.get("data", {}), true)
-	var kind: StringName = site.kind if site.kind != &"" else entry.get("kind", &"weapon")
-	slot["inst"] = inst
-	slot["until"] = _now + site.lifetime_seconds if site.lifetime_seconds > 0.0 else 0.0
-	_live[inst] = {"site": site.id, "item": entry["id"], "kind": kind, "data": data, "slot": slot}
-	spawned.emit(inst, site.id, entry["id"], kind, site.position)
-	changed.emit(_spawn_event(inst))
-	return true
+	GSSimWeaponTicks.spawner_schedule(self, site, slot)
 
 
 func _spawn_event(inst: int) -> Array:
-	var i: Dictionary = _live[inst]
-	var site: GSWeaponSpawnSite = _sites[i["site"]]
-	return [EV_SPAWN, inst, i["site"], i["item"], i["kind"], site.position, site.rotation_y, i["data"]]
-
-
-func _group_alive(group: StringName) -> int:
-	var n := 0
-	for inst: int in _live:
-		if (_sites[(_live[inst] as Dictionary)["site"]] as GSWeaponSpawnSite).group == group:
-			n += 1
-	return n
+	return GSSimWeaponTicks.spawner_event(self, inst)
 
 
 func _remove(inst: int, taker: StringName) -> void:
-	var info: Dictionary = _live[inst]
-	_live.erase(inst)
-	taken.emit(inst, info["site"], info["item"], taker)
-	changed.emit([EV_TAKE, inst, taker])
+	GSSimWeaponTicks.spawner_remove(self, inst, taker)
