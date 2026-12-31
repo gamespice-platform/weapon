@@ -43,7 +43,7 @@ static func measure(weapon: Node, space: Node3D, forward: Vector3) -> Dictionary
 ## [method measure] as a job a prewarm can work a few milliseconds a frame (`job.step(usec)`, true when done, then `job.result`,
 ## the same Dictionary [method measure] returns). The mesh is read on the first step: keep it unchanged until the job is done.
 static func measure_job(weapon: Node, space: Node3D, forward: Vector3) -> RefCounted:
-	return SightLineJob.new(weapon, space, forward)
+	return GSSimRigHooks.sight_job(weapon, space, forward)
 
 
 ## The gun's vertical extent at [param fraction] of its length (0 stock, 1 muzzle), by rays down and up near the centre line:
