@@ -410,18 +410,12 @@ func weapons_in(slot: int) -> Array[GSWeaponSlot]:
 
 ## Total weight carried now.
 func carried_weight() -> float:
-	if carry == null:
-		return 0.0
-	var total := 0.0
-	for s: int in _slots:
-		for w in weapons_in(s):
-			total += carry.weight_of(w.def)
-	return total
+	return GSSimArsenalTurn.carried_weight(self)
 
 
 ## The most this carrier may carry now; INF with no carry rules.
 func capacity() -> float:
-	return carry.limit_for(backpack_tier) if carry != null else INF
+	return GSSimArsenalTurn.capacity(self)
 
 
 ## Weight over [method capacity], 0 when under.
@@ -431,7 +425,7 @@ func over_by() -> float:
 
 ## Speed multiplier for the weight carried (1 unless the carry rule is SLOW and this is over).
 func speed_scale() -> float:
-	return carry.speed_scale(carried_weight(), capacity()) if carry != null else 1.0
+	return GSSimArsenalTurn.speed_scale(self)
 
 
 ## Wears a backpack of [param tier] if it is bigger than the one worn. False when it is not an upgrade.

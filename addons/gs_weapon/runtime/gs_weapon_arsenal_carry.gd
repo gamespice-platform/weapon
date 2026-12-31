@@ -6,8 +6,9 @@ const CHANNEL := "weapon.arsenal"
 
 ## Takes a weapon away. Switches off it first if it is the one in hand.
 func take(slot: int) -> GSResult:
-	if not _slots.has(slot):
+	if not GSSimArsenalTurn.remove_slot(self, slot):
 		return GSResult.fail(GSError.CODE_INVALID, "Nothing in slot %d." % slot)
+	return GSResult.success(null)
 
 	if _current == slot and _shelf_of(slot).is_empty():
 		var next := _first_other_slot(slot)
@@ -91,26 +92,7 @@ func clear() -> void:
 ## Drops the heaviest stowed or held weapons (not the one in hand) until under the limit.
 ## Returns the ids dropped, in order.
 func enforce_limit() -> Array[StringName]:
-	var dropped: Array[StringName] = []
-	while carry != null and carry.enabled and over_by() > 0.0001:
-		var worst: GSWeaponSlot = null
-		var worst_slot := 0
-		for s: int in _slots:
-			for w in weapons_in(s):
-				if w == current():
-					continue
-				if worst == null or carry.weight_of(w.def) > carry.weight_of(worst.def):
-					worst = w
-					worst_slot = s
-		if worst == null:
-			break
-		dropped.append(worst.id())
-		if _slots[worst_slot] == worst:
-			take(worst_slot)
-		else:
-			_shelf_of(worst_slot).erase(worst)
-			carried_changed.emit()
-	return dropped
+	return GSSimArsenalTurn.enforce_limit(self)
 
 
 ## Drops the weapon in hand for a world pickup, cancels any reload and switches to the next weapon.
@@ -265,34 +247,12 @@ func cycle_fire_mode() -> bool:
 
 
 func _force_select(slot: int) -> void:
-	var from := _current
-	if from == slot:
-		return
-	if from != 0:
-		_previous = from
-	_current = slot
-	_switch_done_tick = -1
-	_holstering = false
-	_cancel_transient()
-	switched.emit(from, slot)
-
-
-func _first_other_slot(besides: int) -> int:
-	for s in slots():
-		if s != besides:
-			return s
-	return 0
+	GSSimArsenalTurn.force_slot(self, slot)
 
 
 ## Drops everything transient. A switch, a death and a correction all need this.
 func _cancel_transient() -> void:
-	_reloading = false
-	_reload_done_tick = -1
-	_burst_left = 0
-	_charge_started = -1
-	_charge_announced = false
-	_held_ticks = 0
-	_buffer_until = -1
+	GSSimArsenalTurn.cancel_transient(self)
 
 
 ## Fits [param fitting] to the weapon in [param slot], replacing what was there. The slot's
