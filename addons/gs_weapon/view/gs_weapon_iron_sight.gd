@@ -100,13 +100,6 @@ static func from_marks(weapon: Node, space: Node3D, forward: Vector3) -> Diction
 	return ClassDB.class_call_static(&"GSSimRigHooks", &"iron_marks", weapon, space, forward)
 
 
-## [param line] with a ring of radius [param ring] (model metres): the ring's centre is the
-## line, standing on the highest top between the sights, so the line's height follows it.
-## The view model sizes the ring by how far from the eye it ends up (see [constant RING_DEGREES]).
-static func with_ring(line: Dictionary, ring: float) -> Dictionary:
-	return ClassDB.class_call_static(&"GSSimRigHooks", &"iron_ring", line, ring)
-
-
 ## The sight itself: a node of meshes in the same space the line was measured in.
 static func build(line: Dictionary, forward: Vector3) -> Node3D:
 	return GSSimRigHooks.iron_build(line, forward)

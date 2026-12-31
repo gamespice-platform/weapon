@@ -244,10 +244,6 @@ func _bloom_delay_of(b: GSWeaponBallistics) -> int:
 	return maxi(own, interval + 1)
 
 
-func _class_ticks(own: int, key: String) -> int:
-	return _class_ticks_of(_ballistics(), own, key)
-
-
 func _class_ticks_of(b: GSWeaponBallistics, own: int, key: String) -> int:
 	if own >= 0:
 		return scaled_ticks(own)
