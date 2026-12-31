@@ -1,5 +1,5 @@
 class_name GSWeaponAttachMenu
-extends PanelContainer
+extends GSSimWeaponAttachMenuNode
 
 ## The attach/detach menu: a row per mount of the weapon in hand, a button per fitting attachment plus one to take it off, built in code.
 ## [b]It changes nothing itself:[/b] a press emits [signal requested]; the game sends a [GSWeaponAttachRequest] and calls [method show_fitting].
@@ -150,16 +150,3 @@ func _on_focus(mount: StringName, id: StringName) -> void:
 	var text := "" if att == null else att.description
 	var lines := lines_for(mount, id)
 	_detail.text = (text + "\n" if text != "" else "") + ", ".join(lines)
-
-
-func _input(event: InputEvent) -> void:
-	if not is_visible_in_tree() or not event.is_pressed() or event.is_echo():
-		return
-	if event.is_action_pressed(&"ui_cancel") or (InputMap.has_action(ACTION) and event.is_action_pressed(ACTION)):
-		closed.emit()
-		get_viewport().set_input_as_handled()
-	elif event is InputEventKey:
-		var n := (event as InputEventKey).keycode - KEY_1
-		if n >= 0 and n < mini(9, _rows.size()):
-			focus_row(n)
-			get_viewport().set_input_as_handled()
