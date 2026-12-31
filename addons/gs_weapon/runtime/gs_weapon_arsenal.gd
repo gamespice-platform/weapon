@@ -20,6 +20,7 @@ extends "gs_weapon_arsenal_lanes.gd"
 ## behaviour; it does not touch this.
 
 
+var _clock_config: Script = preload("gs_weapon_arsenal_state.gd")
 const _LaneConfig := preload("gs_weapon_arsenal_lanes.gd")
 const _Epoch := preload("res://addons/gs_weapon/core/gs_weapon_tuning_epoch.gd")
 

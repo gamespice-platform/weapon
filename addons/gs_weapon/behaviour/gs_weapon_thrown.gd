@@ -22,9 +22,11 @@ func _ballistics() -> GSWeaponBallistics:
 	return null
 
 
-# native-twin: GSSimWeaponUse.thrown
+var _payload_type: Script = GSWeaponSpawn
+
+
+# native-twin: GSSimWeaponUse.stock_use
 func _use(ctx: GSWeaponContext) -> GSWeaponOutcome:
-	var out := GSWeaponOutcome.of(GSWeaponOutcome.KIND_THROW)
-	if _native_use != null:
-		_native_use.thrown(self, ctx, out, GSWeaponSpawn.new(), _ballistics())  # perf-lint: allow dynamic_call optional native class, one call per use
-	return out
+	return GSSimWeaponUse.stock_use(self, ctx)
+
+

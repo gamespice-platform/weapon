@@ -79,16 +79,7 @@ func _ballistics() -> GSWeaponBallistics:
 
 
 func _tick(ctx: GSWeaponContext) -> void:
-	var b := _ballistics()
-	if b == null:
-		return
-	if _loan != null:
-		_recall()
-	if _shown_stale and ctx == null:
-		_refresh_shown(b)
-	if _native_use != null:
-		# gs-sim brings its rows up to date, reads the posture from the context and keeps the cone.
-		_native_use.advance_hitscan(self, b, ctx)  # perf-lint: allow dynamic_call optional native class, one call per tick
+	GSSimWeaponUse.stock_tick(self, ctx)
 
 
 ## Whether the native twin can run this context tick, its rows brought up to date first: GameSpice Sim loaded, and the
@@ -143,46 +134,26 @@ func rest_tick(still: Callable) -> bool:
 ## [method rest_tick] before it asks the carrier (changes nothing): [constant GSWeaponBehaviour.REST_FREE] with no
 ## ballistics, [constant GSWeaponBehaviour.REST_NO] with something to recover, else REST_IF_STILL.
 func rest_ready() -> int:
-	var b := _ballistics()
-	if b == null:
-		return REST_FREE
-	if state.has(_MOTION) or (b.bloom > 0.0 and float(state.get(_BLOOM, 0.0)) > 0.0):
-		return REST_NO
-	var rules_object := _rules_object()
-	if rules_object != null and bool(arsenal.get(&"crosshair_cone")):  # perf-lint: allow dynamic_call moved from rest_tick, once per rest tick
-		return REST_NO
-	if rules_object != null and rules_object.enabled:
-		if not state.has(_FACTOR) or float(state[_FACTOR]) != rules_object.target_factor(_settled_ctx()):
-			return REST_NO
-	return REST_IF_STILL
+	return GSSimWeaponUse.stock_rest_ready(self)
 
 
 ## The rest tick [method rest_ready] allowed as [param ready], the carrier found still: counts it, keeps the shown cone.
 func rest_take(_ready: int) -> void:
-	state[_SINCE] = mini(int(state.get(_SINCE, _NEVER)) + 1, _NEVER)
-	_shown_stale = true
+	GSSimWeaponUse.stock_rest_take(self)
 
 
 ## [method GSWeaponBehaviour.idle_row] on the native twin: [method rest_tick] and [method _tick] with the row's posture,
 ## bit for bit, in one call. Declines (nothing changed) without GameSpice Sim, a refused row, a twin built before
 ## `idle`.
 func idle_row(row: PackedFloat64Array, rest: bool) -> int:
-	var b := _ballistics()
-	if b == null:
-		return IDLE_ROW_DECLINED
-	var rules_object := _rules_object()
-	var cone := rules_object != null and bool(arsenal.get(&"crosshair_cone"))
-	return _native_idle_call(row, rest, cone) if _native_ready(b, rules_object, cone) else IDLE_ROW_DECLINED
+	return GSSimWeaponUse.stock_idle(self, row, rest)
 
 
 ## [method idle_row] with the arsenal's rules, crosshair and rate handed in. When all the native rows were made from is
 ## provably unchanged (def, ballistics and rules at the same revision, tick fields, class key, crosshair, rate),
-## [method _native_ready] would send nothing, so the native call runs at once; else, or at idle_gate 0, [method idle_row].
+## [method _native_ready] would send nothing. The native call also handles invalidation.
 func idle_row_framed(row: PackedFloat64Array, rest: bool, rules: GSWeaponSpreadRules, crosshair: bool, rate: int) -> int:
-	var cone := crosshair and rules != null
-	if idle_gate == 0 or not _tick_gate_holds(rules, cone, rate):
-		return idle_row(row, rest)
-	return _native_idle_call(row, rest, cone)
+	return GSSimWeaponUse.stock_idle(self, row, rest)
 
 
 ## Every member back to its initial value, stock script only (API 56, [method GSWeaponBehaviour.renew]; see [code]gs_weapon_hitscan_renew.gd[/code]).
@@ -208,15 +179,6 @@ func _tick_gate_holds(rules: GSWeaponSpreadRules, cone: bool, rate: int) -> bool
 	if rules != _native_rules or cone != _native_cone:
 		return false
 	return rules == null or rules.revision[0] == _native_rules_rev
-
-
-func _native_idle_call(row: PackedFloat64Array, rest: bool, cone: bool) -> int:
-	# A cone kept for a crosshair never rests.
-	var shown: float = _native.call(&"idle", state, row, rest and not cone)
-	if shown == -1.0:
-		return IDLE_ROW_DECLINED
-	idle_native_took(shown)
-	return IDLE_ROW_RESTED if shown == -2.0 else IDLE_ROW_TICKED
 
 
 ## The twin [method idle_row_framed] would call straight away (the gate holding), else null.
@@ -314,12 +276,12 @@ func recoil_posture(b: GSWeaponBallistics, ctx: GSWeaponContext) -> float:
 	return f
 
 
-# native-twin: GSSimWeaponUse.hitscan_use
+var _payload_type: Script = GSShot
+
+
+# native-twin: GSSimWeaponUse.stock_use
 func _use(ctx: GSWeaponContext) -> GSWeaponOutcome:
-	var out := GSWeaponOutcome.of(GSWeaponOutcome.KIND_SHOT)
-	if _native_use != null:
-		_native_use.hitscan_use(self, ctx, out, GSShot.new(), _ballistics())  # perf-lint: allow dynamic_call optional native class, one call per use
-	return out
+	return GSSimWeaponUse.stock_use(self, ctx)
 
 
 func describe() -> Dictionary:

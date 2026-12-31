@@ -108,6 +108,7 @@ func _renew() -> bool:
 	return script != null and _MEMBERLESS.has(script.resource_path)
 
 
+var _outcome_type: Script = GSWeaponOutcome
 ## The stock behaviours' [method _use], one call each.
 static var _native_use: RefCounted = GSNativeHooks.make(&"GSSimWeaponUse", "weapons outside the native world do not fire")
 
@@ -256,34 +257,12 @@ func idle_native_took(_shown: float) -> void:
 ## ticks it with [param twin] (from [method idle_native]) and no call here; whether it took it. [param rest_ok] and
 ## [param rate] as an idle batch entry has them.
 func lend(table: Object, slot: int, twin: Object, rest_ok: bool, rate: int) -> bool:
-	var serial: int = table.call(&"lend_spread", slot, twin, state, rest_ok, rate)  # perf-lint: allow dynamic_call once per idle spell; gs-sim may be absent
-	if serial == 0:
-		return false
-	_loan_slot = slot
-	_loan_serial = serial
-	_loan_twin = twin
-	_loan_ran = 0
-	_loan = table
-	return true
+	return GSSimWeaponUse.lend(self, table, slot, twin, rest_ok, rate)
 
 
 # Takes the lent state back, as the idle calls it stood in for would have left it.
 func _recall() -> void:
-	var table := _loan
-	_loan = null
-	if not is_instance_valid(table):
-		GSLog.warn("weapon.spread", "the native table went away holding a weapon's spread state; keeping the state it was lent with.")
-		return
-	var took: PackedFloat64Array = table.call(&"take_spread", _loan_slot, _loan_serial, _loan_twin, state)  # perf-lint: allow dynamic_call once per idle spell; gs-sim may be absent
-	if took.is_empty():
-		GSLog.warn("weapon.spread", "the native table no longer holds a lent spread state; keeping the state it was lent with.")
-		return
-	if took.size() > 2:
-		_loan_ran = int(took[2])
-	if took[0] != -1.0:
-		idle_native_took(took[0])
-	if took[1] == 1.0:
-		idle_native_took(-2.0)
+	GSSimWeaponUse.recall(self)
 
 
 ## [method tick_needs_context] when the arsenal has an [member GSWeaponArsenal.idle_posture]; must answer the same.
