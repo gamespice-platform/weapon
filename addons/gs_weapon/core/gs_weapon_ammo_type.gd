@@ -116,31 +116,11 @@ static func from_flat(p_id: StringName, c: Dictionary) -> GSWeaponAmmoType:
 ## [method make_penetration] built once and handed to every shot (a new one per shot costs a resource and three dictionary
 ## copies): read-only, since gs-combat scales a copy ([method GSPenetration.duplicate_scaled]) and never writes it.
 func shared_penetration() -> GSPenetration:
-	if _shared_pen == null and penetration > 0.0:
-		_shared_pen = make_penetration()
-	return _shared_pen
+	return GSSimWeaponFired.shared_penetration(self)
 
 
 func make_penetration() -> GSPenetration:
-	if penetration <= 0.0:
-		return null
-	var p := GSPenetration.new()
-	p.power = penetration
-	p.max_depth = max_depth
-	p.materials = with_default_materials(materials)
-	p.default_resistance = default_resistance
-	p.body_cost = body_cost
-	p.body_zones = GSPenetration.DEFAULT_BODY_ZONES.duplicate()
-	for z in body_zones:
-		p.body_zones[z] = body_zones[z]
-	p.min_damage = min_damage
-	p.max_passes = max_passes
-	p.ricochet_materials = ricochet_materials
-	p.ricochet_angle = ricochet_angle
-	p.ricochet_keep = ricochet_keep
-	p.speed = speed
-	p.reference_speed = reference_speed
-	return p
+	return GSSimWeaponFired.make_penetration(self)
 
 
 ## True when the round changes the bullet's flight (a copy of the tuning is needed).
