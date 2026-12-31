@@ -109,54 +109,7 @@ static func with_ring(line: Dictionary, ring: float) -> Dictionary:
 
 ## The sight itself: a node of meshes in the same space the line was measured in.
 static func build(line: Dictionary, forward: Vector3) -> Node3D:
-	var root := Node3D.new()
-	root.name = "Sight"
-	if line.is_empty():
-		return root
-	var f := forward.normalized()
-	var up := Vector3.UP
-	var side := up.cross(f).normalized()
-	var r: float = line.ring
-	var rear: Vector3 = line.rear
-	var front: Vector3 = line.front
-	var front_drop: float = front.y - float(line.front_top)
-
-	# Front: a post from the gun's top to the line, its tip on the line, inside a ring on a
-	# foot. Thin enough that the post reads as a point and the ring as a circle round it.
-	var st := _begin()
-	var post_w := r * 0.28
-	var post_h := front_drop + post_w * 0.5
-	_box(st, front + up * (post_w * 0.5 - post_h * 0.5), side, up, f,
-		Vector3(post_w, post_h, post_w * 1.2), line.front_paint.uv)
-	var foot_h := maxf(front_drop - r * 0.7, r * 0.15)
-	_box(st, front - up * (front_drop - foot_h * 0.5), side, up, f,
-		Vector3(r * 1.5, foot_h, r * 0.6), line.front_paint.uv)
-	var segments := 16
-	var tube := r * 0.24
-	for i in segments:
-		var a := TAU * (i + 0.5) / segments
-		var radial := side * cos(a) + up * sin(a)
-		var tangent := side * -sin(a) + up * cos(a)
-		_box(st, front + radial * (r - tube * 0.5), tangent, radial, f,
-			Vector3(TAU * r / segments * 1.08, tube, r * 0.45), line.front_paint.uv)
-	root.add_child(_commit(st, "Front", line.front_paint.material))
-
-	# Rear: a low notch, ears below the line. At half the front's distance from the eye it draws twice the size, so ears up
-	# to the line hid the ring's bottom and filled the screen; kept low it sits under the ring and the front post rises out of it.
-	st = _begin()
-	var notch := r * 0.9
-	var ear_w := r * 0.5
-	var ear_top := rear.y - r * 0.5
-	var notch_bottom := rear.y - r * 0.85
-	var base_bottom := minf(float(line.rear_top), notch_bottom - r * 0.1)
-	_box(st, rear + up * ((base_bottom + notch_bottom) * 0.5 - rear.y), side, up, f,
-		Vector3(notch + ear_w * 2.0, notch_bottom - base_bottom, r * 0.8), line.rear_paint.uv)
-	for s: float in [-1.0, 1.0]:
-		var c := rear + side * s * (notch * 0.5 + ear_w * 0.5)
-		c.y = (notch_bottom + ear_top) * 0.5
-		_box(st, c, side, up, f, Vector3(ear_w, ear_top - notch_bottom, r * 0.8), line.rear_paint.uv)
-	root.add_child(_commit(st, "Rear", line.rear_paint.material))
-	return root
+	return GSSimRigHooks.iron_build(line, forward)
 
 
 ## Every triangle of every mesh under [param node], in [param space]'s coordinates, as bare corners (three to a triangle),
@@ -241,40 +194,3 @@ static func _triangles(node: Node, space: Node3D) -> Array[Dictionary]:
 ## anisotropic filter (SightFit.sharpen) turns those into per-pixel black and white speckle on llvmpipe.
 const UV_SPREAD := 0.001
 const UV_CORNERS: Array[Vector2] = [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1)]
-
-
-static func _begin() -> SurfaceTool:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	return st
-
-
-static func _commit(st: SurfaceTool, name: String, material: Material) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.name = name
-	mi.mesh = st.commit()
-	if material != null:
-		mi.mesh.surface_set_material(0, material)
-	return mi
-
-
-## A box at [param c] with axes [param x], [param y], [param z] and full [param size], every
-## corner within [constant UV_SPREAD] of [param uv] so it takes the one colour of the swatch under it.
-static func _box(st: SurfaceTool, c: Vector3, x: Vector3, y: Vector3, z: Vector3, size: Vector3, uv: Vector2) -> void:
-	var ax := [x.normalized() * size.x * 0.5, y.normalized() * size.y * 0.5, z.normalized() * size.z * 0.5]
-	# Each face: its outward normal axis and two in-plane axes with a × b = n, so
-	# (-a-b, -a+b, +a+b, +a-b) runs clockwise seen from outside, Godot's front face.
-	for i in 3:
-		for sgn: float in [1.0, -1.0]:
-			var n: Vector3 = ax[i] * sgn
-			var a: Vector3 = ax[(i + 1) % 3]
-			var b: Vector3 = ax[(i + 2) % 3]
-			if a.cross(b).dot(n) < 0.0:
-				b = -b
-			var centre := c + n
-			var corners := [centre - a - b, centre - a + b, centre + a + b, centre + a - b]
-			var normal := n.normalized()
-			for k: int in [0, 1, 2, 0, 2, 3]:
-				st.set_normal(normal)
-				st.set_uv(uv + UV_CORNERS[k] * UV_SPREAD)
-				st.add_vertex(corners[k])
