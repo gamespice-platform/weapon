@@ -20,6 +20,7 @@ extends "gs_weapon_arsenal_lanes.gd"
 ## behaviour; it does not touch this.
 
 
+const _LaneConfig := preload("gs_weapon_arsenal_lanes.gd")
 const _Epoch := preload("res://addons/gs_weapon/core/gs_weapon_tuning_epoch.gd")
 
 ## Validates the catalogue and makes the arsenal usable. [b]Validates rather than trusts:[/b] a duplicate id
@@ -209,6 +210,11 @@ var _outcome_class: Script = GSWeaponOutcome
 var _idle_out: GSWeaponOutcome
 
 
+func _init() -> void:
+	super()
+	_lane_config = _LaneConfig
+
+
 ## Zeroes [member phase_us] and [member phase_calls].
 static func clear_phases() -> void:
 	if _turn != null:
@@ -243,8 +249,7 @@ func _advance_reload(tick: int) -> void:
 ## held on a weapon inside its cadence, with no switch, charge, burst or release that a behaviour would be handed it for.
 ## A rig asks it before working out where the barrel points, which costs physics rays on a tick no shot can leave.
 func is_cooling_for(command: GSWeaponCommand, ctx: GSWeaponContext) -> bool:
-	if not _ready_for_use or disabled or _switch_done_tick >= 0 or ctx.tick >= _next_use_tick:
-		return false
+	return GSSimArsenalTurn.is_cooling_for(self, command, ctx)
 
 	var wanted := GSWeaponCommand.BUTTON_ATTACK | GSWeaponCommand.BUTTON_FIRE_MODE
 	if (command.buttons & wanted) != GSWeaponCommand.BUTTON_ATTACK or (ctx.sprinting and ctx.sprint_blocks_fire):
