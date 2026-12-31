@@ -101,6 +101,7 @@ var glide_sync_ticks: int = 8
 ## Null without it, and then nobody can throw.
 var _native: Object = Native.make(&"GSSimKnives", &"tick", 199)
 
+var _knife_factory: Script = Knife
 var _knives: Dictionary = {}
 var _next_id: int = 1
 var _aim_held: Dictionary = {}
@@ -126,10 +127,6 @@ func count() -> int:
 
 func get_knife(id: int) -> Knife:
 	return _knives.get(id, null)
-
-
-func entries() -> Array:
-	return _knives.values()
 
 
 ## The throw power for [param held_seconds] of winding up under [param rules_dict]: 1 without `charge`.
@@ -175,17 +172,6 @@ func _path_point(k: Knife, s: float) -> Array:
 	return _native.call(&"path_point", k, s) if _native != null else [k.origin, k.path_dir]  # perf-lint: allow dynamic_call optional native class, not called per tick
 
 
-## Whether knife [param id] is gliding (no gravity), and the turn it glides with: for the wire.
-func glides(id: int) -> bool:
-	var k: Knife = _knives.get(id, null)
-	return k != null and k.glide
-
-
-func turn_of(id: int) -> Vector3:
-	var k: Knife = _knives.get(id, null)
-	return k.turn if k != null and k.glide else Vector3.ZERO
-
-
 ## Server, every tick after the players moved.
 # native-twin: GSSimKnives.tick
 func tick(current_tick: int, delta: float) -> void:
@@ -199,55 +185,6 @@ func tick(current_tick: int, delta: float) -> void:
 func _finish(k: Knife, to: int, returning: bool) -> void:
 	if _native != null:
 		_native.finish(self, k, to, returning)
-
-
-## Client: one knife event from the server. [param motion] is the velocity in flight, else the blade's facing;
-## [param glide] and [param turn] are [method glides] and [method turn_of] on the server.
-func mirror(id: int, owner: int, phase: int, victim: int, at: Vector3, motion: Vector3, glide: bool = false, turn: Vector3 = Vector3.ZERO) -> void:
-	if is_authority:
-		return
-	var k: Knife = _knives.get(id, null)
-	if phase == Phase.GONE:
-		if k != null:
-			_drop_view(k)
-			var _gone := _knives.erase(id)
-		return
-	if k == null:
-		k = Knife.new()
-		k.id = id
-		_knives[id] = k
-	var was := k.phase
-	k.owner = owner
-	k.phase = phase
-	k.victim = victim
-	k.at = at
-	k.velocity = motion if phase == Phase.FLY else Vector3.ZERO
-	k.glide = glide and phase == Phase.FLY
-	k.turn = turn if k.glide else Vector3.ZERO
-	if motion.length() > 0.01:
-		k.facing = motion.normalized()
-	if phase == Phase.FLY and k.bounces == 0 and was == Phase.FLY and k.age > 0 and not glide:
-		k.bounces = 1
-	if phase != Phase.STUCK:
-		return
-	var rider = _rider(victim)
-	if was != Phase.STUCK or k.holder == null or (k.riding and rider == null):
-		k.seek = SEEK_SECONDS
-		k.part = null
-	k.riding = rider != null
-	if k.riding:
-		k.offset = at - (rider.controller.state.position as Vector3)
-
-
-func _rider(id: int):
-	var p = player_for.call(id) if player_for.is_valid() and id != 0 else null
-	return p if p != null and p.is_alive() else null
-
-
-## Client: where the ragdolls and the blood are. Cheap; called every frame.
-func bind_view(ragdoll_layer: Node, blood_layer: Node) -> void:
-	ragdolls = ragdoll_layer
-	blood = blood_layer
 
 
 ## Releases the model and its wound mark when the knife is gone.
