@@ -19,8 +19,8 @@ func _test_native_rays() -> void:
 		var id := drops.spawn({"id": &"rifle", "magazine": 5, "reserve": 0}, at, Vector3.ZERO, 1)
 		drops.mirror_settled(id, Transform3D(Basis(), at))
 		var body: RigidBody3D = drops._entries[id]["body"]
-		var half := drops._half_extents(body)
-		boxes.append(AABB(at + drops._centre(body) - half, half * 2.0))
+		var half := body.get_meta(&"half_extents") as Vector3
+		boxes.append(AABB(at + (body.get_meta(&"shape_centre") as Vector3) - half, half * 2.0))
 	var wrong := ""
 	var hits := 0
 	var met_boxes := 0

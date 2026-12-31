@@ -8,8 +8,6 @@ const _Native := preload("../core/gs_weapon_native.gd")
 var _clock: float = 0.0
 ## The native rows; null only without the library, which is reported once, and then the drops fall but never settle or expire.
 var _rows: Object = _Native.make(&"GSSimDropClock", &"positions_of", 205)
-## Added to the radius [method any_in_reach] asks, so float rounding can only let a far drop through to the exact scan, never stop a near one.
-const REACH_PAD := 0.001
 
 
 ## Drops that are moving right now.
@@ -17,33 +15,9 @@ func active_count() -> int:
 	return _rows.active() if _rows != null else 0
 
 
-func _add_row(rows: Object, id: int) -> void:
-	var e: Dictionary = _entries[id]  # perf-lint: allow untyped_array the drop's row is a plain Dictionary
-	var body: RigidBody3D = e["body"]
-	rows.add(id, body, e["size"], _half_extents(body), e["origin"], e["last"], PackedFloat64Array([  # perf-lint: allow alloc one short array when a drop is made
-		e["age"], e["life"], e["delay"], e["still"], e.get("moving", 0.0), e["touched"], 1.0 if bool(e["rest"]) else 0.0, e.get("ground_in", -1)]))
-
-
-func _take_times(id: int) -> void:
-	var times: PackedFloat64Array = _rows.times_of(id)
-	if times.is_empty():
-		return
-	var e: Dictionary = _entries[id]  # perf-lint: allow untyped_array the drop's row is a plain Dictionary
-	e["age"] = times[0]
-	e["delay"] = times[2]
-	e["still"] = times[3]
-	e["moving"] = times[4]
-	e["touched"] = times[5]
-	if times[7] >= 0.0:
-		e["ground_in"] = int(times[7])
-	e["last"] = _rows.last_of(id)
-
-
 ## Refreshes [member _entries]'s times for a reader of all of them (a joiner's snapshot, the cap's pick).
 func _sync_times() -> void:
-	if _rows != null:
-		for id: int in _entries:
-			_take_times(id)
+	GSSimWeaponDropReads.sync_times(self)
 
 
 ## Where each drop in [param ids] lies now (the origin of [method snapshot]'s [code]at[/code]), in order, as one packed
@@ -58,35 +32,23 @@ func _expired() -> PackedInt64Array:
 	return _rows.expired() if _rows != null else PackedInt64Array()
 
 
-func _touch(id: int) -> void:
-	_entries[id]["touched"] = _clock
-	if _rows != null: _rows.touched(id, _clock)
-
-
 ## A number that only grows, and changes whenever a drop is added, removed, moved or has its ammunition changed:
 ## equal reads saw the same [method snapshot] ids, poses, states, rest flags and teams ([code]life[/code] aside).
 ## While any drop moves it changes every physics frame and [method tick], so a reader can cache what it builds on it.
 func revision() -> int:
-	var frame := Engine.get_physics_frames()
-	if frame != _revision_frame:
-		_revision_frame = frame
-		if active_count() > 0:
-			_revision += 1
-	return _revision
+	return GSSimWeaponDropReads.revision(self)
 
 
 ## Whether any drop lies within [param radius] of [param position], ignoring the pickup delay, teams and slots: false
 ## means [method take_for] and [method prompt_for] would find nothing there, so they stop before the full scan (most
 ## players, most ticks; API 63).
 func any_in_reach(position: Vector3, radius: float) -> bool:
-	if _rows == null or _entries.is_empty():
-		return false
-	return _rows.any_within(position, radius + REACH_PAD, revision())
+	return GSSimWeaponDropReads.any_in_reach(self, position, radius)
 
 
 ## The keys of [param players] (key to a player with a [code]controller.state[/code]) that have a drop within
 ## [param radius] of a point [param lift] over their feet, in the table's order: only they can take one, so a game asks
 ## [method take_for] for them and for nobody else. Empty while nothing lies about.
 # native-twin: GSSimDropClock.players_within
-func players_in_reach(players: Variant, lift: float, radius: float) -> Array[Variant]:
-	return _rows.players_within(players, lift, radius + REACH_PAD, revision()) if _rows != null else []
+func players_in_reach(players: Variant, lift: float, radius: float) -> Array:
+	return GSSimWeaponDropReads.players_in_reach(self, players, lift, radius)

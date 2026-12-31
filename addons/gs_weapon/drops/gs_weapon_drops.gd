@@ -111,10 +111,6 @@ func prompt_for(arsenal: Object, position: Vector3, direction: Vector3, source: 
 	return {} if _ticks == null else _ticks.prompt_for(self, arsenal, position, direction, source, taker_team)
 
 
-func _team(player_id: int) -> int:
-	return int(team_of.call(player_id)) if team_of.is_valid() else 0
-
-
 ## The team stamped on drop [param drop_id] when it was dropped (0 none).
 func drop_team(drop_id: int) -> int:
 	return int(_entries[drop_id]["team"]) if _entries.has(drop_id) else 0
@@ -122,8 +118,6 @@ func drop_team(drop_id: int) -> int:
 
 ## The weapon a swap took out of the slot, back in the world .
 func _put_out(state: Dictionary, lay: Vector3, taker_at: Vector3, aim: Vector3, taker_id: int, r: GSWeaponDropRules) -> void: # perf-lint: allow untyped_array a drop's state is spawn()'s own shape
-	r = r if r != null else rules
-	if not taker_at.is_finite():
 	GSSimWeaponTicks.put_out(self, state, lay, taker_at, aim, taker_id, r)
 
 

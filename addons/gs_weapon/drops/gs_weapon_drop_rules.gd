@@ -179,27 +179,17 @@ func model_length_m() -> float:
 
 ## [member pickup_radius] as [method resolve] would give it for [param source], without building a copy (per player a tick).
 func pickup_radius_for(source: Object) -> float:
-	return _class_float(source, &"drop_pickup_radius", pickup_radius)
+	return GSSimWeaponDropReads.class_number(source, &"drop_pickup_radius", pickup_radius)
 
 
 ## [member use_radius] as [method resolve] would give it for [param source], without building a copy.
 func use_radius_for(source: Object) -> float:
-	return _class_float(source, &"drop_use_radius", use_radius)
+	return GSSimWeaponDropReads.class_number(source, &"drop_use_radius", use_radius)
 
 
 ## [member key_hold] as [method resolve] would give it for [param source], without building a copy.
 func key_hold_for(source: Object) -> float:
-	return _class_float(source, &"drop_key_hold", key_hold)
-
-
-# One float field of [method resolve]: [param base] unless [param source] sets [param key] to a number of 0 or more.
-static func _class_float(source: Object, key: StringName, base: float) -> float:
-	if source == null:
-		return base
-	var v: Variant = source.get(key)
-	if v == null or (v is bool) or float(v) < 0.0:
-		return base
-	return float(v)
+	return GSSimWeaponDropReads.class_number(source, &"drop_key_hold", key_hold)
 
 
 ## What is wrong with the strict rules ([member settle_max_sec], [member refall_max]) as set directly, one line each; empty when
