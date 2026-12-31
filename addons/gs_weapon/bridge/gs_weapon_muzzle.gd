@@ -62,51 +62,13 @@ static func attach(
 ) -> Node3D:
 	if parent == null or not ResourceLoader.exists(SCRIPT_PATH):
 		return null
-	var script: GDScript = load(SCRIPT_PATH)
-	if not script.call("available"):
-		return null
-	var extra := {KEY: flash_name(def)}
-	var size: int = script.call("size_for", category, extra, suppressed)
-	if size == 0:
-		return null
-	var key := _key(size, first_person)
-	var spare: Variant = _spares.get(key)
-	_spares.erase(key)
-	var flash: Node3D = null
-	if spare != null and is_instance_valid(spare):
-		# A spare outlives its host (static), so a scene change frees it: typing it before the check errors.
-		flash = spare
-		# Warmed under the node it is attached to: moving a built flash re-enters its whole subtree, which costs as much as building it.
-		flash.process_mode = Node.PROCESS_MODE_INHERIT
-		# The spare is taken: start the next one for this size and view now, a node a frame, so a second gun of the same flash size finds its flash built instead of building it inside its first shot.
-		if parent.is_inside_tree():
-			Callable(GSWeaponMuzzle, "warm").call_deferred(parent, category, def, first_person, suppressed)
-		if flash.get_parent() == parent:
-			return flash
-		if flash.get_parent() != null:
-			flash.get_parent().remove_child(flash)
-	else:
-		flash = script.new()
-		flash.set("size", size)
-		flash.set("first_person", first_person)
-		flash.set("variant", WARM_VARIANTS[hash(key) % WARM_VARIANTS.size()])
-		flash.set("config", _tuned())
-	parent.add_child(flash)
-	return flash
+	return ClassDB.class_call_static(&"GSSimWeaponMuzzle", &"attach", parent, category, def, first_person, suppressed)
 
 
 ## Sets [param flash] (from [method attach]) to its aimed-down-sights or hip form: call it before each [code]fire()[/code] with whether the view is aimed. With gs-fx API 18 an aimed flash also draws at its config's [code]aimed_opacity[/code]. The flash keeps its place when [param aimed] is false.
 static func set_aimed(flash: Node3D, aimed: bool) -> void:
-	if flash == null:
-		return
-	if not flash.has_meta(HOME_META):
-		flash.set_meta(HOME_META, flash.position)
-	var home: Vector3 = flash.get_meta(HOME_META)
-	flash.scale = Vector3.ONE * (aim_scale if aimed else 1.0)
-	flash.position = home + (Vector3(0.0, aim_lift, 0.0) if aimed else Vector3.ZERO)
-	# gs-fx API 18 dims an aimed first-person flash (its config's aimed_opacity), so the larger flash never floods the optic's lens.
-	if flash.has_method(&"set_aimed"):  # perf-lint: allow dynamic_call once per shot; gs-fx is optional, so its class is not named
-		flash.call(&"set_aimed", aimed)  # perf-lint: allow dynamic_call once per shot
+	if flash != null:
+		ClassDB.class_call_static(&"GSSimWeaponMuzzle", &"aim", flash, aimed)
 
 
 ## Starts building a flash for [param category] under [param host] (put the node [method attach] will get as its parent, in the tree, under the loading cover; a flash warmed elsewhere is moved, which re-enters it): its pool fills one instance a frame, and the next [method attach] for the same size and view takes it, so the first shot builds nothing. False with no GameSpice FX, no display or a size of none.
@@ -116,29 +78,7 @@ static func warm(
 ) -> bool:
 	if host == null or not ResourceLoader.exists(SCRIPT_PATH):
 		return false
-	var script: GDScript = load(SCRIPT_PATH)
-	if not script.call("available"):
-		return false
-	var size: int = script.call("size_for", category, {KEY: flash_name(def)}, suppressed)
-	if size == 0:
-		return false
-	var key := _key(size, first_person)
-	if _spares.has(key) and is_instance_valid(_spares[key]) and (_spares[key] as Node).is_inside_tree():
-		return true
-	if _spares.has(key) and is_instance_valid(_spares[key]):
-		(_spares[key] as Node).queue_free()
-	var flash: Node3D = script.new()
-	flash.set("size", size)
-	flash.set("first_person", first_person)
-	# Variants 2 and 3 of the Binbun flashes are pink-white and read as a pink star on a gun; pick among the warm ones.
-	flash.set("variant", WARM_VARIANTS[hash(key) % WARM_VARIANTS.size()])
-	flash.set("config", _tuned())
-	# The host may be a node a load gate froze (disabled): an inheriting flash would never build its pool.
-	flash.process_mode = Node.PROCESS_MODE_ALWAYS
-	host.add_child(flash)
-	_spares[key] = flash
-	_warm_msec = Time.get_ticks_msec()
-	return true
+	return ClassDB.class_call_static(&"GSSimWeaponMuzzle", &"warm", host, category, def, first_person, suppressed)
 
 
 ## The meshes and materials every weapon flash draws (the warm variants, every size), for the loading cover's
@@ -196,53 +136,11 @@ static var _applied_fp := -1.0
 
 
 static func _tuned() -> Resource:
-	if _config == null or _stale():
-		var cfg: Resource = (load(CONFIG_PATH) as GDScript).new()
-		for prop: StringName in _LIGHT_PROPS:
-			# An older gs-fx lacks the colour and size fields: set only what its config has.
-			if prop in cfg:
-				cfg.set(prop, _light_value(prop))
-		_config = cfg
-		_applied_scale = light_scale
-		_applied_color = light_color
-		_applied_range = light_range
-		_applied_core = flash_color
-		_applied_edge = flash_edge_color
-		_applied_emission = emission_scale
-		_applied_world = world_scale
-		_applied_fp = first_person_scale
-	return _config
-
-
-static func _stale() -> bool:
-	return (_applied_scale != light_scale or _applied_color != light_color or _applied_range != light_range
-		or _applied_core != flash_color or _applied_edge != flash_edge_color or _applied_emission != emission_scale
-		or _applied_world != world_scale or _applied_fp != first_person_scale)
-
-
-static func _light_value(prop: StringName) -> Variant:
-	match prop:
-		&"light_color":
-			return light_color
-		&"light_range":
-			return light_range
-		&"flash_color":
-			return flash_color
-		&"flash_edge_color":
-			return flash_edge_color
-		&"emission_scale":
-			return emission_scale
-		&"world_scale":
-			return world_scale
-		&"first_person_scale":
-			return first_person_scale
-	return light_scale
-
-
-static func _key(size: int, first_person: bool) -> String:
-	return "%d/%s" % [size, first_person]
+	return ClassDB.class_call_static(&"GSSimWeaponMuzzle", &"tuned")
 
 
 ## Plays one flash; false when [param flash] is null or skipped.
 static func fire(flash: Node3D) -> bool:
-	return flash != null and is_instance_valid(flash) and bool(flash.call("fire"))
+	return flash != null and is_instance_valid(flash) and ClassDB.class_call_static(&"GSSimWeaponMuzzle", &"fire", flash)
+
+
