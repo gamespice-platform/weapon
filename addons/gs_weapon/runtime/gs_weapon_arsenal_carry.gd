@@ -111,17 +111,12 @@ func add_ammo(pool: StringName, amount: int) -> int:
 
 ## The fire mode in hand ([enum GSWeaponDef.Fire]), or -1 with nothing held.
 func fire_mode() -> int:
-	var s := current()
-	return s.fire_mode() if s != null else -1
+	return GSSimArsenalTurn.current_fire_mode(self)
 
 
 ## The modes the held gun lets the player choose between; one entry when it has no choice.
 func fire_modes_available() -> Array[GSWeaponDef.Fire]:
-	var s := current()
-	var out: Array[GSWeaponDef.Fire] = []
-	if s != null:
-		out.append_array(s.def.allowed_fire_modes())
-	return out
+	return GSSimArsenalTurn.available_fire_modes(self)
 
 
 ## Selects [param mode] on the held gun; false when the gun does not support it or is mid-burst.
