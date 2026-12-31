@@ -2,6 +2,8 @@
 
 What a player holds and uses: a catalogue of weapon definitions that each name a behaviour script by path. Guns, bows, melee, thrown charges, beams, and anything your game writes that none of those describe. Adding a weapon is a script, a definition and a row in a table, never an edit to the addon.
 
+Requires Godot 4.7+.
+
 GameSpice addon, MIT licence, built with Claude Code; run `examples/weapon_selftest.tscn` headless for the tests. Weapons in the games of [Zee's Games](https://zeesgames.com) are defined and fired through it on live servers. Bug reports go to the [issue tracker](https://github.com/gamespice-platform/weapon/issues).
 
 ## In game
@@ -18,7 +20,7 @@ Fatal Contact: attachments on a marksman rifle.
 
 ## Install / Getting started
 
-1. Get [Godot 4.7](https://godotengine.org/download).
+1. Get [Godot 4.7+](https://godotengine.org/download).
 2. Either use [GameSpice Bootstrap](https://github.com/gamespice-platform/bootstrap), which clones every project and links the addons, or copy `addons/gs_weapon/`, gs-core's `addons/gs_core/` and [GameSpice Combat](https://github.com/gamespice-platform/combat)'s `addons/gs_combat/` into your project and enable gs-weapon in *Project > Project Settings > Plugins*.
 
 ```bash
