@@ -1,7 +1,7 @@
 class_name GSWeaponDropKey
 extends RefCounted
 
-## One player's drop key: call [method step] every tick with the key state (server), [method client_progress] for a ring.
+## One player's drop key: call [method step] every tick with the key state (server).
 ## With [member GSWeaponDropRules.key_hold] at 0 a press throws at once; above 0 the throw happens after that hold.
 ## One instance per role (a listen host needs two); call [method reset] on death, respawn, disconnect and weapon switch.
 
@@ -27,16 +27,3 @@ func step(drops: GSWeaponDrops, arsenal: Object, origin: Vector3, aim: Vector3, 
 		pressed: bool, delta: float, source: Object = null, inherit: Vector3 = Vector3.ZERO) -> int:
 	return 0 if _native == null else int(_native.drop_key(self, drops, arsenal, origin, aim, owner_id,  # perf-lint: allow dynamic_call optional native class, one call per player and tick
 		pressed, delta, source, inherit))
-
-
-## Client side, for a progress ring: 0..1 while the key is held toward a throw, else 0. [param active] is whether a
-## throw is possible now (armed, not dead, not disabled); false shows no ring. Use [method hold_time_for] for [param hold_time].
-func client_progress(pressed: bool, delta: float, hold_time: float, active: bool = true) -> float:
-	hold.hold_time = hold_time
-	var _e := hold.step(pressed, delta, active and hold_time > 0.0)
-	return hold.progress
-
-
-## The hold the server uses for [param source] (a class def or null), so the ring matches per-class overrides.
-static func hold_time_for(rules: GSWeaponDropRules, source: Object = null) -> float:
-	return rules.key_hold_for(source)

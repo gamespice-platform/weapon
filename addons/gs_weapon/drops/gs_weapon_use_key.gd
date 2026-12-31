@@ -10,11 +10,6 @@ var hold := GSWeaponUseHold.new()
 var _was_down: bool = false
 
 
-## Whether the key runs a hold over this prompt: the weapon in hand, or a replacement the rules put behind a hold.
-static func _holds(info: Dictionary) -> bool:
-	return info.get("mode", "") == "ammo" or bool(info.get("hold", false))
-
-
 ## Server side. Returns true while the key is busy with a drop (so nothing else should act on it).
 # native-twin: GSSimWeaponKeys.use_key
 func step(drops: GSWeaponDrops, arsenal: Object, position: Vector3, direction: Vector3, taker_id: int,
@@ -23,8 +18,8 @@ func step(drops: GSWeaponDrops, arsenal: Object, position: Vector3, direction: V
 		Vector2i(taker_id, taker_team), pressed, delta, source))
 
 
-## Client side, for the progress ring: 0..1 while the key is held over the weapon in hand, else 0.
+## Client side, for the progress ring: 0..1 while the key is held over the weapon in hand, else 0. A client that also
+## draws the panel makes one call a frame instead: `GSSimWeaponPrompt.frame`.
+# native-twin: GSSimWeaponKeys.fill
 func client_progress(info: Dictionary, pressed: bool, delta: float, hold_time: float) -> float:
-	hold.hold_time = hold_time
-	var _e := hold.step(pressed, delta, not info.is_empty() and _holds(info))
-	return hold.progress
+	return 0.0 if _native == null else float(_native.fill(hold, info, pressed, delta, hold_time))  # perf-lint: allow dynamic_call optional native class, one call per frame

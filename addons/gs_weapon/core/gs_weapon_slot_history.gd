@@ -41,9 +41,5 @@ func back(current: int, usable: Callable = Callable()) -> int:
 	return 0
 
 
-func last() -> int:
-	return _seen[_seen.size() - 1] if not _seen.is_empty() else 0
-
-
 func forget() -> void:
 	_seen.clear()

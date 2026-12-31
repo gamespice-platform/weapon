@@ -31,17 +31,8 @@ func tick(delta: float) -> void:
 		_native.blind_tick(self, delta)
 
 
-## How hard [param victim] is blinded: the strongest flash of this stretch, 0 once it has ended. Never lowered by a weaker flash.
-func strength(victim: int) -> float:
-	return float(_strengths.get(victim, 0.0)) if is_blind(victim) else 0.0
-
-
 func remaining(victim: int) -> float:
 	return maxf(0.0, float(_ends.get(victim, 0.0)) - _now) if _ends.has(victim) else 0.0
-
-
-func is_blind(victim: int) -> bool:
-	return remaining(victim) > 0.0
 
 
 ## Lifts [param victim]'s blind (death, respawn).

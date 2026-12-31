@@ -8,7 +8,6 @@ addons/gs_weapon/core/gs_weapon_ammo.gd::set_cap::unported_gdscript	7
 addons/gs_weapon/core/gs_weapon_ammo_type.gd::alters_flight::unported_gdscript	1
 addons/gs_weapon/core/gs_weapon_ammo_types.gd::_scan_for_weapon::unported_gdscript	8
 addons/gs_weapon/core/gs_weapon_ammo_types.gd::get_type::unported_gdscript	1
-addons/gs_weapon/core/gs_weapon_ammo_types.gd::ids::unported_gdscript	5
 addons/gs_weapon/core/gs_weapon_ammo_types.gd::type_for_weapon::unported_gdscript	5
 addons/gs_weapon/core/gs_weapon_attachment.gd::fits::unported_gdscript	15
 addons/gs_weapon/core/gs_weapon_attachment.gd::item::unported_gdscript	1
@@ -57,14 +56,11 @@ addons/gs_weapon/core/gs_weapon_slot.gd::id::unported_gdscript	1
 addons/gs_weapon/core/gs_weapon_slot.gd::magazine_space::unported_gdscript	3
 addons/gs_weapon/core/gs_weapon_slot.gd::tell::unported_gdscript	3
 addons/gs_weapon/core/gs_weapon_slot_history.gd::back::unported_gdscript	7
-addons/gs_weapon/core/gs_weapon_slot_history.gd::last::unported_gdscript	1
 addons/gs_weapon/core/gs_weapon_slot_history.gd::note::unported_gdscript	8
 addons/gs_weapon/core/gs_weapon_spawn.gd::speed::unported_gdscript	1
 addons/gs_weapon/drops/gs_weapon_drops_clock.gd::_first_allowed::unported_gdscript	11
 addons/gs_weapon/drops/gs_weapon_pickup_view.gd::_size_text::unported_gdscript	6
-addons/gs_weapon/grenade/gs_blind_ledger.gd::is_blind::unported_gdscript	1
 addons/gs_weapon/grenade/gs_blind_ledger.gd::remaining::unported_gdscript	1
-addons/gs_weapon/grenade/gs_blind_ledger.gd::strength::unported_gdscript	1
 addons/gs_weapon/grenade/gs_utility_zones.gd::victim::unported_gdscript	1
 addons/gs_weapon/input/gs_weapon_wheel.gd::target::unported_gdscript	14
 addons/gs_weapon/runtime/gs_weapon_bullets.gd::spawn::unported_gdscript	12

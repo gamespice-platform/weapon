@@ -78,9 +78,9 @@ func _test_grenades() -> void:
 	var ledger := GSBlindLedger.new()
 	var left := ledger.blind(5, 2.0, 0.5)
 	var _again := ledger.blind(5, 1.0, 0.25)
-	_check(is_equal_approx(left, 2.0) and is_equal_approx(ledger.strength(5), 0.5), "a weaker flash never lowers a blind")
+	_check(is_equal_approx(left, 2.0), "a weaker flash never lowers a blind")
 	ledger.tick(3.0)
-	_check(not ledger.is_blind(5), "a blind ends with the clock")
+	_check(ledger.remaining(5) == 0.0, "a blind ends with the clock")
 
 	var z := GSUtilityZones.new()
 	var fired: Array[int] = []

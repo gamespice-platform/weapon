@@ -73,12 +73,3 @@ func get_type(id: StringName) -> GSWeaponAmmoType:
 ## The type [param weapon_id] fires when no round is loaded: one whose `guns` lists it, else the `default` one, else null.
 func type_for_weapon(weapon_id: StringName) -> GSWeaponAmmoType:
 	return GSSimWeaponFired.ammo_for(self, weapon_id)
-
-
-## Ids in text order.
-func ids() -> Array[StringName]:
-	var out: Array[StringName] = []
-	for k: StringName in _types:
-		out.append(k)
-	out.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
-	return out

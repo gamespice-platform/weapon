@@ -48,13 +48,6 @@ static var _warm_msec := 0
 static var _config: Resource = null
 
 
-## The profile's size name ("big", "none"...), or "" when the weapon does not say.
-static func flash_name(def: GSWeaponDef) -> String:
-	if def == null:
-		return ""
-	return str(def.params.get(KEY, ""))
-
-
 ## Builds a flash under [param parent] (a muzzle point or view-model node) and returns it, or null with no GameSpice FX, no display, or a size of none. Call [method fire] per shot.
 static func attach(
 	parent: Node3D, category: String, def: GSWeaponDef = null,
@@ -142,5 +135,3 @@ static func _tuned() -> Resource:
 ## Plays one flash; false when [param flash] is null or skipped.
 static func fire(flash: Node3D) -> bool:
 	return flash != null and is_instance_valid(flash) and ClassDB.class_call_static(&"GSSimWeaponMuzzle", &"fire", flash)
-
-

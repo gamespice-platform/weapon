@@ -34,7 +34,6 @@ addons/gs_weapon/bridge/gs_weapon_loadout.gd::fill::untyped_array	1
 addons/gs_weapon/bridge/gs_weapon_loadout.gd::fitted_rows::alloc	2
 addons/gs_weapon/bridge/gs_weapon_muzzle.gd::_key::string_build	1
 addons/gs_weapon/bridge/gs_weapon_muzzle.gd::fire::dynamic_call	1
-addons/gs_weapon/bridge/gs_weapon_muzzle.gd::flash_name::string_build	1
 addons/gs_weapon/bridge/gs_weapon_muzzle.gd::warm_done::alloc	1
 addons/gs_weapon/bridge/gs_weapon_muzzle.gd::warm_done::dynamic_call	1
 addons/gs_weapon/bridge/gs_weapon_muzzle.gd::warm_done::string_build	1
@@ -109,7 +108,6 @@ addons/gs_weapon/drops/gs_weapon_pickup_view.gd::_t::dynamic_call	1
 addons/gs_weapon/drops/gs_weapon_pickup_view.gd::show_prompt::alloc	1
 addons/gs_weapon/drops/gs_weapon_pickup_view.gd::show_prompt::untyped_array	1
 addons/gs_weapon/drops/gs_weapon_pickup_view.gd::text_for::untyped_array	1
-addons/gs_weapon/drops/gs_weapon_use_key.gd::_holds::untyped_array	1
 addons/gs_weapon/drops/gs_weapon_use_key.gd::client_progress::untyped_array	1
 addons/gs_weapon/math/gs_weapon_ballistics_rules.gd::fields::untyped_array	1
 addons/gs_weapon/math/gs_weapon_ballistics_rules.gd::scaled::alloc	1

@@ -571,9 +571,7 @@ func _test_muzzle() -> void:
 	_section("the muzzle flash bridge falls back without gs-fx or a display")
 
 	var d := _rifle()
-	_check(GSWeaponMuzzle.flash_name(d) == "" and GSWeaponMuzzle.flash_name(null) == "", "no profile size is an empty name")
 	d.params[GSWeaponMuzzle.KEY] = "big"
-	_check(GSWeaponMuzzle.flash_name(d) == "big", "the profile's size name is read")
 	var host := Node3D.new()
 	add_child(host)
 	_check(not GSWeaponMuzzle.warm(host, "rifle", d), "warm builds nothing here (no gs-fx or headless)")
@@ -643,5 +641,5 @@ func _test_slot_history() -> void:
 	h.note(6)
 	_check(h.back(6, func(slot: int) -> bool: return slot != 2) == 4, "a slot that cannot be drawn is skipped")
 	h.forget()
-	_check(h.back(1) == 0 and h.last() == 1, "no history gives 0")
+	_check(h.back(1) == 0, "no history gives 0")
 	_done()

@@ -82,7 +82,6 @@ addons/gs_weapon/bridge/gs_weapon_muzzle.gd::_light_value::hot_gdscript	16
 addons/gs_weapon/bridge/gs_weapon_muzzle.gd::_stale::hot_gdscript	3
 addons/gs_weapon/bridge/gs_weapon_muzzle.gd::_tuned::hot_gdscript	15
 addons/gs_weapon/bridge/gs_weapon_muzzle.gd::fire::hot_gdscript	1
-addons/gs_weapon/bridge/gs_weapon_muzzle.gd::flash_name::hot_gdscript	3
 addons/gs_weapon/bridge/gs_weapon_muzzle.gd::set_aimed::hot_gdscript	9
 addons/gs_weapon/bridge/gs_weapon_muzzle.gd::spare_count::hot_gdscript	1
 addons/gs_weapon/bridge/gs_weapon_muzzle.gd::warm_done::hot_gdscript	12
@@ -105,8 +104,6 @@ addons/gs_weapon/core/gs_weapon_command.gd::read::hot_gdscript	4
 addons/gs_weapon/core/gs_weapon_command.gd::sanitise::hot_gdscript	8
 addons/gs_weapon/core/gs_weapon_command.gd::set_button::hot_gdscript	4
 addons/gs_weapon/core/gs_weapon_command.gd::write::hot_gdscript	4
-addons/gs_weapon/drops/gs_weapon_drop_key.gd::client_progress::hot_gdscript	3
-addons/gs_weapon/drops/gs_weapon_drop_key.gd::hold_time_for::hot_gdscript	1
 addons/gs_weapon/drops/gs_weapon_drop_rules.gd::_class_float::hot_gdscript	6
 addons/gs_weapon/drops/gs_weapon_drop_rules.gd::follow_cvars::hot_gdscript	11
 addons/gs_weapon/drops/gs_weapon_drop_rules.gd::key_hold_for::hot_gdscript	1
@@ -191,7 +188,6 @@ addons/gs_weapon/drops/gs_weapon_pickup_view.gd::_t::hot_gdscript	1
 addons/gs_weapon/drops/gs_weapon_pickup_view.gd::show_prompt::hot_gdscript	16
 addons/gs_weapon/drops/gs_weapon_use_hold.gd::cancel::hot_gdscript	3
 addons/gs_weapon/drops/gs_weapon_use_hold.gd::is_holding::hot_gdscript	1
-addons/gs_weapon/drops/gs_weapon_use_key.gd::_holds::hot_gdscript	1
 addons/gs_weapon/drops/gs_weapon_use_key.gd::client_progress::hot_gdscript	3
 addons/gs_weapon/input/gs_weapon_wheel.gd::step_for::hot_gdscript	10
 addons/gs_weapon/math/gs_weapon_ballistics_rules.gd::fields::hot_gdscript	1
