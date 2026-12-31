@@ -37,9 +37,7 @@ const MARK_FRONT := "sight_front"
 ## `{}` when there is nothing to measure, else `rear`/`front` (the sight points), `ring`, `top`, `rear_top`/`front_top`, `width`,
 ## `back` (the gun's back end along the line, to keep the stock off the near plane) and `rear_paint`/`front_paint` (`{material, uv}`).
 static func measure(weapon: Node, space: Node3D, forward: Vector3) -> Dictionary:
-	var job := SightLineJob.new(weapon, space, forward)
-	job.run()
-	return job.result
+	return ClassDB.class_call_static(&"GSSimRigHooks", &"iron_measure", weapon, space, forward)
 
 
 ## [method measure] as a job a prewarm can work a few milliseconds a frame (`job.step(usec)`, true when done, then `job.result`,
@@ -99,27 +97,14 @@ static func span(weapon: Node, space: Node3D, forward: Vector3, fraction: float,
 ## a pack's baked carbine) in [param space]; empty without marks. Used as is: no ring fitted, no sight built,
 ## because the model's own sights are what the eye lines up.
 static func from_marks(weapon: Node, space: Node3D, forward: Vector3) -> Dictionary:
-	var rear := weapon.find_child(MARK_REAR, true, false) as Node3D
-	var front := weapon.find_child(MARK_FRONT, true, false) as Node3D
-	if rear == null or front == null:
-		return {}
-	var to_space := space.global_transform.affine_inverse()
-	var r := to_space * rear.global_transform.origin
-	var fr := to_space * front.global_transform.origin
-	# The back end, for the eye relief: the furthest point behind the rear mark along forward.
-	var f := forward.normalized()
-	var back_t := r.dot(f)
-	for tri: Dictionary in _triangles(weapon, space):
-		for p: Vector3 in [tri.a, tri.b, tri.c]:
-			back_t = minf(back_t, p.dot(f))
-	return {"rear": r, "front": fr, "back": r + f * (back_t - r.dot(f)), "marked": true}
+	return ClassDB.class_call_static(&"GSSimRigHooks", &"iron_marks", weapon, space, forward)
 
 
 ## [param line] with a ring of radius [param ring] (model metres): the ring's centre is the
 ## line, standing on the highest top between the sights, so the line's height follows it.
 ## The view model sizes the ring by how far from the eye it ends up (see [constant RING_DEGREES]).
 static func with_ring(line: Dictionary, ring: float) -> Dictionary:
-	return SightLineJob.ring_line(line, ring)
+	return ClassDB.class_call_static(&"GSSimRigHooks", &"iron_ring", line, ring)
 
 
 ## The sight itself: a node of meshes in the same space the line was measured in.
@@ -178,7 +163,7 @@ static func build(line: Dictionary, forward: Vector3) -> Node3D:
 ## no Dictionary per triangle: what [method spans] reads. Same walk and skips as [method triangles_of]; corners expanded
 ## natively (SurfaceTool.deindex), not [method Mesh.get_faces], which snaps them to 0.1 mm.
 static func faces_of(node: Node, space: Node3D) -> PackedVector3Array:
-	return SightLineJob.gather(node, space)
+	return ClassDB.class_call_static(&"GSSimRigHooks", &"iron_faces", node, space)
 
 
 ## How much wider than a triangle's own footprint a ray's x and z may sit and still be tried.
@@ -191,9 +176,7 @@ const SpanJob := preload("gs_weapon_span_job.gd")
 ## (`{low, high, length}` or `{}` each) without a Dictionary per triangle and without a ray test per triangle:
 ## each ray is tried on the triangles whose footprint holds it.
 static func spans(faces: PackedVector3Array, forward: Vector3, fractions: Array) -> Array:
-	var job := SpanJob.new(faces, forward, fractions)
-	job.run()
-	return job.result
+	return ClassDB.class_call_static(&"GSSimRigHooks", &"iron_spans", faces, forward, fractions)
 
 
 ## [method spans] as a job a prewarm can work a few milliseconds a frame (`job.step(usec)`, true when done, then `job.result`).
