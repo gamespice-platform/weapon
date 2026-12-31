@@ -5,25 +5,8 @@ extends GSSimWeaponScopeNode
 ## [b]A Control a game places, not something the view model adds[/b] (that is a 3D node that knows nothing of the HUD): put
 ## one in the HUD full-rect and set [member fraction] each frame from `aim_fraction()` while `is_scoped()`, or by your own rule.
 
-## How visible, 0 to 1 (this and the other drawn setters redraw only on a change: [method follow] sets them every frame). Faded rather than switched so the cut from the weapon to the scope
-## is not a flash of black.
-@export_range(0.0, 1.0, 0.01) var fraction: float = 0.0:
-	set(value):
-		var next: float = clampf(value, 0.0, 1.0)
-		if next != fraction:
-			fraction = next
-			queue_redraw()
-
 ## The circle's diameter as a fraction of the screen's shorter side.
 @export_range(0.2, 1.0, 0.01) var circle: float = 0.9
-
-## The lens's size as a share of [member circle] while the scope comes up: it grows toward 1.
-@export_range(0.05, 1.0, 0.01) var lens_scale: float = 1.0:
-	set(value):
-		var next: float = clampf(value, 0.05, 1.0)
-		if next != lens_scale:
-			lens_scale = next
-			queue_redraw()
 
 @export var surround_colour: Color = Color(0.0, 0.0, 0.0, 1.0)
 @export var reticle_colour: Color = Color(0.0, 0.0, 0.0, 0.9)
@@ -47,27 +30,9 @@ extends GSSimWeaponScopeNode
 ## Colour fringing at the lens edge, in pixels at 1080 tall. 0 for none.
 @export_range(0.0, 6.0, 0.25) var fringe: float = 1.5
 
-## 1: the scope is a lens drawn at the middle of a normal screen, the world inside it enlarged by a second camera (see [method bind_camera]).
-## 2: the scope fills the screen: the lens is the main camera's own zoomed view and everything outside the circle is black.
-@export_range(1, 2, 1) var mode: int = 1:
-	set(value):
-		var next: int = clampi(value, 1, 2)
-		if next != mode:
-			mode = next
-			queue_redraw()
-
 ## Mode 1: the lens's diameter as a fraction of the screen's shorter side.
 @export_range(0.15, 0.9, 0.01) var lens_circle: float = 0.46
 
-## How much of the picture is clear (0 solid, 1 not drawn), for a scope looked through on the move; [method follow] sets it.
-@export_range(0.0, 1.0, 0.01) var clear: float = 0.0:
-	set(value):
-		var next: float = clampf(value, 0.0, 1.0)
-		if next != clear:
-			clear = next
-			queue_redraw()
-
-## Mode 1: the lens picture's side in pixels at most; it is also scaled down to the lens's size on screen.
 @export_range(64, 2048, 1) var lens_pixels: int = 768
 
 ## Mode 1: how much the lens's field of view is of the camera's: 0.25 is a 4x zoom.
@@ -97,143 +62,6 @@ func _ready() -> void:
 func bind_camera(camera: Camera3D, hide_layers: int = 0) -> void:
 	_source = camera
 	_hide_mask = hide_layers
-
-
-## Whether the lens renders at all: not headless, a mode-1 scope that is showing, a camera to follow.
-func lens_active() -> bool:
-	return mode == 1 and fraction > 0.0 and clear < 1.0 and is_instance_valid(_source) \
-		and DisplayServer.get_name() != "headless"
-
-
-func _draw() -> void:
-	if fraction <= 0.0 or clear >= 1.0:
-		return
-	if mode == 1:
-		_draw_lens()
-		return
-
-	var size_px := size
-	var centre := size_px * 0.5
-	var radius := minf(size_px.x, size_px.y) * circle * 0.5 * lens_scale
-	var surround := Color(surround_colour, surround_colour.a * fraction * (1.0 - clear))
-	var unit := size_px.y / 1080.0
-
-	# The surround as four rectangles and a ring of quads around the circle: Godot has no
-	# "draw everything but a circle", and a polygon with a hole is not one call either.
-	draw_rect(Rect2(0.0, 0.0, centre.x - radius, size_px.y), surround)
-	draw_rect(Rect2(centre.x + radius, 0.0, size_px.x - centre.x - radius, size_px.y), surround)
-	draw_rect(Rect2(centre.x - radius, 0.0, radius * 2.0, centre.y - radius), surround)
-	draw_rect(Rect2(centre.x - radius, centre.y + radius, radius * 2.0, size_px.y - centre.y - radius), surround)
-	_draw_corners(centre, radius, surround)
-
-	if glass_tint.a > 0.0:
-		draw_circle(centre, radius, Color(glass_tint, glass_tint.a * fraction), true, -1.0, true)
-
-	if vignette > 0.0:
-		_draw_edge_shadow(centre, radius, fraction)
-
-	_draw_rim(centre, radius, unit)
-	_draw_reticle(centre, radius, unit)
-
-
-## Mode 1: the world through a lens in the middle of the screen, rim and reticle on it, nothing else darkened.
-func _draw_lens() -> void:
-	var centre := size * 0.5
-	var radius := minf(size.x, size.y) * lens_circle * 0.5 * lens_scale
-	var unit := size.y / 1080.0
-	var alpha := fraction * (1.0 - clear)
-	var points := PackedVector2Array()
-	var uvs := PackedVector2Array()
-	var steps := 72
-	for i in range(steps):
-		var a := TAU * float(i) / float(steps)
-		var dir := Vector2(cos(a), sin(a))
-		points.append(centre + dir * radius)
-		uvs.append(Vector2(0.5, 0.5) + dir * 0.5)
-	if _port != null and lens_active():
-		draw_colored_polygon(points, Color(1.0, 1.0, 1.0, alpha), uvs, _port.get_texture())
-	else:
-		draw_colored_polygon(points, Color(0.02, 0.03, 0.03, 0.55 * alpha))
-	if glass_tint.a > 0.0:
-		draw_circle(centre, radius, Color(glass_tint, glass_tint.a * alpha), true, -1.0, true)
-	if vignette > 0.0:
-		_draw_edge_shadow(centre, radius, alpha)
-	_draw_rim(centre, radius, unit)
-	_draw_reticle(centre, radius, unit)
-
-
-## Dark falloff just inside the rim: stacked thin arcs, darkest at the edge.
-func _draw_edge_shadow(centre: Vector2, radius: float, strength: float) -> void:
-	# About one step per two pixels, so no ring of the shadow shows as a band at a large lens.
-	var steps := clampi(int(radius * vignette / 2.0), 16, 120)
-	var band := radius * vignette / float(steps)
-	for i in range(steps):
-		var t := float(i) / float(steps)
-		var inner := radius * (1.0 - vignette) + band * (float(i) + 0.5)
-		var alpha := 0.55 * t * t * strength
-		draw_arc(centre, inner, 0.0, TAU, 128, Color(0.0, 0.0, 0.0, alpha), band + 0.5, true)
-
-
-## The metal ring, a thin lit line inside it and a red and blue fringe either side of the edge.
-## The picture's opacity: faded in with the aim, out with the clear.
-func _shown() -> float:
-	return fraction * (1.0 - clear)
-
-
-func _draw_rim(centre: Vector2, radius: float, unit: float) -> void:
-	var rim := Color(rim_colour, rim_colour.a * _shown())
-	var thick := maxf(2.0, radius * rim_width)
-	draw_arc(centre, radius - thick * 0.5, 0.0, TAU, 128, rim, thick, true)
-	draw_arc(centre, radius - thick - 1.0, 0.0, TAU, 128, Color(0.55, 0.6, 0.65, 0.18 * _shown()), maxf(1.0, unit), true)
-	if fringe > 0.0:
-		var shift := fringe * unit
-		draw_arc(centre, radius - thick - shift, 0.0, TAU, 128, Color(1.0, 0.25, 0.2, 0.16 * _shown()), maxf(1.0, unit * 1.5), true)
-		draw_arc(centre, radius - thick - 2.0 * shift, 0.0, TAU, 128, Color(0.2, 0.4, 1.0, 0.14 * _shown()), maxf(1.0, unit * 1.5), true)
-
-
-## A duplex reticle: thin lines through the centre, heavy posts on the outer half left, right and
-## below, a mil scale on the thin part. Override to draw another.
-func _draw_reticle(centre: Vector2, radius: float, unit: float) -> void:
-	var c := centre
-	var reach := radius - maxf(2.0, radius * rim_width)
-	var thin := maxf(1.0, reticle_width * unit)
-	var line := Color(reticle_colour, reticle_colour.a * _shown())
-	var post_from := reach * 0.38
-
-	for direction in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
-		var stop: float = reach * 0.38 if direction != Vector2.UP else reach
-		draw_line(c + direction * 2.0 * unit, c + direction * stop, line, thin, true)
-	for direction in [Vector2.LEFT, Vector2.RIGHT, Vector2.DOWN]:
-		draw_line(c + direction * post_from, c + direction * reach, line, thin * 4.0, true)
-
-	if mil_ticks:
-		var step := reach * 0.045
-		for i in range(1, 8):
-			var long := i % 2 == 0
-			var half := (reach * 0.018 if long else reach * 0.011)
-			for sign_x in [-1.0, 1.0]:
-				var along: float = step * float(i) * sign_x
-				draw_line(c + Vector2(along, -half), c + Vector2(along, half), line, thin, true)
-			var down: float = step * float(i)
-			draw_line(c + Vector2(-half, down), c + Vector2(half, down), line, thin, true)
-			draw_line(c + Vector2(-half, -down), c + Vector2(half, -down), line, thin, true)
-	draw_circle(c, maxf(1.0, thin * 0.8), line, true, -1.0, true)
-
-
-## The black between the circle and its bounding square, as a fan per corner.
-func _draw_corners(centre: Vector2, radius: float, colour: Color) -> void:
-	var segments := 24
-
-	for corner in range(4):
-		var start := float(corner) * PI * 0.5
-		var square := centre + Vector2(cos(start + PI * 0.25), sin(start + PI * 0.25)) * radius * sqrt(2.0)
-		var points := PackedVector2Array([square])
-
-		for i in range(segments + 1):
-			var a := start + PI * 0.5 * float(i) / float(segments)
-			points.append(centre + Vector2(cos(a), sin(a)) * radius)
-
-		draw_colored_polygon(points, colour)
 
 
 ## The hash of the style last taken from a view: a style is copied when it changes, not every frame.
