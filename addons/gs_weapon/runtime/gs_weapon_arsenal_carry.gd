@@ -10,20 +10,6 @@ func take(slot: int) -> GSResult:
 		return GSResult.fail(GSError.CODE_INVALID, "Nothing in slot %d." % slot)
 	return GSResult.success(null)
 
-	if _current == slot and _shelf_of(slot).is_empty():
-		var next := _first_other_slot(slot)
-		_force_select(next)
-
-	var behind := _shelf_of(slot)
-	if behind.is_empty():
-		_slots.erase(slot)
-	else:
-		_slots[slot] = behind.pop_front()
-		if behind.is_empty():
-			_shelf.erase(slot)
-	carried_changed.emit()
-	return GSResult.success(null)
-
 
 ## API 56. On: [method clear] keeps each dropped behaviour renewed ([method GSWeaponBehaviour.renew]) and [method give]
 ## binds a kept one of the same weapon (about 8% of a kit give; same state key for key, proven in the selftest); one
@@ -221,29 +207,12 @@ func fire_modes_available() -> Array[GSWeaponDef.Fire]:
 
 ## Selects [param mode] on the held gun; false when the gun does not support it or is mid-burst.
 func set_fire_mode(mode: GSWeaponDef.Fire) -> bool:
-	var s := current()
-	if s == null or _burst_left > 0 or _charge_started >= 0:
-		return false
-	var i := s.def.allowed_fire_modes().find(mode)
-	if i < 0:
-		return false
-	if i != s.fire_mode_index:
-		s.fire_mode_index = i
-		GSLog.debug(CHANNEL, "fire mode changed", {"weapon": String(s.id()), "mode": GSWeaponDef.Fire.keys()[mode], "index": i})
-		fire_mode_changed.emit(_current, mode)
-	return true
+	return GSSimArsenalTurn.set_fire_mode(self, mode)
 
 
 ## Moves the held gun to its next allowed fire mode; false (nothing changes) when it has only one.
 func cycle_fire_mode() -> bool:
-	var s := current()
-	if s == null:
-		return false
-	var modes := s.def.allowed_fire_modes()
-	if modes.size() < 2:
-		return false
-	var next := modes[(clampi(s.fire_mode_index, 0, modes.size() - 1) + 1) % modes.size()]
-	return set_fire_mode(next)
+	return GSSimArsenalTurn.cycle_fire_mode(self)
 
 
 func _force_select(slot: int) -> void:

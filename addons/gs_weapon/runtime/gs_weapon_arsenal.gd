@@ -147,42 +147,19 @@ func equip(slot: int) -> bool:
 ## carries its slot every tick, and a switch restarted on each would push the holster
 ## deadline back for ever.
 func select(slot: int, tick: int) -> bool:
-	if disabled or slot == _current or not _slots.has(slot):
-		return false
-
-	if is_switching() and _switch_to == slot:
-		return false
-
-	var from := current()
-
-	_switch_to = slot
-	_holstering = true
-	_switch_done_tick = tick + (ticks_for(from.def, from.def.holster_ticks) if from != null else 0)
-
-	# A reload that survived a switch would finish into a magazine nobody is holding.
-	_cancel_transient()
-
-	return true
+	return GSSimArsenalTurn.select_slot(self, slot, tick)
 
 
 func select_next(tick: int) -> bool:
-	var all := slots()
-	if all.size() < 2:
-		return false
-	var at := all.find(_current)
-	return select(all[(at + 1) % all.size()], tick)
+	return GSSimArsenalTurn.select_relative(self, 1, tick)
 
 
 func select_previous(tick: int) -> bool:
-	var all := slots()
-	if all.size() < 2:
-		return false
-	var at := all.find(_current)
-	return select(all[(at - 1 + all.size()) % all.size()], tick)
+	return GSSimArsenalTurn.select_relative(self, -1, tick)
 
 
 func select_last(tick: int) -> bool:
-	return select(_previous, tick) if _slots.has(_previous) else false
+	return GSSimArsenalTurn.select_relative(self, 0, tick)
 
 
 ## Microseconds per part of [method simulate_tick] and [method idle_tick], summed while [member phase_timers] is on (a
@@ -250,17 +227,6 @@ func _advance_reload(tick: int) -> void:
 ## A rig asks it before working out where the barrel points, which costs physics rays on a tick no shot can leave.
 func is_cooling_for(command: GSWeaponCommand, ctx: GSWeaponContext) -> bool:
 	return GSSimArsenalTurn.is_cooling_for(self, command, ctx)
-
-	var wanted := GSWeaponCommand.BUTTON_ATTACK | GSWeaponCommand.BUTTON_FIRE_MODE
-	if (command.buttons & wanted) != GSWeaponCommand.BUTTON_ATTACK or (ctx.sprinting and ctx.sprint_blocks_fire):
-		return false
-
-	var slot := current()
-	if slot == null or slot.behaviour.tick_needs_context():
-		return false
-
-	var mode := slot.fire_mode()
-	return mode != GSWeaponDef.Fire.CHARGE and mode != GSWeaponDef.Fire.BURST
 
 
 ## The spread cone half-angle the weapon in hand would fire with now, for a crosshair; 0 with none.
