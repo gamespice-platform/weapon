@@ -16,7 +16,7 @@ extends RefCounted
 const KIND := "attachment"
 
 var _by_id: Dictionary = {}  ## StringName -> GSWeaponAttachment
-var _layouts: Dictionary = {}  ## [id, slot, mounts, tags] -> [method _layout]'s entry
+var _layouts: Dictionary = {}  ## [id, slot, mounts, tags] -> [method encode]'s wire layout
 ## [base def, its revision, fitting key] -> fitted copy, see [method apply]. [method add] and
 ## [method forget_fitted] drop them all.
 var _fitted: Dictionary = {}
@@ -269,82 +269,21 @@ func fit_fresh(def: GSWeaponDef, fitting: GSWeaponFitting) -> GSResult:
 
 # --- Replication ------------------------------------------------------------
 
-## Bits one mount needs: enough for 0 (none) to the number of choices.
-static func _bits_for(choices: int) -> int:
-	var bits := 0
-	while (1 << bits) < choices + 1:
-		bits += 1
-	return bits
-
-
-func _sorted_mounts(def: GSWeaponDef) -> Array[StringName]:
-	var out: Array[StringName] = def.mounts.duplicate()
-	out.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
-	return out
-
-
-## The wire layout of [param def]: [code][mounts in text order, choice list per mount, bits per mount][/code], memoed per
-## value of what [method GSWeaponAttachment.fits] reads (id, slot, mounts, tags); [method add] drops them all. A server
-## pulls it twice a player a tick, and building it sorts every id (about 25 us a pull).
-func _layout(def: GSWeaponDef) -> Array:
-	var hit: Array = _layouts.get([def.id, def.slot, def.mounts, def.tags], [])
-	if not hit.is_empty():
-		return hit
-	# Stored with copies: a key that changed under the dictionary would never be found again.
-	var key := [def.id, def.slot, def.mounts.duplicate(), def.tags.duplicate()]
-	var choices := choices_for(def)
-	var mounts := _sorted_mounts(def)
-	var lists: Array = []
-	var bits := PackedInt32Array()
-	for m in mounts:
-		var list: Array = choices[m]
-		lists.append(list)
-		bits.append(_bits_for(list.size()))
-	hit = [mounts, lists, bits]
-	_layouts[key] = hit
-	return hit
-
-
 ## Bits [method encode] uses for [param def]. Compare with [constant GSWeaponNetSync.FITTED_BITS].
 func code_bits(def: GSWeaponDef) -> int:
-	var total := 0
-	for bits in (_layout(def)[2] as PackedInt32Array):
-		total += bits
-	return total
+	return GSSimWeaponPull.attachment_bits(self, def)
 
 
 ## The fitting as one integer: per mount of [member GSWeaponDef.mounts] in text order, the
 ## 1-based index in [method choices_for] (0 = none), each in just enough bits, first mount in
 ## the low bits. Anything that does not fit is encoded as none.
 func encode(def: GSWeaponDef, fitting: GSWeaponFitting) -> int:
-	var layout := _layout(def)
-	var mounts: Array[StringName] = layout[0]
-	var lists: Array = layout[1]
-	var bits: PackedInt32Array = layout[2]
-	var code := 0
-	var shift := 0
-	for i in mounts.size():
-		var index := (lists[i] as Array).find(fitting.attachment_on(mounts[i])) + 1
-		code |= index << shift
-		shift += bits[i]
-	return code
+	return GSSimWeaponPull.encode_attachment(self, def, fitting)
 
 
 ## The inverse of [method encode]. An index past the choices decodes as none.
 func decode(def: GSWeaponDef, code: int) -> GSWeaponFitting:
-	var layout := _layout(def)
-	var mounts: Array[StringName] = layout[0]
-	var lists: Array = layout[1]
-	var bits: PackedInt32Array = layout[2]
-	var out := GSWeaponFitting.make(def.id)
-	var shift := 0
-	for i in mounts.size():
-		var list: Array = lists[i]
-		var index := (code >> shift) & ((1 << bits[i]) - 1)
-		shift += bits[i]
-		if index >= 1 and index <= list.size():
-			out.fit(mounts[i], list[index - 1])
-	return out
+	return GSSimWeaponPull.decode_attachment(self, def, code)
 
 
 func describe() -> Dictionary:
