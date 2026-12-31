@@ -23,39 +23,7 @@ func add(item: StringName, weight: float = 1.0, tags: PackedStringArray = Packed
 
 ## The entries [param filter] allows with a positive weight, in the order they were added.
 func candidates(filter: Dictionary = {}) -> Array[Dictionary]:
-	var any := _strs(filter.get("tags_any"))
-	var all := _strs(filter.get("tags_all"))
-	var none := _strs(filter.get("tags_none"))
-	var ids := _strs(filter.get("ids"))
-	var out: Array[Dictionary] = []
-	for e in entries:
-		if float(e["weight"]) <= 0.0:
-			continue
-		var tags: PackedStringArray = e["tags"]
-		if not ids.is_empty() and not ids.has(String(e["id"])):
-			continue
-		if not any.is_empty() and not _shares(tags, any):
-			continue
-		if not _has_all(tags, all) or _shares(tags, none):
-			continue
-		out.append(e)
-	return out
-
-
-## The entry [param unit] (0 up to 1, from a seeded stream) lands on by weight; empty when the filter leaves nothing.
-func pick(filter: Dictionary, unit: float) -> Dictionary:
-	var pool := candidates(filter)
-	var total := 0.0
-	for e in pool:
-		total += float(e["weight"])
-	if pool.is_empty() or total <= 0.0:
-		return {}
-	var at := clampf(unit, 0.0, 0.9999999) * total
-	for e in pool:
-		at -= float(e["weight"])
-		if at < 0.0:
-			return e
-	return pool[pool.size() - 1]
+	return GSSimWeaponTicks.pool_candidates(self, filter)
 
 
 ## Builds a pool from its config mapping (entries end up in id order, so layering order never changes a draw): `kind`, `channel`, `entries` (list of `{id, weight, tags, data, kind}`) and an optional `catalogue` block that adds every def of [param defs] (`GSWeaponDef`s) whose tags match `{tags_any, tags_none, weight, weights: {id: w}}`. An explicit entry replaces a catalogue one of the same id. [param weigher] `(channel, id, weight) -> weight` lets the game re-weigh every entry (0 removes it).
@@ -115,10 +83,3 @@ static func _shares(a: PackedStringArray, b: PackedStringArray) -> bool:
 		if a.has(x):
 			return true
 	return false
-
-
-static func _has_all(a: PackedStringArray, b: PackedStringArray) -> bool:
-	for x in b:
-		if not a.has(x):
-			return false
-	return true

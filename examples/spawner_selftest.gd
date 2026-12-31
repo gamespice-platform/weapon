@@ -93,10 +93,10 @@ func _test_pool() -> void:
 	_check(pool.candidates({"tags_all": "primary,shell"}).size() == 1, "tags_all, comma string")
 	_check(pool.candidates({"tags_none": ["primary"]}).size() == 1, "tags_none")
 	_check(pool.candidates({"ids": ["rifle", "nothing"]}).size() == 1, "ids")
-	_check(pool.pick({}, 0.0)["id"] == &"pistol", "unit 0 is the first entry by id")
-	_check(pool.pick({}, 0.2)["id"] == &"rifle", "entries are in id order, so file order never changes a draw")
-	_check(pool.pick({}, 0.99)["id"] == &"shotgun", "unit 0.99 is the last")
-	_check(pool.pick({"ids": ["none"]}, 0.1).is_empty(), "an empty filter gives nothing")
+	_check(GSSimWeaponTicks.pool_pick(pool, {}, 0.0)["id"] == &"pistol", "unit 0 is the first entry by id")
+	_check(GSSimWeaponTicks.pool_pick(pool, {}, 0.2)["id"] == &"rifle", "entries are in id order, so file order never changes a draw")
+	_check(GSSimWeaponTicks.pool_pick(pool, {}, 0.99)["id"] == &"shotgun", "unit 0.99 is the last")
+	_check(GSSimWeaponTicks.pool_pick(pool, {"ids": ["none"]}, 0.1).is_empty(), "an empty filter gives nothing")
 	var defs: Array = []
 	for t in [["a", "primary"], ["b", "primary"], ["c", "melee"]]:
 		var d := GSWeaponDef.new()
