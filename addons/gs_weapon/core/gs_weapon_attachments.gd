@@ -109,47 +109,11 @@ func ids() -> Array[StringName]:
 
 ## Mount -> text-ordered ids that fit, for every mount of [param def] (possibly empty lists).
 func choices_for(def: GSWeaponDef) -> Dictionary:
-	var out: Dictionary = {}
-	for m in def.mounts:
-		out[m] = [] as Array[StringName]
-	for id in ids():
-		var att: GSWeaponAttachment = _by_id[id]
-		if att.fits(def):
-			(out[att.mount] as Array[StringName]).append(id)
-	return out
+	return GSSimArsenalTurn.attachment_choices(self, def)
 
 
 func validate_fitting(def: GSWeaponDef, fitting: GSWeaponFitting) -> GSResult:
-	if fitting.weapon_id != def.id:
-		return GSResult.fail(
-			GSError.CODE_STATE,
-			"The fitting is for %s, not %s." % [String(fitting.weapon_id), String(def.id)]
-		)
-	for m in fitting.mounts():
-		var id := fitting.attachment_on(m)
-		var att: GSWeaponAttachment = _by_id.get(id, null)
-		if att == null:
-			return GSResult.fail(
-				GSError.CODE_INVALID, "There is no attachment %s." % String(id), String(id)
-			)
-		if att.mount != m or not def.mounts.has(m):
-			return GSResult.fail(
-				GSError.CODE_CONFLICT,
-				"%s cannot go on mount %s of %s." % [String(id), String(m), String(def.id)],
-				String(id)
-			)
-		if not att.fits(def):
-			return GSResult.fail(
-				GSError.CODE_FORBIDDEN,
-				"%s does not fit %s." % [String(id), String(def.id)], String(id)
-			)
-		for blocked in att.blocks:
-			if fitting.attachment_on(blocked) != &"":
-				return GSResult.fail(
-					GSError.CODE_CONFLICT,
-					"%s blocks mount %s." % [String(id), String(blocked)], String(id)
-				)
-	return GSResult.success(fitting)
+	return GSSimArsenalTurn.validate_fitting(self, def, fitting)
 
 
 ## A copy of [param fitting] with everything illegal dropped. Never fails: a replicated code
@@ -176,20 +140,7 @@ func _clashes(fitting: GSWeaponFitting, att: GSWeaponAttachment) -> bool:
 ## [param fitting] with [param id] put on [param mount], or taken off when it is already there or
 ## [param id] is empty. Whatever the new one clashes with comes off. Fails like [method validate_fitting].
 func toggle(def: GSWeaponDef, fitting: GSWeaponFitting, mount: StringName, id: StringName) -> GSResult:
-	var out := fitting.duplicate_fitting()
-	if id == &"" or fitting.attachment_on(mount) == id:
-		out.remove(mount)
-		return GSResult.success(out)
-	var att: GSWeaponAttachment = _by_id.get(id, null)
-	if att != null:
-		out.remove(mount)
-		for m in out.mounts():
-			var other: GSWeaponAttachment = _by_id.get(out.attachment_on(m), null)
-			if att.blocks.has(m) or (other != null and other.blocks.has(mount)):
-				out.remove(m)
-	out.fit(mount, id)
-	var res := validate_fitting(def, out)
-	return res if not res.ok else GSResult.success(out)
+	return GSSimArsenalTurn.toggle_fitting(self, def, fitting, mount, id)
 
 
 ## Field -> [before, after] for every number that differs between [param base] and [param fitted]
