@@ -3,33 +3,6 @@ extends "sections_attach.gd"
 ## Thrown knives: the charged throw, the Boomerang's closed loop and homing, sticking in a survivor, the wire.
 
 
-## GameSpice Net is not a dependency: a tape that hands back what was written, in order, stands in for its writer and reader.
-class Tape extends RefCounted:
-	var values: Array = []
-	var read_at: int = 0
-
-	func _put(v) -> void:
-		values.append(v)
-
-	func _take():
-		read_at += 1
-		return values[read_at - 1] if read_at <= values.size() else null
-
-	func write_varint(v: int) -> void: _put(v)
-	func write_uint(v: int, _bits: int) -> void: _put(v)
-	func write_bool(v: bool) -> void: _put(v)
-	func write_float32(v: float) -> void: _put(v)
-	func write_direction(v: Vector3, _bits: int) -> void: _put(v.normalized())
-	func write_vector3_range(v: Vector3, _lo: float, _hi: float, _bits: int) -> void: _put(v)
-	func read_varint() -> int: return int(_take())
-	func read_uint(_bits: int) -> int: return int(_take())
-	func read_bool() -> bool: return bool(_take())
-	func read_float32() -> float: return float(_take())
-	func read_direction(_bits: int) -> Vector3: return _take()
-	func read_vector3_range(_lo: float, _hi: float, _bits: int) -> Vector3: return _take()
-	func ok() -> bool: return read_at <= values.size()
-
-
 class KnifeState extends RefCounted:
 	var position: Vector3 = Vector3.ZERO
 	var velocity: Vector3 = Vector3.ZERO
@@ -425,14 +398,15 @@ func _test_knife_boomerang_stick() -> void:
 
 func _test_knife_wire() -> void:
 	_section("thrown knife: wire carries the glide")
-	var w := Tape.new()
+	var w := GSSimNetWriter.new()
 	var turn := Vector3(0.0, -3.9, 0.0)
 	GSWeaponKnifeWire.write_knife(w, 7, 1, GSWeaponKnives.Phase.FLY, 0, Vector3(1.0, 2.0, 3.0), Vector3(0.0, 0.0, -30.0), true, turn)
 	GSWeaponKnifeWire.write_knife(w, 8, 1, GSWeaponKnives.Phase.REST, 0, Vector3.ZERO, Vector3.FORWARD)
-	var r := w
-	var one := GSWeaponKnifeWire.read_knife(r)
-	var two := GSWeaponKnifeWire.read_knife(r)
-	_check(one["ok"] and one["glide"] and one["turn"] == turn, "glide and turn round-trip", str(one["turn"]))
+	var r := GSSimNetReader.new()
+	r._bytes = w.to_bytes()
+	var one: Dictionary = GSWeaponKnifeWire.read_knife(r)
+	var two: Dictionary = GSWeaponKnifeWire.read_knife(r)
+	_check(one["ok"] and one["glide"] and (one["turn"] as Vector3).distance_to(turn) < 0.01, "glide and turn round-trip", str(one["turn"]))
 	_check(two["ok"] and not two["glide"] and two["turn"] == Vector3.ZERO and two["id"] == 8, "a plain event after it still reads")
 	var client := GSWeaponKnives.new()
 	client.is_authority = false
