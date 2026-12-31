@@ -47,6 +47,7 @@ var _next_id: int = 1
 var _order: int = 0
 var _scan_left: float = 0.0
 var _support_left: float = 0.0
+var _fitting_type: Script = GSWeaponFitting
 var _ticks: Object = _Native.make(&"GSSimWeaponTicks", &"drops", 330)
 
 
@@ -174,83 +175,24 @@ func spawn(state: Dictionary, origin: Vector3, velocity: Vector3, owner_id: int,
 ## The weapon within reach whose slot [param arsenal] has empty goes into it. Returns the drop id, or 0.
 ## Automatic pickup: does nothing unless [member GSWeaponDropRules.auto_pickup] is on, so a game cannot forget the gate.
 func take_for(arsenal: Object, position: Vector3, taker_id: int, source: Object = null) -> int:
-	if not is_authority or arsenal == null:
-		return 0
-	# auto_pickup and allow_pickup are not class keys, so the rules hold what resolve would give; the reach test answers
-	# for the class's radius without building the copy, which only a player with a drop in reach now pays for.
-	if not rules.auto_pickup or not rules.allow_pickup or not any_in_reach(position, rules.pickup_radius_for(source)):
-		return 0
-	return _take_near(arsenal, position, taker_id, rules.resolve(source))
+	return 0 if _ticks == null else _ticks.take_for(self, arsenal, position, taker_id, source)
 
 
 func _take_near(arsenal: Object, position: Vector3, taker_id: int, r: GSWeaponDropRules) -> int:
-	if not is_authority or arsenal == null:
-		return 0
-	return _take(arsenal, _nearest(arsenal, position, Vector3.ZERO, r.pickup_radius, _team(taker_id), true), taker_id, r, false, false, position)
+	return 0 if _ticks == null else _ticks.take_near(self, arsenal, position, taker_id, r)
 
 
 ## The use key. A tap ([param held] false) takes the drop looked at into a free slot, or unloads its ammunition
 ## into the same weapon carried (overflow stays); a different weapon is replaced at once. A hold ([GSWeaponUseHold])
 ## over the same weapon replaces it fully, attachments trading. Returns the drop id, or 0.
 func use(arsenal: Object, position: Vector3, direction: Vector3, taker_id: int, source: Object = null, held: bool = false) -> int:
-	if not is_authority or arsenal == null:
-		return 0
-	var r := rules.resolve(source)
-	return _take(arsenal, _nearest(arsenal, position, direction, r.use_radius, _team(taker_id)), taker_id, r, held, true, position, direction)
+	return 0 if _ticks == null else _ticks.use_drop(self, arsenal, position, direction, taker_id, source, held)
 
 
 ## What a "press use" prompt shows for the drop [param position] looks at: {id, weapon, magazine,
 ## reserve, can_take}, or empty when none is in reach. Works on a client, from what it was told.
 func prompt_for(arsenal: Object, position: Vector3, direction: Vector3, source: Object = null, taker_team: int = 0) -> Dictionary:
-	var radius := rules.use_radius_for(source)
-	if not rules.allow_pickup or not any_in_reach(position, radius):
-		return {}
-	var id := _nearest(null, position, direction, radius, taker_team)
-	if id == 0:
-		return {}
-	var state: Dictionary = _entries[id]["state"]
-	var can := true
-	if arsenal != null and arsenal.get(&"catalogue") != null:
-		can = arsenal.get(&"catalogue").call(&"get_def", StringName(state["id"])) != null
-	var mode := "take"
-	var hold := false
-	var ammo_ok := false
-	if can and arsenal != null and arsenal.get(&"catalogue") != null:
-		var def: Object = arsenal.get(&"catalogue").call(&"get_def", StringName(state["id"]))
-		var slot_no: int = def.get(&"slot")
-		if bool(arsenal.call(&"carries", StringName(state["id"]))):
-			mode = "ammo"
-			hold = true
-		elif arsenal.call(&"has_slot", slot_no) and arsenal.call(&"weapons_in", slot_no).size() >= int(arsenal.call(&"slot_capacity")):
-			mode = "swap"
-			hold = rules.resolve(source).swap_hold
-		if mode != "take":
-			ammo_ok = _ammo_fits(arsenal, state, def)
-	return {"id": id, "weapon": StringName(state["id"]), "magazine": state.get("magazine", 0),
-		"reserve": state.get("reserve", 0), "can_take": can, "mode": mode, "hold": hold, "ammo_ok": ammo_ok,
-		"at": (_entries[id]["body"] as Node3D).global_position, "fitted": state.has("fit")}
-
-
-## Whether a tap could move any of the drop's rounds into [param arsenal]: the weapon in that slot draws on the same pool and the pool has room.
-func _ammo_fits(arsenal: Object, state: Dictionary, def: Object) -> bool:
-	var pool: StringName = def.get(&"ammo_type")
-	if pool == &"" or int(state.get("reserve", 0)) + int(state.get("magazine", 0)) <= 0:
-		return false
-	var in_slot: Array = arsenal.call(&"weapons_in", def.get(&"slot"))
-	if in_slot.is_empty() or in_slot[0].def.ammo_type != pool:
-		return false
-	var ammo: Object = arsenal.call(&"ammo")
-	return ammo == null or int(ammo.call(&"cap", pool)) <= 0 or int(ammo.call(&"count", pool)) < int(ammo.call(&"cap", pool))
-
-
-## The best drop within [param radius] of [param position]; with [param arsenal], only one whose slot is empty.
-## A drop in front of [param direction] beats one behind at the same distance.
-func _nearest(arsenal: Object, position: Vector3, direction: Vector3, radius: float, taker_team: int = 0, empty_only: bool = false) -> int:
-	if not rules.allow_pickup:
-		return 0
-	if _rows == null:
-		return 0
-	return _first_allowed(arsenal, _rows.nearest(position, direction, radius), taker_team, empty_only)
+	return {} if _ticks == null else _ticks.prompt_for(self, arsenal, position, direction, source, taker_team)
 
 
 func _team(player_id: int) -> int:
@@ -262,48 +204,7 @@ func drop_team(drop_id: int) -> int:
 	return int(_entries[drop_id]["team"]) if _entries.has(drop_id) else 0
 
 
-## Takes drop [param best] into [param arsenal]: into a free slot as it lay. The same weapon twice unloads into the
-## reserve (the overflow stays), or with [param held] trades fittings. Another weapon in the slot is swapped out from
-## the taker's hands, below their eye at [param taker_at], with their velocity plus a toss along [param aim].
-func _take(arsenal: Object, best: int, taker_id: int, r: GSWeaponDropRules = null, held: bool = false, keyed: bool = false, taker_at: Vector3 = Vector3.INF,
-		aim: Vector3 = Vector3.ZERO) -> int:
-	if best == 0:
-		return 0
-	var e: Dictionary = _entries[best]
-	var state: Dictionary = e["state"]
-	var id := StringName(state["id"])
-	var def: Object = arsenal.get(&"catalogue").call(&"get_def", id)
-	var swapped: Dictionary = {}
-	var was_current := false
-	if def != null and arsenal.call(&"has_slot", def.get(&"slot")):
-		var slot_no: int = def.get(&"slot")
-		if bool(arsenal.call(&"carries", id)):
-			return _replace_same(arsenal, best, def, taker_id) if held and keyed else _unload(arsenal, best, def, taker_id)
-		var in_slot: Array = arsenal.call(&"weapons_in", slot_no)
-		if in_slot.size() >= int(arsenal.call(&"slot_capacity")):
-			if keyed and not held and r != null and r.swap_hold:
-				return _unload(arsenal, best, def, taker_id) if in_slot[0].def.ammo_type == def.get(&"ammo_type") else 0
-			was_current = int(arsenal.call(&"current_slot")) == slot_no
-			swapped = arsenal.call(&"drop_from_slot", slot_no, keep_slots)
-			if swapped.is_empty():
-				return 0
-	var given: Object = arsenal.call(&"give", id, false)
-	if given == null or not given.get(&"ok"):
-		if not swapped.is_empty():
-			var _undo: Object = arsenal.call(&"give", StringName(swapped["id"]), false)
-			arsenal.call(&"apply_dropped", swapped)
-		return 0
-	arsenal.call(&"apply_dropped", state)
-	if was_current:
-		arsenal.call(&"bring_to_hand", def.get(&"slot"))
-	var lay: Vector3 = (e["body"] as Node3D).global_position
-	_remove(best, taker_id)
-	if not swapped.is_empty():
-		_put_out(swapped, lay, taker_at, aim, taker_id, r)
-	return best
-
-
-## The weapon a swap took out of the slot, back in the world (see [method _take]).
+## The weapon a swap took out of the slot, back in the world .
 func _put_out(state: Dictionary, lay: Vector3, taker_at: Vector3, aim: Vector3, taker_id: int, r: GSWeaponDropRules) -> void: # perf-lint: allow untyped_array a drop's state is spawn()'s own shape
 	r = r if r != null else rules
 	if not taker_at.is_finite():
@@ -312,82 +213,6 @@ func _put_out(state: Dictionary, lay: Vector3, taker_at: Vector3, aim: Vector3, 
 	var dir := aim.normalized() if aim.length() > 0.001 else Vector3.ZERO
 	var moving: Vector3 = velocity_of.call(taker_id) if velocity_of.is_valid() else Vector3.ZERO # perf-lint: allow dynamic_call once per use-key swap
 	var _back := spawn(state, taker_at + Vector3.DOWN * r.swap_drop_below, moving + dir * r.swap_toss, taker_id, r, dir)
-
-
-## Holding the use key over the weapon already in hand replaces it with the drop's: magazine, fitting and fire
-## mode trade places (the one in hand lands on the floor as it was), while the reserve stays with its owner so
-## ammunition is conserved. Returns the drop id, or 0 when the two are identical.
-func _replace_same(arsenal: Object, best: int, def: Object, taker_id: int) -> int:
-	var state: Dictionary = _entries[best]["state"]
-	var slot_no: int = def.get(&"slot")
-	var front: Array = arsenal.call(&"weapons_in", slot_no)
-	if front.is_empty() or front[0].call(&"id") != def.get(&"id"):
-		return 0
-	var mine: Object = front[0]
-	var held_mag: int = mine.magazine
-	var held_fm: int = mine.fire_mode_index
-	var held_fit: Dictionary = {}
-	var traded_fit := arsenal.get(&"attachments") != null
-	if traded_fit:
-		var fitting: Object = arsenal.call(&"fitting_at", slot_no)
-		if fitting != null and not bool(fitting.call(&"is_empty")):
-			held_fit = fitting.call(&"to_dictionary")
-	var new_fit: Dictionary = state.get("fit", {}) if state.get("fit", null) is Dictionary else {}
-	var new_mag := clampi(int(state.get("magazine", 0)), 0, maxi(int(def.get(&"magazine")), 0))
-	var new_fm := int(state.get("fm", 0))
-	if held_mag == new_mag and held_fm == new_fm and (not traded_fit or held_fit == new_fit):
-		return 0
-	if traded_fit and held_fit != new_fit:
-		var incoming := GSWeaponFitting.make(def.get(&"id"))
-		if not new_fit.is_empty():
-			var parsed := GSWeaponFitting.from_dictionary(new_fit)
-			if not parsed.ok:
-				return 0
-			incoming = parsed.value
-		var applied: Object = arsenal.call(&"fit", slot_no, incoming)
-		if applied == null or not bool(applied.get(&"ok")):
-			return 0
-		if held_fit.is_empty():
-			state.erase("fit")
-		else:
-			state["fit"] = held_fit
-	mine.magazine = new_mag
-	mine.fire_mode_index = clampi(new_fm, 0, maxi(mine.def.allowed_fire_modes().size() - 1, 0))
-	state["magazine"] = held_mag
-	if held_fm != 0:
-		state["fm"] = held_fm
-	else:
-		state.erase("fm")
-	_touch(best)
-	_revision += 1
-	_contents_revision += 1
-	ammo_changed.emit(best, state)
-	return best
-
-
-## Moves a dropped weapon's ammunition (reserve first, then the magazine) into [param arsenal]'s pool of
-## the same weapon, as far as the pool has room; what does not fit stays in the drop.
-func _unload(arsenal: Object, best: int, def: Object, taker_id: int) -> int:
-	var state: Dictionary = _entries[best]["state"]
-	var pool: StringName = def.get(&"ammo_type")
-	var reserve := int(state.get("reserve", 0))
-	var mag := int(state.get("magazine", 0))
-	if pool == &"" or reserve + mag <= 0:
-		return 0
-	var added := int(arsenal.call(&"add_ammo", pool, reserve + mag))
-	if added <= 0:
-		return 0
-	if added >= reserve + mag:
-		_remove(best, taker_id)
-		return best
-	var from_reserve := mini(added, reserve)
-	state["reserve"] = reserve - from_reserve
-	state["magazine"] = mag - (added - from_reserve)
-	_touch(best)
-	_revision += 1
-	_contents_revision += 1
-	ammo_changed.emit(best, state)
-	return best
 
 
 ## Removes every drop (a new round); each says it is gone.

@@ -39,23 +39,6 @@ func _take_times(id: int) -> void:
 	e["last"] = _rows.last_of(id)
 
 
-## [method GSWeaponDrops._nearest] over the drops the native rows found in reach, best first: the first one the taker's
-## team and slots allow. Whether an arsenal knows a weapon is the script's to say, so only those few drops are asked about.
-# hot-script: only the drops in reach get here, GSSimDropClock.nearest walks the rest
-func _first_allowed(arsenal: Object, found: PackedInt64Array, taker_team: int, empty_only: bool) -> int:
-	for id: int in found:
-		var e: Dictionary = _entries[id]  # perf-lint: allow untyped_array the drop's row is a plain Dictionary
-		if rules.team_only and taker_team != 0 and int(e["team"]) != 0 and int(e["team"]) != taker_team:
-			continue
-		if arsenal != null:
-			var weapon := StringName(e["state"]["id"])  # perf-lint: allow alloc only the few drops in reach, on a press
-			var def: Object = arsenal.get(&"catalogue").call(&"get_def", weapon)  # perf-lint: allow dynamic_call an arsenal is duck typed
-			if def == null or (empty_only and arsenal.call(&"has_slot", def.get(&"slot"))):  # perf-lint: allow dynamic_call an arsenal is duck typed
-				continue
-		return id
-	return 0
-
-
 ## Refreshes [member _entries]'s times for a reader of all of them (a joiner's snapshot, the cap's pick).
 func _sync_times() -> void:
 	if _rows != null:

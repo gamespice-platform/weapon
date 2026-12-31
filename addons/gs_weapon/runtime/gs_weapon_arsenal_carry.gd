@@ -184,10 +184,7 @@ func cycle_slot(tick: int) -> bool:
 
 ## Adds reserve ammunition. Returns how many rounds actually fitted.
 func add_ammo(pool: StringName, amount: int) -> int:
-	var added := _ammo.add(pool, amount)
-	if added > 0:
-		ammo_changed.emit(pool, _ammo.count(pool))
-	return added
+	return GSSimArsenalTurn.add_ammo(self, pool, amount)
 
 
 ## The fire mode in hand ([enum GSWeaponDef.Fire]), or -1 with nothing held.
