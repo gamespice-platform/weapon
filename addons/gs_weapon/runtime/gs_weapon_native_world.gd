@@ -62,42 +62,12 @@ func has(id: int) -> bool:
 ## to. False, with the reason logged, when they have to stay in the script: a GDScript subclass of the arsenal may
 ## override any part of a turn, and one world has one set of spread rules.
 func seat(id: int, arsenal: GSWeaponArsenal) -> bool:
-	if world == null or arsenal == null or not arsenal._ready_for_use:
-		return false
-	var script: Script = arsenal.get_script()
-	if script != GSWeaponArsenal:
-		_say_once("%s extends GSWeaponArsenal: its owners keep the script turn" % script.resource_path)  # perf-lint: allow string_build only when a script wrote to an arsenal or a def, not per tick
-		return false
-	if not _arsenals.is_empty() and not _seat.call(&"same_rules", self, arsenal):  # perf-lint: allow dynamic_call once per seated arsenal
-		_say_once("an arsenal with other spread rules or tick rate than the rest keeps the script turn")
-		return false
-	if _arsenals.is_empty():
-		_seat.call(&"send_spread", self, arsenal)  # perf-lint: allow dynamic_call once per roster
-	if _arsenals.has(id):
-		unseat(id)
-	_arsenals[id] = arsenal
-	_boxes[id] = arsenal._revision_box.slice(1)
-	_stale[id] = true
-	return true
+	return GSSimWeaponSeat.seat(self, id, arsenal)
 
 
 ## Gives player [param id] back to the script, which has everything already: a turn's results are written back at once.
 func unseat(id: int) -> void:
-	if not _arsenals.has(id):
-		return
-	var arsenal := _arsenals[id]
-	if is_instance_valid(arsenal):
-		var box := arsenal._revision_box
-		var before := _boxes[id]
-		box[1] = false
-		arsenal._table_is(before[1], before[2])
-		arsenal._lane_dirty = true
-	if _rules.has(id):
-		world.call(&"remove_player", id)  # perf-lint: allow dynamic_call gs-sim is reached by name
-	_arsenals.erase(id)
-	_boxes.erase(id)
-	_rules.erase(id)
-	_stale.erase(id)
+	GSSimWeaponSeat.unseat(self, id)
 
 
 func clear() -> void:
@@ -107,8 +77,7 @@ func clear() -> void:
 
 ## An arsenal's revision box says something wrote to it. The row is the player's id.
 func lane_stale(id: int) -> void:
-	if _arsenals.has(id):
-		_stale[id] = true
+	GSSimWeaponSeat.lane_stale(self, id)
 
 
 ## Sends over what the script changed since the last turn. Call it right before `GSSimWorld.turns`.
