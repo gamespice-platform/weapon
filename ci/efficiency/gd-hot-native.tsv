@@ -72,13 +72,11 @@ addons/gs_weapon/bridge/gs_weapon_player.gd::entity_of::hot_gdscript	1
 addons/gs_weapon/bridge/gs_weapon_player.gd::posture_for::hot_gdscript	8
 addons/gs_weapon/bridge/gs_weapon_player.gd::posture_unless_still::hot_gdscript	11
 addons/gs_weapon/bridge/gs_weapon_player.gd::still_for::hot_gdscript	2
-addons/gs_weapon/core/gs_weapon_command.gd::aim_direction::hot_gdscript	8
 addons/gs_weapon/core/gs_weapon_command.gd::button_names::hot_gdscript	16
 addons/gs_weapon/core/gs_weapon_command.gd::copy_from::hot_gdscript	4
 addons/gs_weapon/core/gs_weapon_command.gd::duplicate_command::hot_gdscript	6
 addons/gs_weapon/core/gs_weapon_command.gd::equals::hot_gdscript	8
 addons/gs_weapon/core/gs_weapon_command.gd::estimated_bits::hot_gdscript	1
-addons/gs_weapon/core/gs_weapon_command.gd::is_pressed::hot_gdscript	1
 addons/gs_weapon/core/gs_weapon_command.gd::just_pressed::hot_gdscript	1
 addons/gs_weapon/core/gs_weapon_command.gd::pressed_since::hot_gdscript	3
 addons/gs_weapon/core/gs_weapon_command.gd::read::hot_gdscript	4
@@ -129,7 +127,6 @@ addons/gs_weapon/drops/gs_weapon_use_hold.gd::cancel::hot_gdscript	3
 addons/gs_weapon/drops/gs_weapon_use_hold.gd::is_holding::hot_gdscript	1
 addons/gs_weapon/math/gs_weapon_ballistics_rules.gd::fields::hot_gdscript	1
 addons/gs_weapon/math/gs_weapon_ballistics_rules.gd::prefix::hot_gdscript	1
-addons/gs_weapon/math/gs_weapon_ballistics_rules.gd::scaled::hot_gdscript	6
 addons/gs_weapon/math/gs_weapon_ballistics_rules.gd::simulates::hot_gdscript	1
 addons/gs_weapon/math/gs_weapon_cvar_rules.gd::cvar_name::hot_gdscript	1
 addons/gs_weapon/math/gs_weapon_cvar_rules.gd::fields::hot_gdscript	1
@@ -197,7 +194,6 @@ addons/gs_weapon/runtime/gs_weapon_arsenal_carry.gd::enforce_limit::hot_gdscript
 addons/gs_weapon/runtime/gs_weapon_arsenal_carry.gd::fire_mode::hot_gdscript	1
 addons/gs_weapon/runtime/gs_weapon_arsenal_carry.gd::fire_modes_available::hot_gdscript	1
 addons/gs_weapon/runtime/gs_weapon_arsenal_carry.gd::fit::hot_gdscript	6
-addons/gs_weapon/runtime/gs_weapon_arsenal_carry.gd::fitting_at::hot_gdscript	6
 addons/gs_weapon/runtime/gs_weapon_arsenal_carry.gd::fitting_ref::hot_gdscript	2
 addons/gs_weapon/runtime/gs_weapon_arsenal_carry.gd::set_fire_mode::hot_gdscript	1
 addons/gs_weapon/runtime/gs_weapon_arsenal_carry.gd::take::hot_gdscript	3
