@@ -19,7 +19,7 @@ func _setup() -> void:
 	state[_CHARGES] = tune_int(&"charges", 3)
 
 
-func _can_use(ctx: GSWeaponContext) -> GSResult:
+func _can_use(ctx: GSWeaponContext) -> GSResult:  # hot-script: rules test fixture or QA tool, not shipped play. Per-tick work here: WRITE IT IN RUST.
 	# A rule the addon has no concept of: this weapon needs open sky.
 	if bool(ctx.extra.get("indoors", false)):
 		return GSResult.fail(GSError.CODE_STATE, "The sky is not visible here.")
@@ -30,7 +30,7 @@ func _can_use(ctx: GSWeaponContext) -> GSResult:
 	return GSResult.success(null)
 
 
-func _use(ctx: GSWeaponContext) -> GSWeaponOutcome:
+func _use(ctx: GSWeaponContext) -> GSWeaponOutcome:  # hot-script: rules test fixture or QA tool, not shipped play. Per-tick work here: WRITE IT IN RUST.
 	var targets: Array = ctx.extra.get("targets", [])
 	var chain := mini(targets.size(), tune_int(&"max_chain", 3))
 
