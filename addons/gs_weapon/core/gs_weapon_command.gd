@@ -57,6 +57,7 @@ var yaw: float = 0.0
 var pitch: float = 0.0
 
 
+# hot-script: hook a game may override it: Rust copies and reads commands natively. Per-tick work here: WRITE IT IN RUST.
 func is_pressed(button: int) -> bool:
 	return (buttons & button) != 0
 
@@ -88,7 +89,7 @@ func just_pressed(button: int, previous: GSWeaponCommand) -> bool:
 ## Godot is -Z forward, and yaw increases anticlockwise about +Y. Deriving this here
 ## rather than at each call site is what keeps a client and a server from disagreeing
 ## by a sign.
-func aim_direction() -> Vector3:
+func aim_direction() -> Vector3:  # hot-script: hook a game may override it: Rust copies and reads commands natively. Per-tick work here: WRITE IT IN RUST.
 	var yaw_rad := deg_to_rad(yaw)
 	var pitch_rad := deg_to_rad(pitch)
 	var cos_pitch := cos(pitch_rad)

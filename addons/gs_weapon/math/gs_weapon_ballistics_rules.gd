@@ -49,6 +49,7 @@ static func simulates(rules: GSWeaponBallisticsRules, b: GSWeaponBallistics) -> 
 
 
 ## A copy of [param b] with the multipliers applied.
+# hot-script: hook a game may override it: bullet_bridge.rs calls it only when overridden. Per-tick work here: WRITE IT IN RUST.
 func scaled(b: GSWeaponBallistics) -> GSWeaponBallistics:
 	var out := b.duplicate() as GSWeaponBallistics
 	out.muzzle_velocity *= velocity

@@ -141,6 +141,7 @@ func _apply_fitting(s: GSWeaponSlot, fitting: GSWeaponFitting) -> GSResult:
 
 
 ## What is fitted to [param slot]. Never null; empty when nothing is.
+# hot-script: rules runs on an event: fitting. Per-tick work here: WRITE IT IN RUST.
 func fitting_at(slot: int) -> GSWeaponFitting:
 	var s: GSWeaponSlot = _slots.get(slot, null)
 	if s == null:

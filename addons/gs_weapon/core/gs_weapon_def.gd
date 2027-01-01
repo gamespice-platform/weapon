@@ -283,6 +283,7 @@ func allowed_fire_modes() -> Array[Fire]:
 
 ## The selector list a pack gives a gun of [param fire]: its own mode first, then the ones it can sensibly
 ## switch to ([param with_burst] adds burst). Semi, charge and hold guns get none: nothing to choose.
+# hot-script: rules runs once at load or setup: profile/pack build. Per-tick work here: WRITE IT IN RUST.
 static func selector_modes(fire: Fire, with_burst: bool = false) -> PackedStringArray:
 	match fire:
 		Fire.AUTO:
