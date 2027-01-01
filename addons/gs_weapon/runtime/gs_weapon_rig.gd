@@ -16,6 +16,7 @@ func is_ready() -> bool:
 
 
 ## The definition of the weapon in hand, or null with nothing in hand.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func current_def() -> GSWeaponDef:
 	return arsenal.current_def() if arsenal != null else null
 

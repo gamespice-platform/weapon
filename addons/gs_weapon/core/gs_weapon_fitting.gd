@@ -9,6 +9,7 @@ var weapon_id: StringName = &""
 var _fitted: Dictionary = {}  ## StringName mount -> StringName attachment id
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func make(p_weapon_id: StringName) -> GSWeaponFitting:
 	var f := GSWeaponFitting.new()
 	f.weapon_id = p_weapon_id
@@ -49,6 +50,7 @@ func is_empty() -> bool:
 	return _fitted.is_empty()
 
 
+# hot-script: hook asked by gs-sim only where a game overrides it. Per-tick work here: WRITE IT IN RUST.
 func duplicate_fitting() -> GSWeaponFitting:
 	var f := GSWeaponFitting.make(weapon_id)
 	f._fitted = _fitted.duplicate()

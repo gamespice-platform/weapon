@@ -118,6 +118,7 @@ var recoil_signed: bool = false:
 var written: bool = false
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func nothing(reason: String = "") -> GSWeaponOutcome:
 	var o := GSWeaponOutcome.new()
 	o.kind = KIND_NONE

@@ -109,6 +109,7 @@ static func gather(node: Node, space: Node3D, paints: Variant = null) -> PackedV
 
 ## Whether surface [param s] of [param mesh] is a triangle list. Only [ArrayMesh] says (a [PrimitiveMesh] has no
 ## [code]surface_get_primitive_type[/code]); every built-in primitive is triangles except [PointMesh].
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func is_triangles(mesh: Mesh, s: int) -> bool:
 	if mesh is ArrayMesh:
 		return (mesh as ArrayMesh).surface_get_primitive_type(s) == Mesh.PRIMITIVE_TRIANGLES

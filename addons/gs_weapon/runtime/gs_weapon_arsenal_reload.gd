@@ -4,10 +4,12 @@ extends "gs_weapon_arsenal_carry.gd"
 ## file grows past the size gate.
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func is_switching() -> bool:
 	return _switch_done_tick >= 0
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func is_reloading() -> bool:
 	return _reloading
 

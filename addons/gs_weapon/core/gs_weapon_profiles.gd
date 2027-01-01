@@ -98,6 +98,7 @@ static func flat(profile: GSProfile) -> Dictionary:
 
 
 ## Fills the common [GSWeaponDef] fields from [param c] for the keys it holds; the rest is the pack's.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func apply_common(d: GSWeaponDef, c: Dictionary) -> void:
 	if c.has("name"):
 		d.display_name = String(c["name"])
@@ -248,6 +249,7 @@ const OVERLAY_SKIP := ["menu", "enabled"]
 
 
 ## The profile set of [param addon] for a code-built pack (see [method tune]); a mounted pack's cfg root ([param pack_root]) is the weakest root.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func overlay_set(addon: String, game: String = "", pack_root: String = "", base_roots: PackedStringArray = PackedStringArray(), layer: Variant = null) -> GSProfileSet:
 	var roots := base_roots if not base_roots.is_empty() else GSProfileSet.default_roots()
 	if pack_root != "":
@@ -279,6 +281,7 @@ static func tune(defs: Array[GSWeaponDef], set: GSProfileSet) -> PackedStringArr
 
 
 ## The keys [param p]'s files set, as the flat form [method flat_of] writes.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func file_flat(p: GSProfile) -> Dictionary:
 	var out := {}
 	for path in p.file_keys:
@@ -292,6 +295,7 @@ static func file_flat(p: GSProfile) -> Dictionary:
 
 
 ## Applies a flat dictionary (see [method flat_of]) to [param def]; unknown tuning keys are logged and skipped.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func apply_flat(def: GSWeaponDef, values: Dictionary) -> void:
 	var common := {}
 	for key: String in values:
@@ -306,6 +310,7 @@ static func apply_flat(def: GSWeaponDef, values: Dictionary) -> void:
 	def.touch()
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _set_tuning(def: GSWeaponDef, name: String, value: Variant) -> void:
 	if def.tuning == null or not (name in def.tuning) or typeof(def.tuning.get(name)) not in [TYPE_INT, TYPE_FLOAT, TYPE_BOOL, TYPE_STRING]:
 		GSLog.warn(OVERLAY_CHANNEL, "unknown tuning key in profile; ignored", {"weapon": String(def.id), "key": name})
@@ -314,6 +319,7 @@ static func _set_tuning(def: GSWeaponDef, name: String, value: Variant) -> void:
 
 
 ## Keeps the builder's type, so `magazine: 30.0` stays an int. A new key (no current value) is taken as written.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _coerce(current: Variant, given: Variant) -> Variant:
 	if current is bool or current == null:
 		return given

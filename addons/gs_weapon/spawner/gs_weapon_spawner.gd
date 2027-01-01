@@ -164,6 +164,7 @@ func site(id: StringName) -> GSWeaponSpawnSite:
 
 
 ## Items alive at [param site_id], or across all sites when empty.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func alive(site_id: StringName = &"") -> int:
 	var n := 0
 	for inst: int in _live:

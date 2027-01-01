@@ -71,6 +71,7 @@ var _indexed: bool = false
 
 ## Registers a weapon from code. [param category] and [param icon_path] are menu data only
 ## and optional; a game that never builds a menu passes neither.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func add(
 	def: GSWeaponDef, category: String = "", icon_path: String = ""
 ) -> GSWeaponCatalogue:
@@ -310,6 +311,7 @@ func _visible_delivered() -> Array[GSWeaponListing]:
 	return out
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func _code_listing(def: GSWeaponDef) -> GSWeaponListing:
 	var meta: Dictionary = _code_meta.get(def.id, {})
 	var l := GSWeaponListing.new()

@@ -39,6 +39,7 @@ func profile_for(def_id: String) -> String:
 	return best
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func list_ids() -> PackedStringArray:
 	var seen := {}
 	for m in _members:
@@ -49,6 +50,7 @@ func list_ids() -> PackedStringArray:
 	return out
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func has_id(id: String) -> bool:
 	return _owner_of(id) != null
 
@@ -67,6 +69,7 @@ func check_edit(id: String, path: String, value: Variant) -> GSResult:
 	return m.check_edit(id, path, value)
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func clear_cache() -> void:
 	super.clear_cache()
 	for m in _members:
@@ -79,6 +82,7 @@ func set_runtime(id: String, paths: Dictionary) -> void:
 		m.clear_cache()
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func _owner_of(id: String) -> GSProfileSet:
 	for m in _members:
 		if m.has_id(id):

@@ -245,6 +245,7 @@ enum Fire {
 
 # --- Queries ----------------------------------------------------------------
 
+# hot-script: hook asked by gs-sim only where a game overrides it. Per-tick work here: WRITE IT IN RUST.
 func name_or_id() -> String:
 	return display_name if display_name != "" else String(id)
 
@@ -315,6 +316,7 @@ var revision: int = 0
 
 
 ## Marks the definition edited in place, so fitted copies made from it are rebuilt.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func touch() -> void:
 	revision += 1
 
@@ -353,6 +355,7 @@ func charge_at(ticks_held: int, running_rate: int = 0) -> float:
 
 
 ## Whether this definition's tick counts change at [param running_rate].
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func scales_at(running_rate: int) -> bool:
 	return authored_tick_rate > 0 and running_rate > 0 and running_rate != authored_tick_rate
 
@@ -363,6 +366,7 @@ func scales_at(running_rate: int) -> bool:
 ## Rounded to the nearest tick, and never from above zero down to zero (see
 ## [member authored_tick_rate]). Integer in, integer out, so a client and a server
 ## running at one rate reach the same deadline.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func ticks_at(authored_ticks: int, running_rate: int) -> int:
 	if authored_ticks <= 0 or not scales_at(running_rate):
 		return authored_ticks

@@ -68,6 +68,7 @@ static func make(p_def: GSWeaponDef, p_behaviour: GSWeaponBehaviour) -> GSWeapon
 	return s
 
 
+# hot-script: hook asked by gs-sim only where a game overrides it. Per-tick work here: WRITE IT IN RUST.
 func id() -> StringName:
 	return def.id if def != null else &""
 

@@ -344,6 +344,7 @@ func has_slot(slot: int) -> bool:
 	return _slots.has(slot)
 
 
+# hot-script: hook asked by gs-sim only where a game overrides it. Per-tick work here: WRITE IT IN RUST.
 func slot_at(slot: int) -> GSWeaponSlot:
 	return _slots.get(slot, null)
 
@@ -352,15 +353,18 @@ func current_slot() -> int:
 	return _current
 
 
+# hot-script: hook asked by gs-sim only where a game overrides it. Per-tick work here: WRITE IT IN RUST.
 func current() -> GSWeaponSlot:
 	return _slots.get(_current, null)
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func current_def() -> GSWeaponDef:
 	var slot := current()
 	return slot.def if slot != null else null
 
 
+# hot-script: hook asked by gs-sim only where a game overrides it. Per-tick work here: WRITE IT IN RUST.
 func slots() -> Array[int]:
 	var out: Array[int] = []
 	for key: int in _slots.keys():
