@@ -188,6 +188,7 @@ func _finish(k: Knife, to: int, returning: bool) -> void:
 
 
 ## Releases the model and its wound mark when the knife is gone.
+# hot-script: rules runs when a knife is gone. Per-tick work here: WRITE IT IN RUST.
 func _drop_view(k: Knife) -> void:
 	if _native != null:
 		_native.drop_view(k)

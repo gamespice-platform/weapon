@@ -259,6 +259,7 @@ static func overlay_set(addon: String, game: String = "", pack_root: String = ""
 
 ## Lays the profiles over [param defs] in place; a profile with no weapon here is ignored with a WARN.
 ## Returns the profiles that failed to load (their weapons keep the builder's numbers).
+# hot-script: rules runs when a loadout or class is built, checked or changed. Per-tick work here: WRITE IT IN RUST.
 static func tune(defs: Array[GSWeaponDef], set: GSProfileSet) -> PackedStringArray:
 	var errors := PackedStringArray()
 	var ids := set.list_ids()

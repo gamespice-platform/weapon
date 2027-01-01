@@ -40,6 +40,7 @@ func frame_done() -> void:
 
 
 ## The clip recorded since [method begin]. A track that stopped reporting (a part the game freed mid-clip) holds its last values, a visible track hidden.
+# hot-script: rules runs when a weapon, its art or its effects are built, picked or used. Per-tick work here: WRITE IT IN RUST.
 func finish(name: String, loop: bool) -> Dictionary:
 	var tracks: Array = []
 	for key: String in _tracks:
@@ -62,6 +63,7 @@ static func t7(t: Transform3D) -> Array:
 
 
 ## [param values] rounded to the sidecar's precision.
+# hot-script: rules runs when a weapon, its art or its effects are built, picked or used. Per-tick work here: WRITE IT IN RUST.
 static func rounded(values: Array) -> Array:
 	var out: Array = []
 	for v: float in values:
@@ -70,11 +72,13 @@ static func rounded(values: Array) -> Array:
 
 
 ## A track, its values rounded.
+# hot-script: rules runs when a weapon, its art or its effects are built, picked or used. Per-tick work here: WRITE IT IN RUST.
 static func track(target: String, path: String, values: Array) -> Dictionary:
 	return {"target": target, "path": path, "values": rounded(values)}
 
 
 ## A clip of [param frames] frames over [param tracks] (see [method track]).
+# hot-script: rules runs when a weapon, its art or its effects are built, picked or used. Per-tick work here: WRITE IT IN RUST.
 static func clip(name: String, loop: bool, frame_count: int, tracks: Array) -> Dictionary:
 	return {"name": name, "length": snappedf(float(frame_count) / float(FPS), 0.001), "frames": frame_count, "loop": loop, "tracks": tracks}
 

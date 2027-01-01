@@ -49,6 +49,7 @@ static func entity_of(key: String) -> int:
 ## player's knees, and one aimed along the body's facing comes out sideways whenever the
 ## player is looking anywhere but straight ahead. Both are bugs that present as bad hit
 ## registration.
+# hot-script: hook the native view or weapon tick owns the frame; the script is for an override or a state change. Per-tick work here: WRITE IT IN RUST.
 static func context_for(
 	player: Node,
 	tick: int,
@@ -146,6 +147,7 @@ static func attach_view_model(
 ## Duck-typed against GameSpice Player Class: a class definition answers
 ## [code]loadout_id[/code], and a game maps that to weapons with [param mapping] — the
 ## same seam [GSWeaponLoadoutBridge] uses, because an id space is a game's to decide.
+# hot-script: rules runs when a loadout or class is built, checked or changed. Per-tick work here: WRITE IT IN RUST.
 static func give_class_loadout(
 	arsenal: GSWeaponArsenal,
 	class_def: Object,

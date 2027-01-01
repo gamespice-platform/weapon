@@ -102,7 +102,7 @@ func spawn(owner_id: int, origin: Vector3, dir: Vector3, b: GSWeaponBallistics, 
 
 
 ## Advances every bullet by one game tick at [param now_tick]. Call from the physics tick on the server.
-# native-twin: GSSimBullets.step
+# native-twin: GSSimBullets.step_node
 func step(now_tick: float) -> void:
 	if _native != null:
 		GSSimBullets.step_node(self, now_tick)

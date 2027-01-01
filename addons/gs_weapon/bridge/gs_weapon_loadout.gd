@@ -31,6 +31,7 @@ extends RefCounted
 ## [b]A row that names no weapon is skipped, not an error.[/b] A loadout carries
 ## cosmetics, perks and consumables as well as weapons, and refusing a whole loadout
 ## because it contained a hat would make the two systems impossible to use together.
+# hot-script: rules runs when a loadout or class is built, checked or changed. Per-tick work here: WRITE IT IN RUST.
 static func fill(
 	arsenal: GSWeaponArsenal,
 	resolved: Array,
@@ -129,6 +130,7 @@ static func fitted_rows(arsenal: GSWeaponArsenal) -> Array[Dictionary]:
 ##
 ## For a server checking a loadout on the join path: it answers the question before the
 ## player is in the world, where refusing is cheap.
+# hot-script: rules runs when a loadout or class is built, checked or changed. Per-tick work here: WRITE IT IN RUST.
 static func check(
 	catalogue: GSWeaponCatalogue,
 	resolved: Array,

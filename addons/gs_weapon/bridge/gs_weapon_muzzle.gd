@@ -65,6 +65,7 @@ static func set_aimed(flash: Node3D, aimed: bool) -> void:
 
 
 ## Starts building a flash for [param category] under [param host] (put the node [method attach] will get as its parent, in the tree, under the loading cover; a flash warmed elsewhere is moved, which re-enters it): its pool fills one instance a frame, and the next [method attach] for the same size and view takes it, so the first shot builds nothing. False with no GameSpice FX, no display or a size of none.
+# hot-script: rules runs once when the effect is set up. Per-tick work here: WRITE IT IN RUST.
 static func warm(
 	host: Node, category: String, def: GSWeaponDef = null,
 	first_person: bool = false, suppressed: bool = false

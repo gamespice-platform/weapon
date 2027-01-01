@@ -60,6 +60,7 @@ func _init(weapon: Node, space: Node3D, forward: Vector3) -> void:
 ## Every triangle corner of the meshes under [param node], in [param space] (three to a triangle, in walk order),
 ## expanded natively by [method SurfaceTool.deindex], not [method Mesh.get_faces] (it snaps to 0.1 mm).
 ## Given an Array as [param paints], appends one `{first, index, uvs, verts, material}` per surface, for [method paint_of].
+# hot-script: rules runs when a weapon, its art or its effects are built, picked or used. Per-tick work here: WRITE IT IN RUST.
 static func gather(node: Node, space: Node3D, paints: Variant = null) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	var keep := paints is Array

@@ -65,6 +65,7 @@ func _ready() -> void:
 
 
 ## Connect to a [GSWeaponBullets]. Each bullet draws at its own gun's `tracer_width` and `tracer_length`.
+# hot-script: rules runs once when the effect is set up. Per-tick work here: WRITE IT IN RUST.
 func follow(bullets: GSWeaponBullets) -> void:
 	if _native == null or get_script().resource_path != "res://addons/gs_weapon/runtime/gs_weapon_tracers.gd":
 		bullets.tracer.connect(add.bind(bullets))

@@ -49,6 +49,6 @@ func any_in_reach(position: Vector3, radius: float) -> bool:
 ## The keys of [param players] (key to a player with a [code]controller.state[/code]) that have a drop within
 ## [param radius] of a point [param lift] over their feet, in the table's order: only they can take one, so a game asks
 ## [method take_for] for them and for nobody else. Empty while nothing lies about.
-# native-twin: GSSimDropClock.players_within
+# native-twin: GSSimWeaponDropReads.players_in_reach
 func players_in_reach(players: Variant, lift: float, radius: float) -> Array:
 	return GSSimWeaponDropReads.players_in_reach(self, players, lift, radius)
