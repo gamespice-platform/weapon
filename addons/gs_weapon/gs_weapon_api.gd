@@ -170,5 +170,11 @@ extends RefCounted
 ## weapon that behaviour, and [method GSWeaponCatalogue.instantiate] takes the fitted definition. Additive. OLDEST stays 1.
 ## 107: [method GSWeaponDrops.tick], [method GSWeaponSpawner.tick] and the scope overlay's `follow` run in gs-sim only (gs-sim API 330); the
 ## script copies are gone. A slot whose group is full asks again every half second. OLDEST stays 1.
-const LEVEL := 107
-const OLDEST := 1
+## 108: Gone with the move into GameSpice Sim (needs 1129): gs_weapon_hitscan_native_rows, gs_weapon_hitscan_renew and
+## gs_weapon_knife_pose; GSWeaponBehaviour.renew, GSWeaponMuzzle.flash_name, GSWeaponAmmo.has and clear,
+## GSWeaponAmmoTypes.ids, GSWeaponSlotHistory.last, GSWeaponDropKey.client_progress and hold_time_for,
+## GSBlindLedger.strength and is_blind, GSWeaponWheel.step_for, target, handle_event and its signal chosen,
+## GSWeaponSpawnPool.pick; charging_since, slot_capacity and over_by of the arsenal's state, with_ring of the iron
+## sight, is_lens, level_scales, next_level and scale_at of the scope view. OLDEST rises to 108.
+const LEVEL := 108
+const OLDEST := 108
