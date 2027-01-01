@@ -111,16 +111,28 @@ func _test_idle_rest_skip() -> void:
 	walker.idle_tick()
 	walker.idle_tick()
 	_check(asked[0] == 3, "the carrier is asked about only while the weapon is at rest, and a no is a normal tick", str(asked[0]))
-	# The shared empty outcome (API 72: one written flag): handed out again until a caller writes to it, then replaced.
+	# The shared empty outcome (API 72): handed out again until a caller writes to it, then replaced. The fields and their
+	# flag are GSSimWeaponOutcome's; an array counts once it holds something, and an empty one assigned is no write.
 	var o1 := walker.idle_tick()
 	var shared := walker.idle_tick() == o1 and not o1.written
 	o1.recoil.x = 0.0
 	var o2 := walker.idle_tick()
+	var none: Array[Dictionary] = []
+	o2.events = none
+	shared = shared and not o2.written and walker.idle_tick() == o2
 	o2.events.append({})
 	var o3 := walker.idle_tick()
 	_check(shared and o2 != o1 and o3 != o2 and o3.events.is_empty() and not o3.written and o3.recoil == Vector2.ZERO,
 		"the idle outcome is reused until written to (a field, even with an equal value, or an array), then a fresh one",
 		"shared %s o2 new %s o3 new %s" % [shared, o2 != o1, o3 != o2])
+	var flagged := 0
+	for write: Array in [[&"kind", &"none"], [&"used", false], [&"refusal", ""], [&"ammo_used", -1], [&"cooldown_ticks", -1],
+			[&"recoil", Vector2.ZERO], [&"recoil_recovery", -1.0], [&"recoil_signed", false]]:
+		var fresh := GSWeaponOutcome.new()
+		var same: bool = not fresh.written and fresh.get(write[0]) == write[1]
+		fresh.set(write[0], write[1])
+		flagged += int(same and fresh.written)
+	_check(flagged == 8, "every plain field starts at its default and flags a write, an equal value too", str(flagged))
 	_drop(walker)
 
 	_check_posture_unless_still(cat2)
