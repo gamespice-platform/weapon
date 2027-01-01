@@ -135,27 +135,27 @@ func _test_tracer_streak() -> void:
 		return
 	# Beside the eye (at the origin here): a ribbon seen exactly end on has no width to draw.
 	tr.add(1, Vector3(0, 3, 0), Vector3(0, 3, -100.0))
-	tr._process(0.0)
+	tr._native.call(&"step", 0.0, Vector3.ZERO)
 	var box := tr._mesh.get_aabb()
 	_check(absf(box.end.z) < 0.02 and absf(box.size.z - 1.5) < 0.02, "it starts at the muzzle, streak_length long", str(box))
-	tr._process(0.1)
+	tr._native.call(&"step", 0.1, Vector3.ZERO)
 	box = tr._mesh.get_aabb()
 	_check(absf(box.end.z + 40.0) < 0.02 and absf(box.size.z - 1.5) < 0.02, "mid-flight it is a short streak, not the whole line", str(box))
 	_check(tr.count() == 1, "still flying at 0.1 s")
-	tr._process(0.2)
+	tr._native.call(&"step", 0.2, Vector3.ZERO)
 	_check(tr.count() == 0, "gone on arrival")
 	_check(tr._mesh.get_surface_count() == 0, "and nothing stays drawn")
 	tr.add(1, Vector3(0, 3, 0), Vector3(0, 3, -1.0))
-	tr._process(0.0)
+	tr._native.call(&"step", 0.0, Vector3.ZERO)
 	_close(tr._mesh.get_aabb().size.z, 1.0, "a segment shorter than the streak shows whole")
-	tr._process(1.0)
+	tr._native.call(&"step", 1.0, Vector3.ZERO)
 	tr.speed = 0.0
 	tr.life = 0.12
 	tr.add(1, Vector3(0, 3, 0), Vector3(0, 3, -100.0))
-	tr._process(0.05)
+	tr._native.call(&"step", 0.05, Vector3.ZERO)
 	_close(tr._mesh.get_aabb().size.z, 100.0, "speed 0 keeps the whole line for life", 0.05)
 	_check(is_equal_approx(tr.lifetime(100.0), 0.12), "which is the tracers' own")
-	tr._process(1.0)
+	tr._native.call(&"step", 1.0, Vector3.ZERO)
 	tr.max_segments = 0
 	for i in 300:
 		tr.add(i, Vector3.ZERO, Vector3(0, 0, -10.0))
@@ -186,9 +186,9 @@ func _test_tracer_size() -> void:
 		tr.set_process(false)
 		tr.speed = 400.0
 		if wide == 0.0:
-			_check(not bullets.tracer.is_connected(tr.add), "not followed yet")
+			_check(bullets.tracer.get_connections().is_empty(), "not followed yet")
 		tr.follow(bullets)
-		_check(bullets.tracer.is_connected(tr.add), "a game can still ask whether it follows")
+		_check(bullets.tracer.get_connections().size() == 1, "a game can still ask whether it follows")
 		var b := GSWeaponBallistics.new()
 		b.muzzle_velocity = 800.0
 		b.bullet_gravity = 0.0
@@ -198,10 +198,11 @@ func _test_tracer_size() -> void:
 		var id := bullets.spawn(1, Vector3(0.0, 0.0, -5.0), Vector3.RIGHT, b)
 		_check(bullets.tuning_of(id).tracer_width == wide, "the bullet keeps its size through the rules' scaling")
 		bullets.step(1.0)
-		tr._process(0.0)
+		tr._native.call(&"step", 0.0, Vector3.ZERO)
 		var box := tr._mesh.get_aabb()
 		row.append(Vector2(box.size.x, maxf(box.size.y, box.size.z)))
-		bullets.tracer.disconnect(tr.add)
+		for link: Dictionary in bullets.tracer.get_connections():
+			bullets.tracer.disconnect(link["callable"])
 		var _gone := bullets.despawn(id)
 		tr.queue_free()
 	_check(bullets.tuning_of(99) == null, "no tuning for a bullet that is not there")

@@ -415,7 +415,7 @@ func _test_knife_wire() -> void:
 	if _waived(&"GSSimKnives"):
 		_skipped += 1
 	else:
-		client._physics_process(1.0 / RATE)
+		client.notification(Node.NOTIFICATION_PHYSICS_PROCESS)
 		var ck: GSWeaponKnives.Knife = client.get_knife(7)
 		_check(ck.velocity.y == 0.0 and ck.velocity.x != 0.0, "a client glides and turns it between events")
 	client.queue_free()

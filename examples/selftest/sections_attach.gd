@@ -446,7 +446,8 @@ func _test_native_reload() -> void:
 		a.begin_reload(0)
 		for t: int in 160:
 			a._advance_reload(t)
-		var want := def.magazine if def.infinite_reserve else mini(def.magazine, reserve)
+		# A reload starts only with a round in the pool, an endless reserve's included.
+		var want := 0 if reserve == 0 else def.magazine if def.infinite_reserve else mini(def.magazine, reserve)
 		var left := reserve if def.infinite_reserve else reserve - want
 		if a.current().magazine != want or a._ammo.count(def.ammo_type) != left or a.is_reloading():
 			bad = "trial %d: %d of %d" % [trial, a.current().magazine, want]

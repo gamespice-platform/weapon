@@ -157,9 +157,9 @@ func _test_accuracy_scale_profile() -> void:
 	_check(is_equal_approx(b.accuracy("spread_aim", "lmg"), 0.2), "a weapon's own value beats the class")
 
 	var root := OS.get_user_data_dir().path_join("accuracy_profiles")
-	DirAccess.make_dir_recursive_absolute(root.path_join("base/addons/acc/weapon"))
+	DirAccess.make_dir_recursive_absolute(root.path_join("base/addon/acc/weapon"))
 	DirAccess.make_dir_recursive_absolute(root.path_join("server/addon/acc/weapon"))
-	_profile_write(root.path_join("base/addons/acc/weapon/lmg_test.yml"), "extra:\n  tuning:\n    spread_aim: 0.5\n    bloom_crouch: 0.3\n    accuracy_class: \"sniper\"\n")
+	_profile_write(root.path_join("base/addon/acc/weapon/lmg_test.yml"), "extra:\n  tuning:\n    spread_aim: 0.5\n    bloom_crouch: 0.3\n    accuracy_class: \"sniper\"\n")
 	_profile_write(root.path_join("server/addon/acc/weapon/lmg_test.yml"), "extra:\n  tuning:\n    spread_aim: 0.25\n")
 	var def := _heavy()
 	var defs: Array[GSWeaponDef] = [def]
