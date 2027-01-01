@@ -58,12 +58,6 @@ static func of(p_kind: StringName) -> GSWeaponOutcome:
 	return o
 
 
-## Adds a shot and returns it, so a behaviour can fill it in place.
-func add_shot(shot: GSShot) -> GSShot:
-	shots.append(shot)
-	return shot
-
-
 func add_spawn(spawn: GSWeaponSpawn) -> GSWeaponSpawn:
 	spawns.append(spawn)
 	return spawn
