@@ -93,7 +93,9 @@ func fire_mode() -> int:
 
 ## The modes the held gun lets the player choose between; one entry when it has no choice.
 func fire_modes_available() -> Array[GSWeaponDef.Fire]:
-	return GSSimArsenalTurn.available_fire_modes(self)
+	var out: Array[GSWeaponDef.Fire] = []
+	out.assign(GSSimArsenalTurn.available_fire_modes(self))
+	return out
 
 
 ## Selects [param mode] on the held gun; false when the gun does not support it or is mid-burst.
