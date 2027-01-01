@@ -133,7 +133,7 @@ func equals(other: GSWeaponCommand) -> bool:
 ## Called on the server for every received command. A pitch of 400 degrees is not a
 ## crash, it is a shot along an axis no legitimate client can aim at, and a slot index
 ## of two billion is an array access.
-func sanitise(max_slots: int = 16, pitch_limit: float = 89.0) -> void:
+func sanitise(max_slots: int = 16, pitch_limit: float = 89.0) -> void:  # hot-script: hook asked only for a definition that overrides it. Per-tick work here: WRITE IT IN RUST.
 	slot = clampi(slot, 0, max_slots)
 	buttons &= (1 << BUTTON_BITS) - 1
 	yaw = wrapf(yaw, -180.0, 180.0)

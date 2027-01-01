@@ -5,6 +5,7 @@ extends "gs_weapon_arsenal_state.gd"
 const CHANNEL := "weapon.arsenal"
 
 ## Takes a weapon away. Switches off it first if it is the one in hand.
+# hot-script: hook for scripts and overrides; the stock turn is native. Per-tick work here: WRITE IT IN RUST.
 func take(slot: int) -> GSResult:
 	if not GSSimArsenalTurn.remove_slot(self, slot):
 		return GSResult.fail(GSError.CODE_INVALID, "Nothing in slot %d." % slot)
@@ -50,6 +51,7 @@ func drop_from_slot(slot_number: int, keep_slots: Array[int] = []) -> Dictionary
 
 
 ## Brings [param slot] into hand at once, with no holster or deploy delay: a pickup that replaced the weapon in hand puts the new one there, not the next slot's.
+# hot-script: hook for scripts and overrides; the stock turn is native. Per-tick work here: WRITE IT IN RUST.
 func bring_to_hand(slot: int) -> void:
 	GSSimArsenalTurn.bring_to_hand(self, slot)
 
@@ -57,7 +59,7 @@ func bring_to_hand(slot: int) -> void:
 ## Lowers whatever is in hand at once and leaves the hand empty (slot 0), with no holster delay: a thrower whose
 ## Boomerang is in the air waits for it bare-handed instead of drawing the next weapon. False when already empty.
 ## [method give] puts the next weapon given into an empty hand, and [method select] draws from it as usual.
-func empty_hand() -> bool:
+func empty_hand() -> bool:  # hot-script: hook for scripts and overrides; the stock turn is native. Per-tick work here: WRITE IT IN RUST.
 	if _current == 0:
 		return false
 	_force_select(0)
@@ -66,17 +68,20 @@ func empty_hand() -> bool:
 
 ## Puts the ammunition, attachments and fire mode of a [method drop_current] state back on the weapon
 ## [param state] names, which must already be carried (given with `full = false`).
+# hot-script: hook for scripts and overrides; the stock turn is native. Per-tick work here: WRITE IT IN RUST.
 func apply_dropped(state: Dictionary) -> void:
 	GSSimArsenalTurn.apply_dropped(self, state)
 
 
 ## Brings the next weapon of the current slot into hand (pressing the slot key again). False when
 ## the slot holds one weapon.
+# hot-script: hook for scripts and overrides; the stock turn is native. Per-tick work here: WRITE IT IN RUST.
 func cycle_slot(tick: int) -> bool:
 	return GSSimArsenalTurn.cycle_slot(self, tick)
 
 
 ## Adds reserve ammunition. Returns how many rounds actually fitted.
+# hot-script: hook for scripts and overrides; the stock turn is native. Per-tick work here: WRITE IT IN RUST.
 func add_ammo(pool: StringName, amount: int) -> int:
 	return GSSimArsenalTurn.add_ammo(self, pool, amount)
 
@@ -101,11 +106,13 @@ func cycle_fire_mode() -> bool:
 	return GSSimArsenalTurn.cycle_fire_mode(self)
 
 
+# hot-script: hook for scripts and overrides; the stock turn is native. Per-tick work here: WRITE IT IN RUST.
 func _force_select(slot: int) -> void:
 	GSSimArsenalTurn.force_slot(self, slot)
 
 
 ## Drops everything transient. A switch, a death and a correction all need this.
+# hot-script: hook for scripts and overrides; the stock turn is native. Per-tick work here: WRITE IT IN RUST.
 func _cancel_transient() -> void:
 	GSSimArsenalTurn.cancel_transient(self)
 

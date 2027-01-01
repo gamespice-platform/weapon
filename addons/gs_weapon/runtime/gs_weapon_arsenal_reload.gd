@@ -17,6 +17,7 @@ func begin_reload(tick: int) -> bool:
 	return GSSimArsenalTurn.begin_reload(self, tick)
 
 
+# hot-script: hook for scripts and overrides; the stock turn is native. Per-tick work here: WRITE IT IN RUST.
 func cancel_reload() -> void:
 	GSSimArsenalTurn.cancel_reload(self)
 

@@ -60,6 +60,7 @@ func load_set(profiles: GSProfileSet) -> int:
 	return n
 
 
+# hot-script: rules runs while a file loads. Per-tick work here: WRITE IT IN RUST.
 func add(t: GSWeaponAmmoType) -> void:
 	_types[t.id] = t
 	_for_weapon.clear()

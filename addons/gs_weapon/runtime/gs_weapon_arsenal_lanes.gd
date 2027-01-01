@@ -7,7 +7,7 @@ extends "gs_weapon_arsenal_reload.gd"
 ## Whether [method simulate_tick] would only tick the weapon in hand: no button, no other slot, nothing timed or
 ## bursting, a behaviour that reads no context. With [param tick], a reload or switch waiting on [member clock_waits]
 ## is idle too (API 84).
-func is_idle_for(command: GSWeaponCommand, previous: GSWeaponCommand, tick: int = -1) -> bool:
+func is_idle_for(command: GSWeaponCommand, previous: GSWeaponCommand, tick: int = -1) -> bool:  # hot-script: hook for scripts and overrides; the stock turn is native. Per-tick work here: WRITE IT IN RUST.
 	return GSSimArsenalTurn.is_idle_for(self, command, previous, tick)
 
 
@@ -53,6 +53,7 @@ static func set_wide_lanes(on: bool) -> bool:
 
 ## Re-reads the slot columns of [member lane_row] (the weapon in hand, its fire mode, whether it can pay, its posed needs)
 ## and stamps them with [method revision]. [method lane_for] calls it when the revision has moved.
+# hot-script: hook for scripts and overrides; the stock turn is native. Per-tick work here: WRITE IT IN RUST.
 func lane_refresh() -> void:
 	GSSimArsenalTurn.refresh_lane(self)
 
@@ -71,6 +72,7 @@ func lane_push(table: Object, row: int, always: bool = false) -> bool:
 
 ## Points the revision box at player row [param row] of [param table] (or at nothing) and asks a new table once what it
 ## can do. Every writer of the box goes through here: a table swapped in behind the answers is called for methods it lacks.
+# hot-script: hook for scripts and overrides; the stock turn is native. Per-tick work here: WRITE IT IN RUST.
 func _table_is(table: Object, row: int) -> void:
 	GSSimArsenalTurn.lane_table(self, table, row)
 

@@ -398,11 +398,13 @@ func weapons_in(slot: int) -> Array[GSWeaponSlot]:
 
 
 ## Total weight carried now.
+# hot-script: hook for scripts and overrides; the stock turn is native. Per-tick work here: WRITE IT IN RUST.
 func carried_weight() -> float:
 	return GSSimArsenalTurn.carried_weight(self)
 
 
 ## The most this carrier may carry now; INF with no carry rules.
+# hot-script: hook for scripts and overrides; the stock turn is native. Per-tick work here: WRITE IT IN RUST.
 func capacity() -> float:
 	return GSSimArsenalTurn.capacity(self)
 
@@ -438,5 +440,6 @@ func _shelf_has(slot: int, id: StringName) -> bool:
 
 
 ## Takes a lent spread state back into its behaviour ([method GSWeaponArsenal.idle_lend]); nothing when none is out.
+# hot-script: hook for scripts and overrides; the stock turn is native. Per-tick work here: WRITE IT IN RUST.
 func idle_recall() -> void:
 	GSSimArsenalTurn.idle_recall(self)

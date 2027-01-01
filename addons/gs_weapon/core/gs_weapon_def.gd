@@ -388,11 +388,13 @@ func param(key: StringName, fallback: Variant = null) -> Variant:
 	return params.get(key, fallback)
 
 
+# hot-script: hook asked only for a definition that overrides it. Per-tick work here: WRITE IT IN RUST.
 func param_float(key: StringName, fallback: float = 0.0) -> float:
 	var v: Variant = params.get(key, fallback)
 	return float(v) if v is float or v is int else fallback
 
 
+# hot-script: hook runs while a row is built. Per-tick work here: WRITE IT IN RUST.
 func param_int(key: StringName, fallback: int = 0) -> int:
 	var v: Variant = params.get(key, fallback)
 	return int(v) if v is float or v is int else fallback

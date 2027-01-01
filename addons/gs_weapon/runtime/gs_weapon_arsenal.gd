@@ -43,6 +43,7 @@ func setup() -> GSResult:
 	return GSResult.success(null)
 
 
+# hot-script: hook for scripts and overrides; the stock turn is native. Per-tick work here: WRITE IT IN RUST.
 func is_ready() -> bool:
 	return _ready_for_use
 

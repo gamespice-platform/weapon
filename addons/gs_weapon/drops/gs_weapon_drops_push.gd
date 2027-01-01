@@ -34,6 +34,7 @@ static func _fresh_rng() -> RandomNumberGenerator:
 
 ## A sphere round each box [method raycast] tests, as `[centres, radii]`: a trace whose `ray_observer` pushes drops returns
 ## it from `watched_bounds()` ([GSWeaponBulletWorld]). None while a shot moves nothing.
+# hot-script: hook Rust measures a stock lying weapon; for scripts and overrides. Per-tick work here: WRITE IT IN RUST.
 func bounds() -> Array:  # perf-lint: allow untyped_array one pair a tick for every bullet, not per bullet
 	if _rays == null or not is_authority or not rules.shootable:
 		return [PackedVector3Array(), PackedFloat64Array()]  # perf-lint: allow alloc one pair a tick for every bullet, not per bullet
@@ -42,6 +43,7 @@ func bounds() -> Array:  # perf-lint: allow untyped_array one pair a tick for ev
 
 ## The drop a segment from [param from] to [param to] crosses first, as {id, point, distance}, or empty.
 ## Boxes are tested in their own frame, so no physics layer is needed and the shot trace stays untouched.
+# hot-script: hook for scripts and overrides; the stock turn is native. Per-tick work here: WRITE IT IN RUST.
 func raycast(from: Vector3, to: Vector3) -> Dictionary:
 	var seg := to - from
 	var length := seg.length()
@@ -61,12 +63,14 @@ func hit(drop_id: int, point: Vector3, direction: Vector3, momentum: float) -> b
 
 ## An explosion at [param centre]: every drop within [param radius] is thrown outward, harder the closer.
 ## [param strength] is the impulse at the centre. Returns how many moved.
+# hot-script: hook for scripts and overrides; the stock turn is native. Per-tick work here: WRITE IT IN RUST.
 func blast(centre: Vector3, radius: float, strength: float) -> int:
 	return GSSimWeaponTicks.blast_drops(self, centre, radius, strength)
 
 
 ## Rests the oldest moving drops until no more than [member GSWeaponDropRules.max_active] are awake,
 ## never [param keep]. A burst of deaths otherwise steps every body together (one physics step, 200 ms).
+# hot-script: hook asked only for a subclass that overrides it. Per-tick work here: WRITE IT IN RUST.
 func _enforce_active(keep: int) -> void:
 	GSSimWeaponTicks.enforce_active(self, keep)
 
