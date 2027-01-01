@@ -176,5 +176,7 @@ extends RefCounted
 ## GSBlindLedger.strength and is_blind, GSWeaponWheel.step_for, target, handle_event and its signal chosen,
 ## GSWeaponSpawnPool.pick; charging_since, slot_capacity and over_by of the arsenal's state, with_ring of the iron
 ## sight, is_lens, level_scales, next_level and scale_at of the scope view. OLDEST rises to 108.
-const LEVEL := 108
-const OLDEST := 108
+## 109: `view/gs_weapon_inspect.gd` keeps only its default `KEYS`; the look-over's progress and cancel fade (`start`, `cancel`, `reset`,
+## `advance`, `playing`, `fraction`, `shown`) run in gs-sim. OLDEST rises to 109.
+const LEVEL := 109
+const OLDEST := 109
