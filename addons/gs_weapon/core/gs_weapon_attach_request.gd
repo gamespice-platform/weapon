@@ -3,7 +3,7 @@ extends RefCounted
 
 ## A player's ask to put an attachment on, or take one off, a carried weapon. [b]Only the server applies one:[/b]
 ## a client sends [method to_wire], the server runs [method from_wire] then [method apply] on its own arsenal, and net sync
-## carries the fitting. Codes: CODE_INVALID, CODE_FORBIDDEN (not owned/no fit), CODE_CONFLICT (mount), CODE_STATE (no catalogue).
+## carries the fitting. Codes: CODE_INVALID, CODE_FORBIDDEN (not owned/no fit), CODE_CONFLICT (mount), CODE_STATE (no catalogue, reloading).
 
 var slot: int = 0
 var mount: StringName = &""
@@ -42,6 +42,8 @@ func apply(arsenal: GSWeaponArsenal, owns: Callable = Callable()) -> GSResult:
 		return GSResult.fail(GSError.CODE_STATE, "No attachment catalogue to fit from.")
 	if not arsenal.has_slot(slot):
 		return GSResult.fail(GSError.CODE_INVALID, "Nothing in slot %d." % slot)
+	if arsenal.is_reloading():
+		return GSResult.fail(GSError.CODE_STATE, "Not while reloading.")
 	var current := arsenal.fitting_at(slot)
 	var cat := arsenal.attachments
 	if id != &"" and current.attachment_on(mount) != id:

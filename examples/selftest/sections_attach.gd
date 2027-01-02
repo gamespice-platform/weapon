@@ -199,6 +199,8 @@ func _test_attach_request() -> void:
 	_check(a.fitting_at(1).is_empty(), "and nothing was fitted by a refusal")
 	_check((parsed.value as GSWeaponAttachRequest).apply(a, owned).ok and a.fitting_at(1).key() == "side=laser", "an owned one is fitted")
 	_check(GSWeaponAttachRequest.make(1, &"side").apply(a, none_owned).ok and a.fitting_at(1).is_empty(), "taking off needs no item")
+	a.weapons_in(1)[0].magazine = 0
+	_check(a.begin_reload(1) and (parsed.value as GSWeaponAttachRequest).apply(a, owned).code() == GSError.CODE_STATE and a.fitting_at(1).is_empty(), "nothing is refitted in the middle of a reload")
 	_drop(a)
 	_done()
 
