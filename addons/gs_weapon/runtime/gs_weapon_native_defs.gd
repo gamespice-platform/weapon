@@ -59,5 +59,6 @@ func number(def: GSWeaponDef) -> int:
 
 ## [param def] as `GSSimWorld` reads it, for the players whose arsenals are set up like [param arsenal]: its recoil
 ## rules are part of the row. Durations go over as authored, with the rate they were authored at.
-func row_of(def: GSWeaponDef, arsenal: GSWeaponArsenal) -> Dictionary:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
+# hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
+func row_of(def: GSWeaponDef, arsenal: GSWeaponArsenal) -> Dictionary:  # perf-lint: allow untyped_array only when a script wrote to an arsenal or a def, not per tick
 	return GSSimWeaponSeat.definition_row(self, def, arsenal)

@@ -68,9 +68,9 @@ func _ready() -> void:
 # hot-script: rules runs once when the effect is set up. Per-tick work here: WRITE IT IN RUST.
 func follow(bullets: GSWeaponBullets) -> void:
 	if _native == null or get_script().resource_path != "res://addons/gs_weapon/runtime/gs_weapon_tracers.gd":
-		bullets.tracer.connect(add.bind(bullets))
+		bullets.tracer.connect(add.bind(bullets))  # perf-lint: allow dynamic_call wired once, not per frame
 		return
-	bullets.tracer.connect(Callable(_native, &"segment").bind(self, bullets))
+	bullets.tracer.connect(Callable(_native, &"segment").bind(self, bullets))  # perf-lint: allow dynamic_call wired once, not per frame
 
 
 ## One tracer segment from [param from] to [param to]. [param bullets], when given, is where bullet [param id] flies.

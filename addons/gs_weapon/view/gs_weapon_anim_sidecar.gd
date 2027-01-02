@@ -42,33 +42,13 @@ func frame_done() -> void:
 ## The clip recorded since [method begin]. A track that stopped reporting (a part the game freed mid-clip) holds its last values, a visible track hidden.
 # hot-script: rules runs when a weapon, its art or its effects are built, picked or used. Per-tick work here: WRITE IT IN RUST.
 func finish(name: String, loop: bool) -> Dictionary:
-	var tracks: Array = []
-	for key: String in _tracks:
-		var t: Dictionary = _tracks[key]
-		var width: int = WIDTHS[t.path]
-		var vals: Array = t.values
-		while vals.size() < width * frames:
-			if t.path == "visible":
-				vals.append(0.0)
-			else:
-				vals.append_array(vals.slice(vals.size() - width))
-		tracks.append(track(key, t.path, vals))
-	return clip(name, loop, frames, tracks)
-
-
-## A transform as 7 floats: position, then the rotation quaternion.
-static func t7(t: Transform3D) -> Array:
-	var q := t.basis.orthonormalized().get_rotation_quaternion()
-	return [t.origin.x, t.origin.y, t.origin.z, q.x, q.y, q.z, q.w]
+	return clip(name, loop, frames, GSSimAnimSidecar.finished(_tracks, WIDTHS, frames, PRECISION))
 
 
 ## [param values] rounded to the sidecar's precision.
 # hot-script: rules runs when a weapon, its art or its effects are built, picked or used. Per-tick work here: WRITE IT IN RUST.
 static func rounded(values: Array) -> Array:
-	var out: Array = []
-	for v: float in values:
-		out.append(snappedf(v, PRECISION))
-	return out
+	return GSSimAnimSidecar.rounded(values, PRECISION)
 
 
 ## A track, its values rounded.

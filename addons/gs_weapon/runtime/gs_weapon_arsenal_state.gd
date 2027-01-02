@@ -367,8 +367,7 @@ func current_def() -> GSWeaponDef:
 # hot-script: hook asked by gs-sim only where a game overrides it. Per-tick work here: WRITE IT IN RUST.
 func slots() -> Array[int]:
 	var out: Array[int] = []
-	for key: int in _slots.keys():
-		out.append(key)
+	out.assign(_slots.keys())
 	out.sort()
 	return out
 
