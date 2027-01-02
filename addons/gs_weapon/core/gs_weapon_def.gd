@@ -449,6 +449,13 @@ func validate() -> GSResult:
 			where
 		)
 
+	# A warning, not a refusal: an offline game may carry any amount. Only what a client is shown is clamped.
+	if magazine > (1 << GSWeaponNetSync.MAGAZINE_BITS) - 1 or reserve_cap() > (1 << GSWeaponNetSync.RESERVE_BITS) - 1:
+		push_warning("Weapon %s: magazine %d / reserve %d is more than replication carries (%d / %d); clients are shown the limit." % [
+			where, magazine, reserve_cap(),
+			(1 << GSWeaponNetSync.MAGAZINE_BITS) - 1, (1 << GSWeaponNetSync.RESERVE_BITS) - 1,
+		])
+
 	if magazine == 0 and reload_ticks > 0 and reload_per_round:
 		return GSResult.fail(
 			GSError.CODE_INVALID,
